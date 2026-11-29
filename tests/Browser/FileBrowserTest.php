@@ -140,7 +140,7 @@ test('an open file can be edited with highlighting and saved', function () {
         ->assertMissing('@file-restart-prompt')
         ->assertNoJavaScriptErrors();
 
-    $write = collect($provider->executed)->firstWhere('command.0', 'sh');
+    $write = collect($provider->executed)->first(fn (array $call) => isset($call['env']['APP_CONTENT']));
     expect($write['env']['APP_CONTENT'])->toContain('// edited');
 })->group('FILE-002', 'FILE-007');
 
