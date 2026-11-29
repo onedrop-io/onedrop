@@ -376,6 +376,24 @@ test('the agent\'s run gets the current tool files first, but never waits for a 
         ->and($this->provider->copied)->toBe([]);
 })->group('SBX-002');
 
+test("an agent run in a task's copy gets the current tool files into the copy, not Main", function () {
+    $task = Task::factory()->for($this->project)->create();
+    Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'external_id' => 'copy-ctr']);
+    $this->provider->execUsing = sandboxToolHashes(missing: [SandboxTools::PATH.'/git.php']);
+    $message = Message::factory()->for($this->project)->create(['task_id' => $task->id]);
+    $runner = new class implements AgentRunner
+    {
+        public function start(Project $project, Message $message): void {}
+
+        public function stop(Conversation $conversation): void {}
+    };
+
+    (new RunAgentTask($this->project, $message))->handle($runner, app(SandboxUpdater::class));
+
+    expect($this->provider->installed)->toBe([['id' => 'copy-ctr', 'path' => '/opt/onedrop', 'files' => ['git.php']]])
+        ->and($this->provider->copied)->toBe([]);
+})->group('SBX-002');
+
 test('sandbox:update updates outdated sandboxes and skips ones the agent is working on', function () {
     $busy = Project::factory()->for($this->user)->create(['status' => ProjectStatus::Working]);
     Sandbox::factory()->for($busy)->create(['external_id' => 'busy-ctr']);

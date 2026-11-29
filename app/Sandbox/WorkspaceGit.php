@@ -13,7 +13,7 @@ class WorkspaceGit
 {
     public const SCRIPT = '/opt/onedrop/git.php';
 
-    public function __construct(protected SandboxProvider $provider) {}
+    public function __construct(protected SandboxProvider $provider, protected SandboxTools $tools) {}
 
     /**
      * @return array{initialized: bool, branch: ?string, branches: list<string>, remote_branches?: list<string>, head: ?string, staged: list<array{path: string, status: string, additions?: ?int, deletions?: ?int, binary?: bool, from?: string}>, changes: list<array{path: string, status: string, additions?: ?int, deletions?: ?int, binary?: bool, from?: string}>, more_changes: bool, tracking: array{ahead: int, behind: int}|null, unpushed?: ?int, state: ?string}
@@ -383,12 +383,15 @@ class WorkspaceGit
      */
     protected function call(Sandbox $sandbox, array $request): mixed
     {
-        $result = $this->provider->exec($sandbox->external_id, ['php', self::SCRIPT], [
-            'APP_GIT_REQUEST' => json_encode($request, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-        ]);
-        $response = json_decode(trim($result->output), true);
+        $response = $this->send($sandbox, $request);
 
-        if (! is_array($response) || ! isset($response['ok']) || ($response['error'] ?? null) === 'Unknown operation.') {
+        // A sandbox that predates the operation (a task's copy is never updated in place, GIT-030) gets the current
+        // Git tool copied in, once, and is asked again.
+        if ($this->isOutdated($response) && $this->tools->available() && $this->tools->ensure($this->provider, $sandbox->external_id, ['git.php'])) {
+            $response = $this->send($sandbox, $request);
+        }
+
+        if ($this->isOutdated($response)) {
             throw new SandboxException(__("This sandbox's Git tool is missing or out of date. Open the project again to update its sandbox."));
         }
 
@@ -397,5 +400,27 @@ class WorkspaceGit
         }
 
         return $response['data'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $request
+     *
+     * @throws SandboxException
+     */
+    protected function send(Sandbox $sandbox, array $request): mixed
+    {
+        $result = $this->provider->exec($sandbox->external_id, ['php', self::SCRIPT], [
+            'APP_GIT_REQUEST' => json_encode($request, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+        ]);
+
+        return json_decode(trim($result->output), true);
+    }
+
+    /**
+     * Whether the sandbox's Git tool is missing or older than the operation asked of it.
+     */
+    protected function isOutdated(mixed $response): bool
+    {
+        return ! is_array($response) || ! isset($response['ok']) || ($response['error'] ?? null) === 'Unknown operation.';
     }
 }

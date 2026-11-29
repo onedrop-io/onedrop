@@ -95,6 +95,24 @@ class SandboxUpdater
     }
 
     /**
+     * Copy changed tool files into one running sandbox, such as a task's copy, which nothing else updates in place: it
+     * starts with Main's current tools, but can outlive several deploys. Never makes a new sandbox. Returns whether
+     * files were copied in.
+     *
+     * @throws SandboxException
+     */
+    public function updateTools(Sandbox $sandbox): bool
+    {
+        if ($sandbox->status !== SandboxStatus::Running || $sandbox->external_id === null || SandboxMover::isMoving($sandbox)) {
+            return false;
+        }
+
+        $plan = $this->plan($sandbox);
+
+        return is_array($plan) && $this->tools->install($this->provider, $sandbox->external_id, $plan);
+    }
+
+    /**
      * What a sandbox needs: the tool files to copy in, 'rebuild' for a new sandbox, or null when it's current. Tool files
      * go in only over the base they were written for; a sandbox on an older base waits for a newer image (a new
      * sandbox) rather than getting scripts that may call what its base doesn't have.

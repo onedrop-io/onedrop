@@ -8,6 +8,7 @@ use App\Sandbox\ProjectBackups;
 use App\Sandbox\Providers\DockerSandboxProvider;
 use App\Sandbox\SandboxInspector;
 use App\Sandbox\SandboxSpec;
+use App\Sandbox\SandboxTools;
 use App\Sandbox\SandboxUpdater;
 use App\Sandbox\WorkspaceBrowser;
 use App\Sandbox\WorkspaceFiles;
@@ -762,7 +763,7 @@ test('the git tool commits, lists and restores in a real container', function ()
     $docker = new DockerSandboxProvider(config('sandbox.providers.docker'));
     $id = $docker->create(new SandboxSpec('onedrop-test-'.bin2hex(random_bytes(3))));
     $sandbox = new Sandbox(['external_id' => $id]);
-    $git = new WorkspaceGit($docker);
+    $git = new WorkspaceGit($docker, new SandboxTools);
     $user = new User(['name' => 'Dev User', 'email' => 'dev@example.com']);
 
     try {

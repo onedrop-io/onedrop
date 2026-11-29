@@ -561,6 +561,36 @@ test("a task's changes come from its own copy, against where it started or its p
     expect(end($this->requests))->toMatchArray(['op' => 'task_changes', 'path' => 'index.html']);
 })->group('GIT-030');
 
+test("a task's copy whose Git tool predates its changes gets the current one and is asked again", function () {
+    $task = Task::factory()->for($this->project)->create(['base_commit' => str_repeat('e', 40)]);
+    Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'external_id' => 'copy-1']);
+    $answer = $this->provider->execUsing;
+    $this->provider->execUsing = function (array $command, array $env) use ($answer) {
+        $installed = collect($this->provider->installed)->contains(fn (array $install) => in_array('git.php', $install['files'], true));
+
+        return isset($env['APP_GIT_REQUEST']) && ! $installed
+            ? new ExecResult(0, json_encode(['ok' => false, 'error' => 'Unknown operation.']))
+            : $answer($command, $env);
+    };
+
+    $this->getJson(route('projects.git.task-changes', [$this->project, 'task' => $task->id]))
+        ->assertOk()
+        ->assertJsonPath('files.0.path', 'index.html');
+
+    expect(collect($this->provider->installed)->sole())->toMatchArray(['id' => 'copy-1', 'files' => ['git.php']]);
+})->group('GIT-030');
+
+test("a Git tool that can't be updated in place says so", function () {
+    $task = Task::factory()->for($this->project)->create(['base_commit' => str_repeat('e', 40)]);
+    Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'external_id' => 'copy-1']);
+    $this->provider->installs = false;
+    $this->provider->execUsing = fn (array $command, array $env) => new ExecResult(0, isset($env['APP_GIT_REQUEST']) ? json_encode(['ok' => false, 'error' => 'Unknown operation.']) : '');
+
+    $this->getJson(route('projects.git.task-changes', [$this->project, 'task' => $task->id]))
+        ->assertStatus(502)
+        ->assertJsonPath('message', "This sandbox's Git tool is missing or out of date. Open the project again to update its sandbox.");
+})->group('GIT-030');
+
 test("only a task's copy has changes to show, and only to people who can see the project", function () {
     $this->getJson(route('projects.git.task-changes', $this->project))->assertUnprocessable();
 

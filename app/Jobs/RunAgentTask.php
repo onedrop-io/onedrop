@@ -48,9 +48,13 @@ class RunAgentTask implements ShouldQueue
         $conversation->update(['status' => ProjectStatus::Working]);
 
         try {
-            // A task's own copy is new; only the main sandbox is brought up to date here, and only with its tool files
-            // (seconds): a new sandbox waits until nobody's using it (SBX-002).
-            if ($conversation->agentSandbox()?->task_id === null && ! $this->project->mainSandboxBusy(except: $conversation) && $updater->updateIfOutdated($this->project, rebuild: false)) {
+            // Only tool files go in here (seconds): a new sandbox waits until nobody's using it (SBX-002). A task's copy
+            // gets them too, since nothing else updates it once it's made.
+            $sandbox = $conversation->agentSandbox();
+
+            if ($sandbox?->task_id !== null) {
+                $updater->updateTools($sandbox);
+            } elseif (! $this->project->mainSandboxBusy(except: $conversation) && $updater->updateIfOutdated($this->project, rebuild: false)) {
                 $this->project->unsetRelation('sandbox');
             }
         } catch (SandboxException $e) {

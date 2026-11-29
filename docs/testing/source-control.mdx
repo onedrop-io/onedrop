@@ -116,3 +116,4 @@ Needs a project with task copies on and a real Docker sandbox. The sandbox's Git
 - [ ] Make and commit a change on Main, then **Update from Main** on the task: the tab doesn't show Main's change as the task's.
 - [ ] On a pull request's task, **Changes** says **Against** the base branch and matches GitHub's Files changed; after a local edit that isn't pushed, it shows that too.
 - [ ] On Main, **+** doesn't offer Changes.
+- [ ] On a task whose copy predates a `git.php` change (or after reverting `/opt/onedrop/git.php` in the copy to an older one), the Changes tab still loads: the current Git tool is copied in and the request retried.
