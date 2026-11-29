@@ -8,6 +8,7 @@ use App\Jobs\SyncOrganizationSecrets;
 use App\Models\Invitation;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Sandbox\OrganizationSecrets;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
@@ -89,16 +90,23 @@ class ResolveSocialUser
      */
     public function link(User $user, SocialProvider $provider, SocialiteUser $identity): SocialAccount
     {
-        $previousAvatar = $user->socialAccounts()->where('provider', $provider)->value('avatar');
+        $previous = $user->socialAccounts()->where('provider', $provider)->first();
+        $previousAvatar = $previous?->avatar;
+        $couldReadPackages = $previous?->canReadPackages() ?? false;
+        $previousToken = $previous?->token;
 
         $account = $user->socialAccounts()->updateOrCreate(
             ['provider' => $provider],
             ['provider_id' => (string) $identity->getId(), 'email' => $identity->getEmail(), 'avatar' => $identity->getAvatar() ?: null, ...$this->token($provider, $identity)],
         );
 
-        if ($provider === SocialProvider::GitHub) {
-            // The person's projects download their private packages with it (GIT-016).
+        // The person's projects download their private packages with it (GIT-016). Gaining or losing package access
+        // reaches their running sandboxes now. A sign-in that only brings a new token doesn't touch any: the token
+        // they have still works, so each gets the new one on its next use or agent run.
+        if ($provider === SocialProvider::GitHub && $account->canReadPackages() !== $couldReadPackages) {
             SyncOrganizationSecrets::dispatch($user);
+        } elseif ($provider === SocialProvider::GitHub && $account->token !== $previousToken) {
+            app(OrganizationSecrets::class)->catchUpLater($user);
         }
 
         // Use the picture when the user has none, and keep it current when it came from this provider.

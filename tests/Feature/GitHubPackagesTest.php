@@ -90,7 +90,27 @@ test('a sign-in that wasn\'t granted package access keeps no token, and drops an
     returnFromGitHub($this, ['user:email']);
 
     expect(SocialAccount::sole()->only('token', 'scopes'))->toBe(['token' => null, 'scopes' => null]);
+    Queue::assertPushed(SyncOrganizationSecrets::class, fn (SyncOrganizationSecrets $job) => $job->for->is($this->owner));
 })->group('GIT-016');
+
+test('signing in again with GitHub runs nothing in any sandbox: each gets the new token on its next use', function () {
+    Queue::fake();
+    SocialAccount::factory()->for($this->owner)->withPackages()->create(['provider_id' => '42']);
+    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
+    $elsewhere = Sandbox::factory()->create(['external_id' => 'ctr-other']);
+
+    $this->actingAs($this->owner);
+    returnFromGitHub($this, ['read:packages', 'user:email'], 'gho_newer');
+
+    expect(SocialAccount::sole()->token)->toBe('gho_newer')
+        ->and($sandbox->fresh()->catch_up_at)->not->toBeNull()
+        ->and($elsewhere->fresh()->catch_up_at)->toBeNull();
+    Queue::assertNotPushed(SyncOrganizationSecrets::class);
+
+    $sandbox->fresh()->wake($this->provider);
+
+    Queue::assertPushed(SyncOrganizationSecrets::class, fn (SyncOrganizationSecrets $job) => $job->sandbox?->is($sandbox));
+})->group('GIT-016', 'SBX-014');
 
 test('a project\'s sandbox gets its owner\'s token as GITHUB_TOKEN', function () {
     SocialAccount::factory()->for($this->owner)->withPackages('gho_ada')->create();

@@ -100,6 +100,7 @@ With a GitHub OAuth app set (`GITHUB_CLIENT_ID`), as someone whose GitHub accoun
 - [ ] Asking the agent to start a project that pulls them works without it asking for a token.
 - [ ] **Tools → Secrets** shows `GITHUB_TOKEN` under **From (your name)'s GitHub**.
 - [ ] A sleeping project gets it when it wakes; a task's copy has it too.
+- [ ] Sign out and sign in with GitHub again while your projects' sandboxes are paused: none resumes (check the E2B dashboard). Open one: within a few seconds a new Shell's `GITHUB_TOKEN` is the new token (`echo ${GITHUB_TOKEN: -4}` differs from before), and `docker pull` of the private image still works.
 - [ ] **Disconnect** GitHub: a new Shell has no `GITHUB_TOKEN`, the two config entries are gone, and `docker pull` of the private image is refused.
 - [ ] With an organization secret named `GITHUB_TOKEN`, the Shell has the secret's value instead.
 - [ ] Without a connection, asking the agent to start Pixwel/platform ends with it pointing you to **Settings → Security**, not asking for a token in the chat.

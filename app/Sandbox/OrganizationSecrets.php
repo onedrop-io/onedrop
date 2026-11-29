@@ -138,6 +138,18 @@ class OrganizationSecrets
     }
 
     /**
+     * A person's GitHub connection got a new token, and the one their sandboxes have still works: bring each up to date
+     * on its next use (Sandbox::wake()) or agent run, without running anything in any now (GIT-016).
+     */
+    public function catchUpLater(User $user): void
+    {
+        Sandbox::query()
+            ->whereNotNull('external_id')
+            ->whereHas('project', fn ($query) => $query->where('user_id', $user->id))
+            ->update(['catch_up_at' => now()]);
+    }
+
+    /**
      * After a change, update the organization's running sandboxes, or those of a person's projects (task copies too).
      * Sleeping ones aren't woken for it: they're brought up to date on their next use (Sandbox::wake()), and every run
      * updates its own first.
