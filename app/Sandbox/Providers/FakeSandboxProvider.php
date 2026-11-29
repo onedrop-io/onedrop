@@ -72,19 +72,23 @@ class FakeSandboxProvider implements SandboxProvider
     /** @var list<string> ids woken, in order */
     public array $woken = [];
 
+    /** @var list<bool> for each wake(), in order: whether its pause was put off only briefly (a visit, SBX-014) */
+    public array $wokenBriefly = [];
+
     /** What wake() answers: whether the sandbox had to be woken. */
     public bool $wakes = false;
 
     /** @var list<string> ids the provider no longer has (removed outside the app): wake() says so */
     public array $gone = [];
 
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
         if (in_array($id, $this->gone, true)) {
             throw new SandboxGone("The sandbox's container no longer exists in Docker.");
         }
 
         $this->woken[] = $id;
+        $this->wokenBriefly[] = $briefly;
 
         return $this->wakes;
     }

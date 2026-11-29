@@ -160,7 +160,7 @@ test('a stopped sandbox is marked awake before it is woken, so a request cut off
     {
         public ?Sandbox $seen = null;
 
-        public function wake(string $id): bool
+        public function wake(string $id, bool $briefly = false): bool
         {
             $this->seen = Sandbox::query()->where('external_id', $id)->first();
 
@@ -179,7 +179,7 @@ test('a stopped sandbox that fails to wake stays marked stopped', function () {
     $this->sandbox->forceFill(['suspended_at' => now()->subHour(), 'stopped_at' => now()->subMinutes(30)])->save();
     $this->provider = new class extends FakeSandboxProvider
     {
-        public function wake(string $id): bool
+        public function wake(string $id, bool $briefly = false): bool
         {
             throw new SandboxException('Docker is not running.');
         }

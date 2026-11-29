@@ -80,12 +80,48 @@ test('a task\'s run ending in the shared sandbox doesn\'t let it pause while the
     expect($this->provider->released)->toBe([]);
 })->group('SBX-014');
 
-test('a gateway visit counts as watching, so a run ending then leaves the usual idle time', function () {
+test('someone using it from the app counts as watching, so a run ending then leaves the usual idle time', function () {
     $this->sandbox->markActive();
 
     app(AgentQueue::class)->finished($this->project);
 
-    expect($this->provider->released)->toBe([['e2b-1', false]]);
+    expect($this->provider->released)->toBe([['e2b-1', false]])
+        ->and($this->provider->wokenBriefly)->toBe([false]);
+})->group('SBX-014');
+
+test('a visit through the gateway with no workspace open puts the pause off only briefly, and isn\'t watching', function () {
+    $this->sandbox->wake($this->provider, viaGateway: true);
+
+    app(AgentQueue::class)->finished($this->project);
+
+    expect($this->provider->woken)->toBe(['e2b-1'])
+        ->and($this->provider->wokenBriefly)->toBe([true])
+        ->and($this->provider->released)->toBe([['e2b-1', true]]);
+})->group('SBX-014');
+
+test('use puts the pause off at most every 20 seconds', function () {
+    $this->sandbox->markActive();
+    $this->sandbox->markActive();
+    $this->sandbox->wake($this->provider, viaGateway: true);
+
+    expect($this->provider->woken)->toBe(['e2b-1']);
+
+    $this->travel(Sandbox::TOUCH_SECONDS + 1)->seconds();
+    $this->sandbox->markActive();
+
+    expect($this->provider->woken)->toBe(['e2b-1', 'e2b-1']);
+})->group('SBX-014');
+
+test('the platform running commands in a task\'s copy isn\'t anyone using it', function () {
+    $this->project->update(['status' => ProjectStatus::Idle]);
+    $this->actingAs($this->user)->post(route('projects.sandbox.activity', $this->project), ['left' => true]);
+    $this->provider->woken = [];
+
+    $this->sandbox->fresh()->wake($this->provider, byPlatform: true);
+    $this->sandbox->fresh()->wake($this->provider, viaGateway: true);
+
+    expect($this->provider->woken)->toBe([])
+        ->and($this->sandbox->fresh()->isWatched())->toBeFalse();
 })->group('SBX-014');
 
 test('after the workspace is left, its hidden frames\' requests through the gateway don\'t count as watching', function () {
@@ -100,13 +136,15 @@ test('after the workspace is left, its hidden frames\' requests through the gate
         ->and($this->provider->released)->toBe([['e2b-1', true], ['e2b-1', true]]);
 })->group('SBX-014');
 
-test('once the workspace is back, gateway requests count as watching again', function () {
+test('once the workspace is back, its frames\' gateway requests put the usual pause off again', function () {
     $this->project->update(['status' => ProjectStatus::Idle]);
     $this->actingAs($this->user)->post(route('projects.sandbox.activity', $this->project), ['left' => true]);
     $this->actingAs($this->user)->post(route('projects.sandbox.activity', $this->project));
-    Cache::forget('sandbox-watched:'.$this->sandbox->id);
+    $this->provider->woken = $this->provider->wokenBriefly = [];
+    $this->travel(Sandbox::TOUCH_SECONDS + 1)->seconds();
 
     $this->sandbox->fresh()->wake($this->provider, viaGateway: true);
 
-    expect($this->sandbox->fresh()->isWatched())->toBeTrue();
+    expect($this->provider->woken)->toBe(['e2b-1'])
+        ->and($this->provider->wokenBriefly)->toBe([false]);
 })->group('SBX-014');

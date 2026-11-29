@@ -876,12 +876,13 @@ class TaskCopies
 
     /**
      * Wake a sandbox suspended or stopped for sitting idle (SBX-007) before running commands in it: Docker can't exec
-     * in a stopped container. Waking can't fail here; the command that follows says what's wrong.
+     * in a stopped container. Waking can't fail here; the command that follows says what's wrong. Not a person using
+     * it, so an E2B sandbox's pause isn't put off for it (SBX-014).
      */
     protected function awake(?Sandbox $sandbox): void
     {
         if ($sandbox?->status === SandboxStatus::Running && $sandbox->external_id !== null) {
-            $sandbox->wake($this->provider);
+            $sandbox->wake($this->provider, byPlatform: true);
         }
     }
 

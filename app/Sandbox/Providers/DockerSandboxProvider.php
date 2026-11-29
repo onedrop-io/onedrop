@@ -159,7 +159,7 @@ class DockerSandboxProvider implements SandboxProvider
      * outside the app: Docker Desktop, a restart). Docker won't start a paused container, nor exec in either.
      * A container whose host folders were deleted under it is mended too (repairMounts()).
      */
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
         $woke = $this->wakeContainer($id);
 

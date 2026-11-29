@@ -36,7 +36,7 @@ beforeEach(function () {
         'url' => E2B_API,
         'domain' => 'e2b.app',
         'image' => 'onedrop-sandbox',
-        'idle_seconds' => 600,
+        'idle_seconds' => 120,
         'nested_docker' => 'on',
     ]);
 });
@@ -215,21 +215,37 @@ test('previews are private links whose token the gateway sends as E2B\'s header;
         ->and(Gateway::PROVIDER_TOKENS[E2bSandboxProvider::TRAFFIC_TOKEN])->toBe('e2b-traffic-access-token');
 })->group('SBX-014');
 
-test('suspend pauses it (an already paused one is fine); using it puts its pause off, at most once a minute', function () {
-    Cache::flush();
-    Http::fake([
-        E2B_API.'/sandboxes/'.E2B_ID.'/pause' => Http::sequence()->push('', 204)->push(['code' => 409, 'message' => 'already paused'], 409),
-        E2B_API.'/sandboxes/'.E2B_ID.'/timeout' => Http::response('', 204),
-    ]);
+test('suspend pauses it (an already paused one is fine)', function () {
+    Http::fake([E2B_API.'/sandboxes/'.E2B_ID.'/pause' => Http::sequence()->push('', 204)->push(['code' => 409, 'message' => 'already paused'], 409)]);
 
     $this->e2b->suspend(E2B_ID);
     $this->e2b->suspend(E2B_ID);
+
+    Http::assertSentCount(2);
+})->group('SBX-014');
+
+test('someone using it puts its pause off two minutes, a visit with no workspace open only a minute', function () {
+    Cache::flush();
+    Http::fake([E2B_API.'/sandboxes/'.E2B_ID.'/timeout' => Http::response('', 204)]);
 
     expect($this->e2b->wake(E2B_ID))->toBeFalse()
-        ->and($this->e2b->wake(E2B_ID))->toBeFalse();
+        ->and($this->e2b->wake(E2B_ID, briefly: true))->toBeFalse();
 
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/timeout') && $request['timeout'] === 600);
-    Http::assertSentCount(3);
+    expect(Http::recorded()->map(fn (array $sent) => $sent[0]['timeout'])->all())->toBe([120, 60]);
+})->group('SBX-014');
+
+test('someone\'s use never brings the pause sooner than an agent run or a file transfer needs', function () {
+    Cache::flush();
+    Http::fake([E2B_API.'/sandboxes/'.E2B_ID.'/timeout' => Http::response('', 204)]);
+
+    $this->e2b->holdAwake(E2B_ID);
+    $this->e2b->wake(E2B_ID, briefly: true);
+    $this->e2b->releaseAwake(E2B_ID, soon: false);
+    Cache::put('e2b-transfer:'.E2B_ID, true, 60);
+    $this->e2b->wake(E2B_ID, briefly: true);
+
+    expect(Http::recorded()->map(fn (array $sent) => $sent[0]['timeout'])->all())
+        ->toBe([3600, 3600, 120, E2bSandboxProvider::TRANSFER_SECONDS + E2bSandboxProvider::EXEC_SECONDS]);
 })->group('SBX-014');
 
 test('a sandbox from an older template build, or made before Docker was turned on or off, is outdated', function (array $metadata, bool $outdated) {
@@ -280,7 +296,7 @@ test('using a sandbox on E2B keeps it awake; other providers\' sandboxes aren\'t
         /** @var list<string> */
         public array $touched = [];
 
-        public function wake(string $id): bool
+        public function wake(string $id, bool $briefly = false): bool
         {
             $this->touched[] = $id;
 
@@ -446,7 +462,7 @@ test('an agent run holds it awake for an hour, renewed as it is used; releasing 
     $this->e2b->wake(E2B_ID);
     $this->e2b->releaseAwake(E2B_ID, soon: false);
 
-    expect($timeouts())->toBe([3600, 3600, 60, 600, 600]);
+    expect($timeouts())->toBe([3600, 3600, 60, 120, 120]);
 })->group('SBX-014');
 
 test('agent events don\'t put an E2B sandbox\'s pause off: the run holds it awake', function () {
@@ -455,7 +471,7 @@ test('agent events don\'t put an E2B sandbox\'s pause off: the run holds it awak
     $this->withoutDefer();
     $sandbox = Sandbox::factory()->create(['provider' => 'e2b', 'external_id' => 'e2b-1']);
 
-    $sandbox->markActive(byAgent: true);
+    $sandbox->markActive(byPlatform: true);
 
     expect($provider->woken)->toBe([])
         ->and($sandbox->fresh()->last_active_at)->not->toBeNull();

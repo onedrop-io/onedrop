@@ -150,7 +150,7 @@ class BlaxelSandboxProvider implements SandboxProvider
     /**
      * Blaxel wakes a sandbox on standby by itself on the next request: nothing to do.
      */
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
         return false;
     }

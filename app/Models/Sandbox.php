@@ -102,18 +102,24 @@ class Sandbox extends Model
     public const WATCHED_SECONDS = 60;
 
     /**
-     * Note that someone or something used the sandbox just now, so it isn't suspended for sitting idle (SBX-007).
-     * $byAgent: the agent's own events, which put no E2B pause off: holdAwake() keeps it awake while the agent works.
-     * $viaGateway: a request to its preview or shell, which after the workspace was left comes from that hidden page's
-     * own frames, so it doesn't count as watching until the workspace is back (SBX-014).
+     * How often a person's use puts an E2B sandbox's pause off again (one E2B call): well inside the shortest pause
+     * it's given (E2bSandboxProvider::SOON_SECONDS), so a sandbox in use never reaches it (SBX-014).
      */
-    public function markActive(bool $byAgent = false, bool $viaGateway = false): void
+    public const TOUCH_SECONDS = 20;
+
+    /**
+     * Note that someone or something used the sandbox just now, so it isn't suspended for sitting idle (SBX-007).
+     * $byPlatform: the agent's own events or a command the platform runs, which put no E2B pause off: holdAwake()
+     * keeps it awake while the agent works, and the platform's commands set their own (SBX-014).
+     * $viaGateway: a request to its preview or shell. With the workspace open it's the person there; without it, a
+     * visit (a pull request's preview link, a preview in its own tab) that can't say when it's over, so its pause is
+     * put off only briefly. After the workspace was left it comes from that hidden page's own frames, so it doesn't
+     * count at all until the workspace is back.
+     */
+    public function markActive(bool $byPlatform = false, bool $viaGateway = false): void
     {
-        // E2B pauses a sandbox by itself once nobody has used it for a while; a person using it puts that off, at most
-        // once a minute and after the response, so a page never waits on it (SBX-014).
-        if (! $byAgent && ! ($viaGateway && $this->wasLeft()) && $this->markWatched()) {
-            $id = $this->external_id;
-            defer(fn () => rescue(fn () => app(SandboxProvider::class)->wake($id)));
+        if (! $byPlatform && ! ($viaGateway && $this->wasLeft())) {
+            $this->markWatched($viaGateway);
         }
 
         // The gateway asks on every request a page makes: every 15 seconds is plenty.
@@ -126,21 +132,46 @@ class Sandbox extends Model
     }
 
     /**
-     * Note that a person is using an E2B sandbox (see isWatched()). True when they weren't a minute ago, so its pause
-     * should be put off again.
+     * Note that a person is using an E2B sandbox (see isWatched()), and put its pause off: E2B pauses a sandbox by
+     * itself once its deadline passes. At most every TOUCH_SECONDS, and after the response, so a page never waits on
+     * it (SBX-014).
      */
-    protected function markWatched(): bool
+    protected function markWatched(bool $viaGateway): void
     {
-        return $this->provider === 'e2b' && $this->external_id !== null
-            && Cache::add("sandbox-watched:{$this->id}", true, self::WATCHED_SECONDS);
+        if ($this->provider !== 'e2b' || $this->external_id === null) {
+            return;
+        }
+
+        $briefly = $viaGateway && ! $this->isWatched();
+
+        if (! Cache::add("sandbox-touch:{$this->id}:".($briefly ? 'visit' : 'workspace'), true, self::TOUCH_SECONDS)) {
+            return;
+        }
+
+        if (! $briefly) {
+            Cache::put("sandbox-watched:{$this->id}", true, self::WATCHED_SECONDS);
+        }
+
+        $id = $this->external_id;
+        defer(fn () => rescue(fn () => app(SandboxProvider::class)->wake($id, briefly: $briefly)));
     }
 
     /**
-     * Whether a person used the sandbox in the last minute: its open workspace, or a visit through the gateway.
+     * Whether a person used the sandbox from the app in the last minute: its open workspace (or its preview and Shell
+     * while it's open). A visit through the gateway alone doesn't count, since nothing says when it's over.
      */
     public function isWatched(): bool
     {
         return Cache::has("sandbox-watched:{$this->id}");
+    }
+
+    /**
+     * The next use puts the pause off at once, not up to TOUCH_SECONDS later.
+     */
+    protected function forgetTouches(): void
+    {
+        Cache::forget("sandbox-touch:{$this->id}:workspace");
+        Cache::forget("sandbox-touch:{$this->id}:visit");
     }
 
     /**
@@ -160,6 +191,7 @@ class Sandbox extends Model
     public function releaseAwake(): void
     {
         if ($this->external_id !== null && ! $this->project->busyIn($this)) {
+            $this->forgetTouches();
             rescue(fn () => app(SandboxProvider::class)->releaseAwake($this->external_id, soon: ! $this->isWatched()));
         }
     }
@@ -171,6 +203,7 @@ class Sandbox extends Model
     {
         Cache::forget("sandbox-watched:{$this->id}");
         Cache::put("sandbox-left:{$this->id}", true, now()->addDay());
+        $this->forgetTouches();
         $this->releaseAwake();
     }
 
@@ -196,12 +229,13 @@ class Sandbox extends Model
     /**
      * Wake the sandbox if it was suspended for sitting idle, and note that it's in use (SBX-007). A Docker container
      * can also be stopped outside the app (Docker Desktop, a restart), so it's checked too, at most every 30 seconds.
-     * Returns whether it had been asleep, so a preview showing it can reload.
+     * Returns whether it had been asleep, so a preview showing it can reload. $byPlatform: the platform is about to run
+     * commands in it, which isn't anyone using it (SBX-014).
      */
-    public function wake(SandboxProvider $provider, bool $viaGateway = false): bool
+    public function wake(SandboxProvider $provider, bool $viaGateway = false, bool $byPlatform = false): bool
     {
         // The workspace (or another page of it) is back.
-        if (! $viaGateway) {
+        if (! $viaGateway && ! $byPlatform) {
             Cache::forget("sandbox-left:{$this->id}");
         }
 
@@ -209,7 +243,7 @@ class Sandbox extends Model
             || ($this->provider === 'docker' && Cache::add("sandbox-awake-check:{$this->id}", true, 30));
 
         if (! $check || $this->external_id === null || $this->status !== SandboxStatus::Running) {
-            $this->markActive(viaGateway: $viaGateway);
+            $this->markActive(byPlatform: $byPlatform, viaGateway: $viaGateway);
 
             return false;
         }
@@ -241,8 +275,8 @@ class Sandbox extends Model
         $this->forceFill($addresses)->save();
         $this->updateWhenIdle();
 
-        if (! ($viaGateway && $this->wasLeft())) {
-            $this->markWatched();
+        if (! $byPlatform && ! ($viaGateway && $this->wasLeft())) {
+            $this->markWatched($viaGateway);
         }
 
         if ($wasAsleep) {

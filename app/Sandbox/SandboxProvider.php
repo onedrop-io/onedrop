@@ -39,11 +39,13 @@ interface SandboxProvider
 
     /**
      * Wake a suspended (or stopped) sandbox now, carrying on where it was, and say whether it had to: its addresses
-     * may have changed. Providers that wake sandboxes by themselves on the next request do nothing.
+     * may have changed. Providers that wake sandboxes by themselves on the next request do nothing. For providers
+     * whose idle pause is a deadline the platform sets (E2B), it's someone using it: put the pause off again, only
+     * briefly when $briefly (a visit through the gateway with no workspace open, which can't say when it's over).
      *
      * @throws SandboxException
      */
-    public function wake(string $id): bool;
+    public function wake(string $id, bool $briefly = false): bool;
 
     /**
      * An agent is at work in it: don't pause it for sitting idle until releaseAwake(), however quiet the run. For

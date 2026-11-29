@@ -102,8 +102,9 @@ return [
             'vcpu' => (int) env('E2B_VCPU', 4),
             'memory_mib' => (int) env('E2B_MEMORY_MIB', 8192),
             'disk_mib' => (int) env('E2B_DISK_MIB', 20000),
-            // A sandbox nobody has used for this long pauses (memory kept) until the next request wakes it.
-            'idle_seconds' => (int) env('E2B_IDLE_SECONDS', 600),
+            // How long after a person's last use a sandbox pauses (memory kept) until the next request wakes it, in about
+            // a second. The open workspace pings every 20 seconds; a visit with no workspace open gets a minute (SBX-014).
+            'idle_seconds' => (int) env('E2B_IDLE_SECONDS', 120),
             // Docker inside each sandbox (SBX-008): "on" or "off". On by default: it's why E2B is here.
             'nested_docker' => env('E2B_NESTED_DOCKER', 'on'),
         ],

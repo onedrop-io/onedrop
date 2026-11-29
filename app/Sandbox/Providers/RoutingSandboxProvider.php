@@ -67,9 +67,9 @@ class RoutingSandboxProvider implements SandboxProvider
         $this->for($id)->suspend($id);
     }
 
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
-        return $this->for($id)->wake($id);
+        return $this->for($id)->wake($id, $briefly);
     }
 
     public function holdAwake(string $id): void

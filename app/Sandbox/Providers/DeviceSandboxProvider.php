@@ -101,7 +101,7 @@ class DeviceSandboxProvider implements SandboxProvider
         $this->container($id, 'suspend');
     }
 
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
         return (bool) $this->container($id, 'wake')->json('woke');
     }

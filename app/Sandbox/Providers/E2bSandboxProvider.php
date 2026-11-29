@@ -26,8 +26,10 @@ use Throwable;
  * snapshotted with start.sh running (infra/e2b/build.mjs). The control plane (api.e2b.app) creates, pauses, resumes
  * and deletes them; commands and files go to each sandbox's own envd (port 49983) with its access token.
  *
- * A sandbox pauses with its memory kept once nobody has used it for `idle_seconds`, and wakes by itself on the next
- * request to it (autoResume): using it (Sandbox::markActive() calls wake()) puts the pause off again.
+ * A sandbox pauses with its memory kept once its deadline passes, and wakes by itself in about a second on the next
+ * request to it (autoResume). Only the app moves the deadline: a person's use (Sandbox::markActive() calls wake())
+ * puts it `idle_seconds` off (two minutes), a visit with no workspace open a minute, an agent run an hour, and the
+ * platform's own commands and file transfers long enough to finish.
  */
 class E2bSandboxProvider implements SandboxProvider
 {
@@ -72,8 +74,11 @@ class E2bSandboxProvider implements SandboxProvider
     /** Longest a command may run before it's stopped. */
     public const EXEC_SECONDS = 120;
 
-    /** How often using a sandbox puts its pause off again (one API call). */
-    public const TOUCH_SECONDS = 60;
+    /**
+     * How long the platform's own work (connecting to run commands, creating it) keeps it awake: an update or a move
+     * runs many commands in a row, and none should find it paused halfway.
+     */
+    public const COMMAND_SECONDS = 600;
 
     /** Longest a file upload or download may take; the sandbox's pause is put off past it first. */
     public const TRANSFER_SECONDS = 600;
@@ -81,7 +86,11 @@ class E2bSandboxProvider implements SandboxProvider
     /** How long an agent run keeps it awake, renewed as it's used: E2B's longest continuous run on its free plan. */
     public const HOLD_SECONDS = 3600;
 
-    /** How soon it pauses once nobody's watching it and no agent is at work. */
+    /**
+     * How soon it pauses once nobody's watching it and no agent is at work, and how far a visit with no workspace open
+     * puts it off: the shortest pause that the app's touches (every Sandbox::TOUCH_SECONDS) keep ahead of while it's
+     * used, and that an open page's quiet connections (a dev server's reload socket) don't fall into a reload loop over.
+     */
     public const SOON_SECONDS = 60;
 
     /** The preview link's query parameter for its traffic token; the gateway sends it as E2B's header (Gateway). */
@@ -101,7 +110,8 @@ class E2bSandboxProvider implements SandboxProvider
 
         $sandbox = $this->send('post', 'v2/sandboxes', [
             'templateID' => $this->config['image'],
-            'timeout' => $this->idleSeconds(),
+            // Its files and settings go in next.
+            'timeout' => self::COMMAND_SECONDS,
             // Commands and files need the sandbox's own token; its ports answer only with the traffic token, when the
             // gateway can send it (privatePreviews()).
             'secure' => true,
@@ -180,14 +190,13 @@ class E2bSandboxProvider implements SandboxProvider
     }
 
     /**
-     * Someone is using it: put its idle pause off again (at most every TOUCH_SECONDS). A paused sandbox wakes by
-     * itself on the next request, so there's nothing to wait for.
+     * Someone is using it: put its idle pause off again, a minute when $briefly (a visit with no workspace open),
+     * never sooner than an agent run or a file transfer needs. Sandbox::markActive() calls it at most every
+     * Sandbox::TOUCH_SECONDS. A paused sandbox wakes by itself on the next request, so there's nothing to wait for.
      */
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
-        if (Cache::add("e2b-touch:{$id}", true, self::TOUCH_SECONDS)) {
-            $this->pauseAfter($id, $this->timeout($id));
-        }
+        $this->pauseAfter($id, $this->idleTimeout($id, $briefly ? min(self::SOON_SECONDS, $this->idleSeconds()) : $this->idleSeconds()));
 
         return false;
     }
@@ -207,16 +216,28 @@ class E2bSandboxProvider implements SandboxProvider
     public function releaseAwake(string $id, bool $soon): void
     {
         Cache::forget("e2b-held:{$id}");
-        Cache::forget("e2b-touch:{$id}");
-        $this->pauseAfter($id, $soon ? min(self::SOON_SECONDS, $this->idleSeconds()) : $this->idleSeconds());
+        $this->pauseAfter($id, $this->idleTimeout($id, $soon ? min(self::SOON_SECONDS, $this->idleSeconds()) : $this->idleSeconds()));
     }
 
     /**
-     * How long it may go unused from now before it pauses: held for an agent run, or the usual idle time.
+     * How long it may sit unused from now before it pauses after a person's use: $seconds, or longer while an agent
+     * run holds it or a file transfer is under way, since E2B's deadline is the only thing that pauses it.
+     */
+    protected function idleTimeout(string $id, int $seconds): int
+    {
+        return max(
+            $seconds,
+            Cache::has("e2b-held:{$id}") ? self::HOLD_SECONDS : 0,
+            Cache::has("e2b-transfer:{$id}") ? self::TRANSFER_SECONDS + self::EXEC_SECONDS : 0,
+        );
+    }
+
+    /**
+     * How long the platform's own work keeps it awake: held for an agent run, or long enough for its commands.
      */
     protected function timeout(string $id): int
     {
-        return Cache::has("e2b-held:{$id}") ? self::HOLD_SECONDS : $this->idleSeconds();
+        return Cache::has("e2b-held:{$id}") ? self::HOLD_SECONDS : self::COMMAND_SECONDS;
     }
 
     /**
@@ -228,11 +249,14 @@ class E2bSandboxProvider implements SandboxProvider
      */
     protected function transferring(string $id, callable $transfer): void
     {
+        // Someone's use meanwhile mustn't bring the pause back sooner (idleTimeout()).
+        Cache::put("e2b-transfer:{$id}", true, self::TRANSFER_SECONDS + self::EXEC_SECONDS);
         $this->pauseAfter($id, max($this->timeout($id), self::TRANSFER_SECONDS + self::EXEC_SECONDS));
 
         try {
             $transfer();
         } finally {
+            Cache::forget("e2b-transfer:{$id}");
             rescue(fn () => $this->pauseAfter($id, $this->timeout($id)), report: false);
         }
     }

@@ -176,7 +176,7 @@ class RuntimeSandboxProvider implements SandboxProvider
     /**
      * Runtime wakes a paused sandbox by itself on the next request (autoWake): nothing to do.
      */
-    public function wake(string $id): bool
+    public function wake(string $id, bool $briefly = false): bool
     {
         return false;
     }
