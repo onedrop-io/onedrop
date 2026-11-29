@@ -33,12 +33,12 @@ export const STATUS_STYLES: Record<
     string,
     { label: string; letter: string; className: string }
 > = {
-    M: { label: 'Modified', letter: 'M', className: 'text-amber-500' },
-    A: { label: 'Added', letter: 'A', className: 'text-emerald-500' },
-    '?': { label: 'New', letter: 'U', className: 'text-emerald-500' },
-    D: { label: 'Deleted', letter: 'D', className: 'text-red-500' },
-    R: { label: 'Renamed', letter: 'R', className: 'text-sky-500' },
-    U: { label: 'Conflicted', letter: '!', className: 'text-red-500' },
+    M: { label: 'Modified', letter: 'M', className: 'text-diff-changed' },
+    A: { label: 'Added', letter: 'A', className: 'text-diff-added' },
+    '?': { label: 'New', letter: 'U', className: 'text-diff-added' },
+    D: { label: 'Deleted', letter: 'D', className: 'text-diff-removed' },
+    R: { label: 'Renamed', letter: 'R', className: 'text-diff-info' },
+    U: { label: 'Conflicted', letter: '!', className: 'text-diff-removed' },
 };
 
 /** The chat message asking the agent about one hunk of a file (GIT-011), before the user's question. */

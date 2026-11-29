@@ -197,10 +197,10 @@ export default function ChangesView({
                         ` · ${changes.commits} ${changes.commits === 1 ? 'commit' : 'commits'}`}
                 </span>
                 <span className="font-mono">
-                    <span className="text-emerald-600 dark:text-emerald-400">
+                    <span className="text-diff-added">
                         +{changes.additions}
                     </span>{' '}
-                    <span className="text-red-600 dark:text-red-400">
+                    <span className="text-diff-removed">
                         −{changes.deletions}
                     </span>
                 </span>
@@ -439,12 +439,8 @@ function Counts({ file }: { file: ChangedFile }) {
 
     return (
         <span className="shrink-0 font-mono text-[11px]">
-            <span className="text-emerald-600 dark:text-emerald-400">
-                +{file.additions}
-            </span>{' '}
-            <span className="text-red-600 dark:text-red-400">
-                −{file.deletions}
-            </span>
+            <span className="text-diff-added">+{file.additions}</span>{' '}
+            <span className="text-diff-removed">−{file.deletions}</span>
         </span>
     );
 }

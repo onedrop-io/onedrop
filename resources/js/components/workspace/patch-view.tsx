@@ -138,7 +138,7 @@ function HunkView({
 
     return (
         <div data-test="git-actions-hunk">
-            <div className="sticky top-0 z-10 flex items-center gap-2 bg-background/95 px-3 py-1 text-sky-600 dark:text-sky-400">
+            <div className="sticky top-0 z-10 flex items-center gap-2 bg-background/95 px-3 py-1 text-diff-info">
                 <span className="min-w-0 flex-1 whitespace-pre">
                     {hunk.header}
                 </span>
@@ -201,9 +201,9 @@ function RowView({
                 'flex',
                 pickable && 'cursor-pointer hover:brightness-125',
                 kind === '+'
-                    ? 'bg-green-500/10'
+                    ? 'bg-diff-added/10'
                     : kind === '-'
-                      ? 'bg-red-500/10'
+                      ? 'bg-diff-removed/10'
                       : '',
                 picked && 'bg-primary/15 shadow-[inset_3px_0_0] shadow-primary',
             )}
@@ -217,9 +217,9 @@ function RowView({
                 className={cn(
                     'pr-3 whitespace-pre',
                     kind === '+'
-                        ? 'text-green-700 dark:text-green-400'
+                        ? 'text-diff-added'
                         : kind === '-'
-                          ? 'text-red-700 dark:text-red-400'
+                          ? 'text-diff-removed'
                           : 'text-muted-foreground',
                 )}
             >
@@ -279,7 +279,7 @@ function Code({
             <mark
                 className={cn(
                     'rounded-sm text-inherit',
-                    kind === '+' ? 'bg-green-500/30' : 'bg-red-500/30',
+                    kind === '+' ? 'bg-diff-added/30' : 'bg-diff-removed/30',
                 )}
                 data-test="git-diff-word"
             >

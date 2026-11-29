@@ -180,6 +180,11 @@
     --color-background: var(--background);
     --color-foreground: var(--foreground);
 
+    --color-diff-added: var(--diff-added);
+    --color-diff-removed: var(--diff-removed);
+    --color-diff-changed: var(--diff-changed);
+    --color-diff-info: var(--diff-info);
+
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
 

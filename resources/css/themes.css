@@ -3,7 +3,8 @@
  * or a port of a popular editor theme. resources/js/lib/themes.ts lists them; every id there needs a block here.
  *
  * Each theme gives a few base colors (--t-*), its syntax colors (--syntax-*: chat code, diffs, the file editor)
- * and its terminal palette (--terminal-*: the Shell, and the wells for code, logs and consoles). The app's own
+ * its terminal palette (--terminal-*: the Shell, and the wells for code, logs and consoles) and its diff colors
+ * (--diff-*: added, removed and changed lines and hunk headers; ported themes take them from their terminal palette). The app's own
  * tokens (--background, --card, --border...) are mixed from the base colors below, so layers keep their depth
  * in every theme. OneDrop's themes keep app.css's hand-tuned tokens. The html element's .dark class follows
  * the theme's kind, so dark: utilities and the shadows still match.
@@ -46,6 +47,10 @@
     --terminal-bright-magenta: #e48bff;
     --terminal-bright-cyan: #63d4e0;
     --terminal-bright-white: #ffffff;
+    --diff-added: #15803d;
+    --diff-removed: #b91c1c;
+    --diff-changed: #d97706;
+    --diff-info: #0284c7;
 }
 
 .dark,
@@ -84,6 +89,10 @@
     --terminal-bright-magenta: #e48bff;
     --terminal-bright-cyan: #63d4e0;
     --terminal-bright-white: #ffffff;
+    --diff-added: #4ade80;
+    --diff-removed: #f87171;
+    --diff-changed: #fbbf24;
+    --diff-info: #38bdf8;
 }
 
 :root {
@@ -123,6 +132,11 @@
     --sidebar-ring: color-mix(in oklab, var(--t-primary) 60%, var(--t-bg));
     --scrollbar-thumb: color-mix(in oklab, var(--t-fg) 18%, transparent);
     --scrollbar-thumb-hover: color-mix(in oklab, var(--t-fg) 32%, transparent);
+    /* Diffs' added, removed and changed lines, and hunk headers, in the theme's own palette. */
+    --diff-added: var(--terminal-green);
+    --diff-removed: var(--terminal-red);
+    --diff-changed: var(--terminal-yellow);
+    --diff-info: var(--terminal-blue);
 }
 
 /* One Dark Pro */
