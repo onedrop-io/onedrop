@@ -458,6 +458,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A move that hasn't started yet should be called off if the toggles change back so the sandbox is where its project should run after all.
 - Sandboxes on several providers should work side by side, each driven by the provider it was created on; provider-specific behavior (renewing private preview links, the SSH notice) should follow each sandbox's own provider.
 - An admin should still be able to move every project now with `php artisan sandbox:update`, or one with `php artisan sandbox:update {project}`; it runs the same move and waits for it.
+- A move should make exactly one new sandbox, and leave no other sandbox behind at the provider, even when `sandbox:update` and the queue advance it at the same time.
 
 ## SBX-013: Sandboxes survive a provider that stops answering
 

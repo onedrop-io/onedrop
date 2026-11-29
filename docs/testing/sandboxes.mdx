@@ -68,6 +68,7 @@ Run these against the provider you changed. Locally that's Docker; for Runtime C
 - [ ] The project moves to a new sandbox; the preview shows **Updating sandbox…** meanwhile.
 - [ ] Kept: the app's files, uncommitted changes, `node_modules`, App Storage, the agent's conversation (the next message continues it), and anything installed in `/home/sandbox`.
 - [ ] A project whose agent is working is skipped, and updates before its next run.
+- [ ] SBX-005: on E2B or Runtime, run `php artisan sandbox:update` for several projects: the provider's dashboard shows exactly one new sandbox per project, and each project's old one is gone once it's done.
 
 ## Recreate and restore
 

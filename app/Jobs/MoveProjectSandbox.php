@@ -10,7 +10,6 @@ use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
-use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 use Throwable;
 
@@ -56,33 +55,20 @@ class MoveProjectSandbox implements ShouldQueue
 
     protected function run(SandboxMover $mover): void
     {
-        $lock = Cache::lock("sandbox-move-step:{$this->move->id}", $this->timeout + 5);
+        $move = $this->move->fresh();
 
-        // Another step of the same move is running: this one goes right after it.
-        if (! $lock->get()) {
-            $this->release(5);
-
+        if (! $move?->phase->isActive()) {
             return;
         }
 
-        try {
+        // Another step of the same move running now (step() holds the move's lock) makes this one go right after it.
+        $wait = $mover->step($move);
 
-            $move = $this->move->fresh();
-
-            if (! $move?->phase->isActive()) {
-                return;
-            }
-
-            $wait = $mover->step($move);
-
-            if ($wait !== null && $wait > SandboxMover::WAIT) {
-                $this->release($wait);
-            } elseif ($wait === SandboxMover::WAIT && $this->check > 0 && $this->check < self::LAST_CHECK && $move->phase === SandboxMovePhase::Restoring) {
-                // A safety check found the sandbox still at it: one more, then it's given up on.
-                self::dispatch($move, $this->check + 1)->delay(now()->addMinutes(self::CHECK_MINUTES));
-            }
-        } finally {
-            $lock->release();
+        if ($wait !== null && $wait > SandboxMover::WAIT) {
+            $this->release($wait);
+        } elseif ($wait === SandboxMover::WAIT && $this->check > 0 && $this->check < self::LAST_CHECK && $move->phase === SandboxMovePhase::Restoring) {
+            // A safety check found the sandbox still at it: one more, then it's given up on.
+            self::dispatch($move, $this->check + 1)->delay(now()->addMinutes(self::CHECK_MINUTES));
         }
     }
 

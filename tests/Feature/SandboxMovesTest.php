@@ -37,6 +37,7 @@ use App\Sandbox\SandboxTools;
 use App\Sandbox\SandboxUpdater;
 use App\Sandbox\SandboxWaitLimit;
 use App\Sandbox\TemporarySandboxException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -510,6 +511,28 @@ test('a step makes a sandbox only with enough time left for it', function () {
     expect(app(SandboxMover::class)->step($move))->toBe(1)
         ->and($move->fresh()->phase)->toBe(SandboxMovePhase::Creating)
         ->and($this->blaxel->created)->toBe([]);
+})->group('SBX-005');
+
+test('one step of a move at a time: a second one waits, and then sees the sandbox the first made', function () {
+    $move = app(SandboxMover::class)->start($this->sandbox, 'provider', queue: false);
+    $stale = SandboxMove::find($move->id);
+    $lock = Cache::lock("sandbox-move-step:{$move->id}", 60);
+    $lock->get();
+
+    // A command waiting on the move and the queue job its sandbox's callback started, at once.
+    expect(app(SandboxMover::class)->step($stale))->toBe(SandboxMover::BUSY_SECONDS)
+        ->and($this->blaxel->created)->toBe([]);
+
+    $lock->release();
+    app(SandboxMover::class)->step($move);
+    $made = array_keys($this->blaxel->created);
+
+    // The other one's copy of the move still says Creating: it makes nothing more.
+    app(SandboxMover::class)->step($stale);
+
+    expect($made)->toHaveCount(1)
+        ->and(array_keys($this->blaxel->created))->toBe($made)
+        ->and($move->fresh()->to_external_id)->toBe($made[0]);
 })->group('SBX-005');
 
 test('a task\'s copy moves too, through a snapshot of its own that is deleted afterwards', function () {

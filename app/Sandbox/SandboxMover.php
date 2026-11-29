@@ -56,6 +56,12 @@ class SandboxMover
     /** step(): waiting on something that says when it's done. */
     public const WAIT = 0;
 
+    /** How long a step waits for another step of the same move to finish before trying again. */
+    public const BUSY_SECONDS = 5;
+
+    /** Longest one step may hold its move's lock: a queue job's whole time (MoveProjectSandbox), and a little more. */
+    public const STEP_LOCK_SECONDS = 90;
+
     /** How long a refusal that clears by itself (no room, busy) waits before the step is tried again. */
     public const RETRY_SECONDS = 30;
 
@@ -207,6 +213,29 @@ class SandboxMover
      * a fresh queue job's time).
      */
     public function step(SandboxMove $move): ?int
+    {
+        // One step of a move at a time, however it's advanced: a command waiting on the move (sandbox:update) and the
+        // queue job the old sandbox's callback starts both advance it, and two at once each made a new sandbox.
+        $lock = Cache::lock("sandbox-move-step:{$move->id}", self::STEP_LOCK_SECONDS);
+
+        if (! $lock->get()) {
+            return self::BUSY_SECONDS;
+        }
+
+        try {
+            // What the other one did meanwhile (a sandbox it made, a phase it finished).
+            $move->refresh();
+
+            return $this->advance($move);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * step(), with the move's step lock held.
+     */
+    protected function advance(SandboxMove $move): ?int
     {
         while ($move->phase->isActive()) {
             try {
