@@ -135,6 +135,6 @@ class PullRequestTasks
 
         // Its preview goes inactive on GitHub, and its copy a day later unless it's reopened (GIT-026, GIT-028).
         UpdatePullRequestPreview::for($task);
-        RemovePullRequestCopy::dispatch($task)->delay(now()->addHours(RemovePullRequestCopy::AFTER_HOURS));
+        RemovePullRequestCopy::inADay($task);
     }
 }

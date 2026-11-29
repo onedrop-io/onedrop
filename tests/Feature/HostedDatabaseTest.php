@@ -145,6 +145,7 @@ test('a SQLite database downloads as a consistent copy through a short-lived lin
         ->and($response->json('bytes'))->toBeGreaterThan(0)
         ->and((new PDO("sqlite:{$bin}/uploaded.sqlite"))->query('select count(*) from users')->fetchColumn())->toBe(3);
 
-    Queue::assertPushed(DeleteDatabaseCopy::class);
+    Queue::assertPushed(DeleteDatabaseCopy::class, fn ($job) => $job->due === now()->addHour()->getTimestamp()
+        && now()->diffInSeconds($job->delay) <= DeleteDatabaseCopy::MAX_DELAY_SECONDS);
     exec('rm -rf '.escapeshellarg($bin));
 })->with(['sandbox', 'hosted'])->group('HOST-007');

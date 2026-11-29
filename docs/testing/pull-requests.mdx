@@ -100,7 +100,7 @@ Set up also: the GitHub App with its webhook on (`https://<install>/github/webho
 - [ ] Push a commit to the branch from your computer: within a minute the comment says it's updating, the copy brings in the commit, a new deployment for that commit goes active, and the preview shows the change.
 - [ ] Push while the task's agent is working: nothing is pulled until the agent finishes, then the next catch-up (open the Pull requests list) brings it in.
 - [ ] **New link** on the task's bar: the old link's tab gets "Open this preview from its pull request" on its next request (within a minute on Cloudflare), and the comment and deployment have the new link.
-- [ ] Merge the pull request: the deployment goes inactive, the comment says it was removed, and the task is in Done. A day later its copy is gone (or set `RemovePullRequestCopy::AFTER_HOURS` lower on a test install).
+- [ ] Merge the pull request: the deployment goes inactive, the comment says it was removed, and the task is in Done. A day later its copy is gone, on Laravel Cloud too, where the removal waits out the day in 15-minute steps (or set `RemovePullRequestCopy::AFTER_HOURS` lower on a test install).
 - [ ] Reopen a closed pull request within a day: the task leaves Done's "merged" state and the preview works again; after its copy was removed, a new copy is made.
 - [ ] A pull request from a fork gets no task, deployment or comment until checked out by hand.
 - [ ] Set **Preview** to **No pull requests**: new pull requests aren't checked out. Set it to **Every pull request**: open ones are checked out within moments.

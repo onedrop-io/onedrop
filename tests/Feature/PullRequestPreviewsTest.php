@@ -209,6 +209,22 @@ test('new commits on GitHub are brought into the copy, unless the agent is worki
     Queue::assertPushed(UpdatePullRequestPreview::class);
 })->group('GIT-026');
 
+test('a copy due for removal waits out the day in steps the queue allows, then goes', function () {
+    $task = previewTask($this->project);
+    $task->update(['pull_request_state' => 'merged']);
+    $due = now()->addDay()->getTimestamp();
+
+    (new RemovePullRequestCopy($task, $due))->handle();
+
+    expect($task->sandbox()->exists())->toBeTrue();
+    Queue::assertPushed(RemovePullRequestCopy::class, fn ($job) => $job->due === $due && (int) round(now()->diffInSeconds($job->delay)) === RemovePullRequestCopy::MAX_DELAY_SECONDS);
+
+    $this->travelTo(now()->addDay());
+    (new RemovePullRequestCopy($task, $due))->handle();
+
+    expect($task->sandbox()->exists())->toBeFalse();
+})->group('GIT-026');
+
 test('a closed pull request settles its task, and its copy goes a day later unless it was reopened', function () {
     $task = previewTask($this->project);
 
@@ -216,7 +232,9 @@ test('a closed pull request settles its task, and its copy goes a day later unle
 
     expect($task->fresh()->only('stage', 'pull_request_state'))->toBe(['stage' => TaskStage::Done, 'pull_request_state' => 'merged']);
     Queue::assertPushed(UpdatePullRequestPreview::class);
-    Queue::assertPushed(RemovePullRequestCopy::class, fn ($job) => $job->delay !== null);
+    // Due in a day, held back no more than the queue allows (15 minutes on SQS).
+    Queue::assertPushed(RemovePullRequestCopy::class, fn ($job) => $job->due === now()->addDay()->getTimestamp()
+        && now()->diffInSeconds($job->delay) <= RemovePullRequestCopy::MAX_DELAY_SECONDS);
 
     // Reopened before the day is up: kept.
     app(PullRequestPreviews::class)->opened($this->project, $this->pull);

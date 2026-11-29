@@ -176,7 +176,7 @@ class ProjectDatabaseController extends Controller
 
             ['url' => $url, 'headers' => $headers] = $disk->temporaryUploadUrl($path, now()->addMinutes(10));
             ['bytes' => $bytes] = $database->backup($target, $connection, $url, $headers);
-            DeleteDatabaseCopy::dispatch($project->id, $path)->delay(now()->addHour());
+            DeleteDatabaseCopy::inAnHour($project->id, $path);
 
             return [
                 'url' => $disk->temporaryUrl($path, now()->addMinutes(10), ['ResponseContentDisposition' => "attachment; filename=\"{$name}\""]),
