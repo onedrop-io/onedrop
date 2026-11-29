@@ -72,6 +72,23 @@ class RoutingSandboxProvider implements SandboxProvider
         return $this->for($id)->wake($id, $briefly);
     }
 
+    /**
+     * Each provider asked about its own sandboxes; one that can't say leaves its sandboxes to the app's own record.
+     */
+    public function running(array $ids): ?array
+    {
+        $running = [];
+        $answered = false;
+
+        foreach (collect($ids)->groupBy(fn (string $id) => $this->owner($id)) as $name => $group) {
+            $answer = $this->provider($name)->running($group->all());
+            $answered = $answered || $answer !== null;
+            array_push($running, ...($answer ?? $group->all()));
+        }
+
+        return $answered ? $running : null;
+    }
+
     public function holdAwake(string $id): void
     {
         $this->for($id)->holdAwake($id);
@@ -137,13 +154,19 @@ class RoutingSandboxProvider implements SandboxProvider
      */
     protected function for(string $id): SandboxProvider
     {
+        return $this->provider($this->owner($id));
+    }
+
+    /**
+     * The name of the provider a sandbox was made on.
+     */
+    protected function owner(string $id): string
+    {
         // A sandbox a move is making, or one a project moved off (kept while it may hold newer files, SBX-013), has no
         // record of its own; its move knows where it is.
-        $this->owners[$id] ??= Sandbox::query()->where('external_id', $id)->value('provider')
+        return $this->owners[$id] ??= Sandbox::query()->where('external_id', $id)->value('provider')
             ?? SandboxMove::query()->where('to_external_id', $id)->latest('id')->value('to_provider')
             ?? SandboxMove::query()->where('from_external_id', $id)->latest('id')->value('from_provider')
             ?? $this->default;
-
-        return $this->provider($this->owners[$id]);
     }
 }

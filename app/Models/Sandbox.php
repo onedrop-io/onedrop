@@ -38,6 +38,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $last_active_at
  * @property Carbon|null $suspended_at
  * @property Carbon|null $stopped_at
+ * @property Carbon|null $catch_up_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -63,6 +64,7 @@ class Sandbox extends Model
             'last_active_at' => 'datetime',
             'suspended_at' => 'datetime',
             'stopped_at' => 'datetime',
+            'catch_up_at' => 'datetime',
         ];
     }
 
@@ -243,6 +245,10 @@ class Sandbox extends Model
             || ($this->provider === 'docker' && Cache::add("sandbox-awake-check:{$this->id}", true, 30));
 
         if (! $check || $this->external_id === null || $this->status !== SandboxStatus::Running) {
+            if ($this->catch_up_at !== null && $this->external_id !== null && $this->status === SandboxStatus::Running) {
+                $this->catchUp();
+            }
+
             $this->markActive(byPlatform: $byPlatform, viaGateway: $viaGateway);
 
             return false;
@@ -279,14 +285,22 @@ class Sandbox extends Model
             $this->markWatched($viaGateway);
         }
 
-        if ($wasAsleep) {
-            // The organization's secrets may have changed while it slept (SECRET-003).
-            SyncOrganizationSecrets::dispatch($this->project->organization, $this);
-            // And the project's remote (GIT-021).
-            SyncGitOrigin::dispatch($this);
+        if ($wasAsleep || $this->catch_up_at !== null) {
+            $this->catchUp();
         }
 
         return $wasAsleep;
+    }
+
+    /**
+     * Bring it up to date with what may have changed while it slept: the organization's secrets (SECRET-003) and the
+     * project's remote (GIT-021). A sandbox its provider paused by itself was passed by and marked (AwakeSandboxes).
+     */
+    protected function catchUp(): void
+    {
+        $this->forceFill(['catch_up_at' => null])->saveQuietly();
+        SyncOrganizationSecrets::dispatch($this->project->organization, $this);
+        SyncGitOrigin::dispatch($this);
     }
 
     /**

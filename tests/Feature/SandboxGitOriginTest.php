@@ -125,6 +125,23 @@ test('changing the remote updates the project\'s running sandboxes, task copies 
         ->and(collect($this->gitRequests)->pluck('repository')->unique()->all())->toBe(['acme/other']);
 })->group('GIT-021');
 
+test('changing the remote doesn\'t wake a task copy its provider paused: it catches up on its next use', function () {
+    $task = Task::factory()->for($this->project)->create();
+    $copy = Sandbox::factory()->create(['task_id' => $task->id, 'project_id' => $this->project->id, 'external_id' => 'ctr-task']);
+    $this->provider->running = ['ctr-1'];
+    $this->project->updateQuietly(['git_remote_url' => 'https://github.com/acme/other.git']);
+
+    (new SyncGitOrigin($this->project))->handle(app(GitOrigin::class));
+
+    expect(collect($this->provider->executed)->filter(fn ($run) => isset($run['env']['APP_GIT_REQUEST']))->pluck('id')->all())->toBe(['ctr-1'])
+        ->and($copy->fresh()->catch_up_at)->not->toBeNull();
+
+    Queue::fake();
+    $copy->fresh()->wake($this->provider);
+
+    Queue::assertPushed(SyncGitOrigin::class, fn (SyncGitOrigin $job) => $job->for->is($copy));
+})->group('GIT-021', 'SBX-014');
+
 test('a computer gets no origin', function () {
     $this->project->update(['kind' => ProjectKind::Computer]);
 

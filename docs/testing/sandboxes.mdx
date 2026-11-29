@@ -155,6 +155,7 @@ With `E2B_API_KEY` set and the template built (`SANDBOX_PROVIDER=e2b php artisan
 - [ ] SBX-014: send the agent a message, switch to another browser tab within a few seconds, and wait: about a minute and a half after the run ends, the sandbox is paused (its E2B events show a 60-second timeout when the run ended, not 10 minutes).
 - [ ] SBX-014: ask the agent for something with a long, silent step (`sleep 900 && echo done` in the Shell tool, or a big install) and close the tab: the sandbox stays running until the run ends, then pauses within about a minute and a half.
 - [ ] A long agent turn with the workspace closed isn't paused mid-turn.
+- [ ] SBX-014: with every sandbox of your projects paused in the E2B dashboard, sign out and sign in with GitHub: no sandbox resumes. Change an organization secret: only the sandboxes that were running get it (`env | grep <NAME>` in their Shell). Open a paused project: within a few seconds its Shell has the new value too.
 - [ ] The Files, Git and Services panels load without errors.
 - [ ] Turning E2B off (with another provider first) moves its projects off with their files, and turning it back on and first moves them back.
 - [ ] Changing E2B's vCPUs or memory in Settings shows **Building the sandbox image**, then **built** after about 2 minutes (reopen the page); the project moves to the new size once it sits unused for 10 minutes, and `nproc` in its Shell shows the new count.

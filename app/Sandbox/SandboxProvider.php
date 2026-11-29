@@ -48,6 +48,17 @@ interface SandboxProvider
     public function wake(string $id, bool $briefly = false): bool;
 
     /**
+     * Which of these sandboxes are running now, asked without waking any: for providers that pause idle sandboxes by
+     * themselves, where the app's own record (suspended_at) can't say. Null when the app's record is all there is.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>|null
+     *
+     * @throws SandboxException
+     */
+    public function running(array $ids): ?array;
+
+    /**
      * An agent is at work in it: don't pause it for sitting idle until releaseAwake(), however quiet the run. For
      * providers whose idle pause is a deadline the platform sets (E2B); the others ignore it.
      *

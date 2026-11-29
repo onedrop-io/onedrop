@@ -2,7 +2,6 @@
 
 namespace App\Sandbox;
 
-use App\Enums\SandboxStatus;
 use App\Enums\SocialProvider;
 use App\Models\Organization;
 use App\Models\OrganizationSecret;
@@ -140,25 +139,24 @@ class OrganizationSecrets
 
     /**
      * After a change, update the organization's running sandboxes, or those of a person's projects (task copies too).
-     * Suspended ones aren't woken for it: they're brought up to date when they wake (Sandbox::wake()), and every run
+     * Sleeping ones aren't woken for it: they're brought up to date on their next use (Sandbox::wake()), and every run
      * updates its own first.
      */
     public function syncAwake(Organization|User $for): void
     {
-        Sandbox::query()
-            ->where('status', SandboxStatus::Running)
-            ->whereNull('suspended_at')
-            ->whereNotNull('external_id')
-            ->whereHas('project', fn ($query) => $for instanceof User
+        app(AwakeSandboxes::class)->each(
+            Sandbox::query()
+                ->whereHas('project', fn ($query) => $for instanceof User
                 ? $query->where('user_id', $for->id)
-                : $query->where('organization_id', $for->id))
-            ->with('project')
-            ->each(function (Sandbox $sandbox) {
+                    : $query->where('organization_id', $for->id))
+                ->with('project'),
+            function (Sandbox $sandbox) {
                 try {
                     $this->sync($sandbox);
                 } catch (SandboxException $e) {
                     report($e);
                 }
-            });
+            },
+        );
     }
 }

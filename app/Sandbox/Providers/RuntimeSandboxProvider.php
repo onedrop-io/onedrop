@@ -181,6 +181,23 @@ class RuntimeSandboxProvider implements SandboxProvider
         return false;
     }
 
+    /**
+     * Runtime pauses idle sandboxes by itself: its list says which are running (one call per 100 sandboxes).
+     */
+    public function running(array $ids): ?array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $running = collect($this->listAll('sandboxes'))
+            ->filter(fn (array $sandbox) => ($sandbox['state'] ?? null) === 'running')
+            ->pluck('id')
+            ->all();
+
+        return array_values(array_intersect($ids, $running));
+    }
+
     public function holdAwake(string $id): void {}
 
     public function releaseAwake(string $id, bool $soon): void {}

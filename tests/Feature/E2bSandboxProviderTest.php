@@ -290,6 +290,19 @@ test('in a web request, nothing waits on E2B once the request has no time left',
     Http::assertNothingSent();
 })->group('SBX-014');
 
+test('E2B\'s list of running sandboxes says which are awake, page by page, without touching any', function () {
+    Http::fake([
+        E2B_API.'/v2/sandboxes?*' => Http::sequence()
+            ->push([['sandboxID' => 'e2b-1', 'state' => 'running'], ['sandboxID' => 'other', 'state' => 'running']], 200, ['x-next-token' => 'page-2'])
+            ->push([['sandboxID' => 'e2b-3', 'state' => 'running']]),
+    ]);
+
+    expect($this->e2b->running(['e2b-1', 'e2b-2', 'e2b-3']))->toBe(['e2b-1', 'e2b-3']);
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'state=running') && $request->hasHeader('X-API-Key', 'e2b-test-key'));
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'nextToken=page-2'));
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'connect') || str_contains($request->url(), '49983-'));
+})->group('SBX-014');
+
 test('using a sandbox on E2B keeps it awake; other providers\' sandboxes aren\'t asked', function () {
     $provider = new class extends FakeSandboxProvider
     {

@@ -2,7 +2,6 @@
 
 namespace App\Sandbox;
 
-use App\Enums\SandboxStatus;
 use App\Models\Sandbox;
 use Illuminate\Support\Facades\Cache;
 
@@ -81,19 +80,16 @@ class SandboxCallback
      */
     public function announceToAll(): void
     {
-        Sandbox::query()
-            ->whereNotIn('provider', self::LOCAL_PROVIDERS)
-            ->where('status', SandboxStatus::Running)
-            ->whereNotNull('external_id')
-            ->whereNull('suspended_at')
-            ->whereNull('stopped_at')
-            ->each(function (Sandbox $sandbox): void {
+        app(AwakeSandboxes::class)->each(
+            Sandbox::query()->whereNotIn('provider', self::LOCAL_PROVIDERS)->whereNull('stopped_at'),
+            function (Sandbox $sandbox): void {
                 try {
                     $this->announce($sandbox);
                 } catch (SandboxException) {
                     // It may have just gone to sleep; its next agent run tells it.
                 }
-            });
+            },
+        );
     }
 
     public function configuredUrl(): string

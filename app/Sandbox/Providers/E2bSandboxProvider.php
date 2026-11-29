@@ -202,6 +202,32 @@ class E2bSandboxProvider implements SandboxProvider
     }
 
     /**
+     * E2B pauses idle sandboxes by itself, and a command to a paused one resumes it: its list of running sandboxes
+     * says which are awake (one call per 100 of them), without touching any.
+     */
+    public function running(array $ids): ?array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $running = [];
+        $next = null;
+
+        do {
+            $response = $this->throwUnlessOk($this->request('get', 'v2/sandboxes', array_filter(['state' => 'running', 'limit' => 100, 'nextToken' => $next])));
+
+            foreach ((array) $response->json() as $sandbox) {
+                $running[] = (string) ($sandbox['sandboxID'] ?? '');
+            }
+
+            $next = $response->header('x-next-token') ?: null;
+        } while ($next !== null);
+
+        return array_values(array_intersect($ids, $running));
+    }
+
+    /**
      * Its pause is a deadline: an hour while the agent works, so a quiet build or install never pauses mid-run.
      */
     public function holdAwake(string $id): void

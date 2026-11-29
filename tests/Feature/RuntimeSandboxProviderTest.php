@@ -452,6 +452,16 @@ function fakeRuntimeImages(array $sandboxes, array $former = []): void
     ]);
 }
 
+test('Runtime\'s list of sandboxes says which are running, without touching any', function () {
+    Http::fake([RT_API.'/sandboxes?*' => Http::response(['data' => [
+        ['id' => 'sbx-1', 'state' => 'running'],
+        ['id' => 'sbx-2', 'state' => 'paused'],
+        ['id' => 'sbx-3', 'state' => 'running'],
+    ], 'nextCursor' => null])]);
+
+    expect($this->runtime->running(['sbx-1', 'sbx-2']))->toBe(['sbx-1']);
+})->group('SBX-014');
+
 test('pruning deletes older image versions no sandbox can still use', function () {
     fakeRuntimeImages([
         ['id' => 'sbx-1', 'state' => 'paused', 'persistent' => false, 'labels' => [RuntimeSandboxProvider::IMAGE_LABEL => 'img-2']],

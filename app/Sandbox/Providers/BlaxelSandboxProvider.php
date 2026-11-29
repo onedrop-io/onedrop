@@ -155,6 +155,14 @@ class BlaxelSandboxProvider implements SandboxProvider
         return false;
     }
 
+    /**
+     * Blaxel's API says a sandbox is deployed, not whether it's on standby.
+     */
+    public function running(array $ids): ?array
+    {
+        return null;
+    }
+
     public function holdAwake(string $id): void {}
 
     public function releaseAwake(string $id, bool $soon): void {}

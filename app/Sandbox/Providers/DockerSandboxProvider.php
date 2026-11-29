@@ -166,6 +166,14 @@ class DockerSandboxProvider implements SandboxProvider
         return $this->repairMounts($id) || $woke;
     }
 
+    /**
+     * The app suspends Docker sandboxes itself (SBX-007), so its own record says.
+     */
+    public function running(array $ids): ?array
+    {
+        return null;
+    }
+
     public function holdAwake(string $id): void {}
 
     public function releaseAwake(string $id, bool $soon): void {}

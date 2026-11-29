@@ -106,6 +106,14 @@ class DeviceSandboxProvider implements SandboxProvider
         return (bool) $this->container($id, 'wake')->json('woke');
     }
 
+    /**
+     * A device's containers don't pause by themselves, so the app's own record says.
+     */
+    public function running(array $ids): ?array
+    {
+        return null;
+    }
+
     public function holdAwake(string $id): void {}
 
     public function releaseAwake(string $id, bool $soon): void {}

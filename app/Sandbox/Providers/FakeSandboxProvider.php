@@ -93,6 +93,14 @@ class FakeSandboxProvider implements SandboxProvider
         return $this->wakes;
     }
 
+    /** @var list<string>|null the ids running() reports as running; null: it can't tell, like Docker */
+    public ?array $running = null;
+
+    public function running(array $ids): ?array
+    {
+        return $this->running === null ? null : array_values(array_intersect($ids, $this->running));
+    }
+
     /** @var list<string> ids held awake for an agent run, in order */
     public array $held = [];
 
