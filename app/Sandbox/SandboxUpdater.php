@@ -123,7 +123,7 @@ class SandboxUpdater
      */
     protected function plan(Sandbox $sandbox): array|string|null
     {
-        if ($sandbox->provider !== $sandbox->project->sandboxProvider()) {
+        if ($sandbox->isMisplaced()) {
             return 'rebuild';
         }
 

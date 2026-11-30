@@ -339,11 +339,22 @@ test('the device provider calls the computer through the relay', function () {
     Http::assertSent(fn (HttpRequest $request) => $request->hasHeader('X-OneDrop-Gateway-Secret', 'the-secret')
         && str_ends_with($request->url(), '/rpc/create')
         && $request['image'] === 'ghcr.io/onedrop-io/onedrop-sandbox:latest'
-        && $request['ports'] === ['app' => 8000, 'proxy' => 8081, 'shell' => 7681, 'ssh' => 2222]);
+        && $request['ports'] === ['app' => 8000, 'proxy' => 8081, 'shell' => 7681, 'ssh' => 2222]
+        // Docker inside, for projects with their own Docker Compose.
+        && $request['docker'] === true);
     Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/rpc/exec')
         && $request['id'] === 'onedrop-project-1-abc' && $request['command'] === ['echo', 'hi'] && $request['detach'] === false && ! isset($request['user']));
     Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/rpc/exec')
         && $request['command'] === ['rm', '-rf', '/tmp/x'] && $request['user'] === 'root');
+})->group('DESK-010');
+
+test('a sandbox on a computer made without Docker inside is replaced once the desktop app can give it one', function () {
+    config(['sandbox.gateway_domain' => 'onedrop.example.com', 'sandbox.gateway_secret' => 'the-secret']);
+    Http::fake(['relay.onedrop.example.com/__onedrop/devices/4/rpc/outdated' => Http::response(['outdated' => true])]);
+
+    expect(devices()->settingsChanged('4:onedrop-project-1-abc'))->toBeTrue();
+
+    Http::assertSent(fn (HttpRequest $request) => $request['id'] === 'onedrop-project-1-abc' && $request['docker'] === true);
 })->group('DESK-010');
 
 test('the device provider says which computer to open when it is offline', function () {

@@ -16,6 +16,7 @@ use App\Jobs\PublishProject;
 use App\Jobs\RecoverSandbox;
 use App\Jobs\RunAgentTask;
 use App\Models\Message;
+use App\Models\Project;
 use App\Models\ProjectSnapshot;
 use App\Models\Sandbox;
 use App\Models\SandboxMove;
@@ -68,6 +69,9 @@ class SandboxMover
     /** Longest unpacking a snapshot into the new sandbox may take. */
     public const RESTORE_MINUTES = 30;
 
+    /** A project's task copies moving at once: a dozen at once woke too many to answer (DESK-010). */
+    public const TASK_COPIES_AT_ONCE = 2;
+
     public function __construct(
         protected SandboxProvider $provider,
         protected ProjectSnapshots $snapshots,
@@ -82,15 +86,16 @@ class SandboxMover
      *
      * @return Collection<int, Sandbox>
      */
-    public function misplaced(): Collection
+    public function misplaced(?Project $project = null): Collection
     {
         return Sandbox::query()
+            ->when($project, fn ($query) => $query->where('project_id', $project->id))
             ->where('status', SandboxStatus::Running)
             ->whereNotNull('external_id')
             ->whereNotIn('id', SandboxMove::query()->active()->select('sandbox_id'))
             ->with('project')
             ->get()
-            ->filter(fn (Sandbox $sandbox) => $sandbox->project !== null && $sandbox->provider !== $sandbox->project->sandboxProvider())
+            ->filter(fn (Sandbox $sandbox) => $sandbox->project !== null && $sandbox->isMisplaced())
             ->values();
     }
 
@@ -99,7 +104,16 @@ class SandboxMover
      */
     public function moveMisplaced(): int
     {
-        return $this->misplaced()->each(fn (Sandbox $sandbox) => $this->start($sandbox, 'provider'))->count();
+        $misplaced = $this->misplaced();
+
+        $misplaced->whereNull('task_id')->each(fn (Sandbox $sandbox) => $this->start($sandbox, 'provider'));
+
+        // Task copies follow their Main, a few at a time; asked for again, ones that failed are tried again.
+        $misplaced->whereNotNull('task_id')
+            ->unique('project_id')
+            ->each(fn (Sandbox $copy) => $this->moveTaskCopies($copy->project, retryFailed: true));
+
+        return $misplaced->count();
     }
 
     /**
@@ -226,10 +240,17 @@ class SandboxMover
             // What the other one did meanwhile (a sandbox it made, a phase it finished).
             $move->refresh();
 
-            return $this->advance($move);
+            $wait = $this->advance($move);
         } finally {
             $lock->release();
         }
+
+        // Main got where its project runs, or a task's copy is through: the next copies follow (DESK-010).
+        if ($wait === null && $move->project !== null) {
+            $this->moveTaskCopies($move->project);
+        }
+
+        return $wait;
     }
 
     /**
@@ -488,8 +509,9 @@ class SandboxMover
     {
         $sandbox = $move->sandbox;
 
-        // The toggles changed back before it started: the sandbox is where its project should run after all.
-        if ($move->reason === 'provider' && $sandbox->provider === $move->project->sandboxProvider()) {
+        // The toggles changed back, or the project moved back, before it started: the sandbox is where its project
+        // should run after all.
+        if (($move->reason === 'provider' || ($move->reason === 'computer' && $sandbox->task_id !== null)) && ! $sandbox->isMisplaced()) {
             $move->update(['phase' => SandboxMovePhase::Done, 'finished_at' => now()]);
             $move->note(__('No longer needed: the project runs on :provider again.', ['provider' => $this->label($sandbox->provider)]));
 
@@ -782,7 +804,57 @@ class SandboxMover
         $move->note(__('Moved to the new sandbox.'));
         $this->runDeferredMessages($move);
 
+        if ($main && ($copies = $this->misplaced($project)->whereNotNull('task_id')->count()) > 0) {
+            $move->note(trans_choice('Moving its task\'s copy next.|Moving its :count tasks\' copies next, a few at a time.', $copies));
+        }
+
         return null;
+    }
+
+    /**
+     * Once Main runs where its project should, the tasks' copies that don't follow it (DESK-010), each in a move of
+     * its own and a few at a time; called again as each move ends. One that can't move stays where it was and keeps
+     * working, without sending Main back, and isn't tried again by itself. Returns how many moves it started.
+     */
+    public function moveTaskCopies(Project $project, bool $retryFailed = false): int
+    {
+        // Started inside the lock, run after it: a sync queue runs each move, which calls back here, at once.
+        $started = Cache::lock("task-copy-moves:{$project->id}", 10)->block(10, function () use ($project, $retryFailed) {
+            $main = $project->sandbox()->first();
+
+            if ($main === null || $main->isMisplaced() || SandboxMove::query()->active()->where('sandbox_id', $main->id)->exists()) {
+                return collect();
+            }
+
+            $copies = $this->misplaced($project)->whereNotNull('task_id');
+
+            if (! $retryFailed) {
+                $copies = $copies->reject(fn (Sandbox $copy) => $this->failedGoing($copy));
+            }
+
+            $moving = SandboxMove::query()->active()
+                ->whereIn('sandbox_id', Sandbox::query()->where('project_id', $project->id)->whereNotNull('task_id')->select('id'))
+                ->count();
+            $reason = $project->device_id !== null || $copies->contains('provider', 'device') ? 'computer' : 'provider';
+
+            return $copies->take(max(0, self::TASK_COPIES_AT_ONCE - $moving))
+                ->map(fn (Sandbox $copy) => $this->start($copy, $reason, queue: false))
+                ->filter(fn (SandboxMove $move) => $move->wasRecentlyCreated);
+        });
+
+        $started->each(fn (SandboxMove $move) => MoveProjectSandbox::dispatch($move));
+
+        return $started->count();
+    }
+
+    /**
+     * Whether the sandbox's last move, to where its project runs now, failed.
+     */
+    protected function failedGoing(Sandbox $sandbox): bool
+    {
+        $last = SandboxMove::query()->where('sandbox_id', $sandbox->id)->latest('id')->first();
+
+        return $last?->phase === SandboxMovePhase::Failed && $last->to_provider === $sandbox->project->sandboxProvider();
     }
 
     /**
@@ -853,7 +925,8 @@ class SandboxMover
     {
         $unused = ($sandbox->last_active_at ?? $sandbox->updated_at)->lt(now()->subMinutes(2)) && ! $move->project->busyIn($sandbox);
 
-        if ($move->reason === 'computer' || ! (($move->options['suspend'] ?? false) || $unused)) {
+        // Main moved to or from a computer for its owner, who is using it; a task's copy is left awake only if in use.
+        if (($move->reason === 'computer' && $sandbox->task_id === null) || ! (($move->options['suspend'] ?? false) || $unused)) {
             return;
         }
 

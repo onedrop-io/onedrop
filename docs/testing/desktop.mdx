@@ -61,12 +61,15 @@ The Pest suite checks the server's side (tickets, the gateway, the device provid
 - [ ] Without Docker (or with it stopped), the panel says so and how to fix it.
 - [ ] The first time, the image downloads with progress.
 - [ ] The project moves with its files; `docker ps` shows its `onedrop-project-…` container.
+- [ ] With a few tasks (one asleep), each task's copy follows once Main is there, two at a time: `docker ps -a` shows one container per task, and each task's preview, Shell and changes are as they were. Settings → Sandboxes shows a move per task.
+- [ ] A project with its own Docker Compose starts its stack on the computer: `docker exec <container> docker ps` lists its services, and the preview shows the app. On Linux with sysbox installed, `docker inspect` shows `sysbox-runc` and not privileged.
+- [ ] A project moved with an older desktop app (no Docker inside) gets a new container, files kept, about 10 minutes after it's last used.
 - [ ] The agent builds as usual; the preview, Shell, Files, Database and Git tools work.
 - [ ] A teammate opens the preview from their own browser through OneDrop's address.
 - [ ] Publishing to hosting works from it.
 - [ ] Quit the app: the project and its preview say they're waiting for your computer; sending a message says so too. Reopen the app: everything comes back.
 - [ ] Unused for a while, the container pauses; opening the project wakes it.
-- [ ] **Move back to the cloud** moves it back with its files, and removes the container.
+- [ ] **Move back to the cloud** moves it back with its files, then its tasks' copies, and removes every container.
 - [ ] A move with Docker stopped halfway leaves the project where it was, with the reason in the panel.
 
 ## Menu bar (DESK-011)

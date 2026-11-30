@@ -294,6 +294,9 @@ struct CreateBody {
     #[serde(default)]
     env: BTreeMap<String, String>,
     ports: docker::Ports,
+    /// Docker inside the sandbox, for projects with their own Docker Compose; an older server doesn't say.
+    #[serde(default)]
+    docker: bool,
 }
 
 #[derive(Deserialize)]
@@ -317,6 +320,8 @@ struct ExecBody {
 struct OutdatedBody {
     id: String,
     image: String,
+    #[serde(default)]
+    docker: bool,
 }
 
 fn parse<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, Failure> {
@@ -336,8 +341,15 @@ async fn rpc(name: &str, body: &[u8], device: u64) -> Result<Value, Failure> {
         "create" => {
             let body: CreateBody = parse(body)?;
             container(&body.name)?;
-            let id =
-                docker::create(&body.name, &body.image, &body.env, &body.ports, device).await?;
+            let id = docker::create(
+                &body.name,
+                &body.image,
+                &body.env,
+                &body.ports,
+                device,
+                body.docker,
+            )
+            .await?;
 
             Ok(json!({ "id": id }))
         }
@@ -386,7 +398,9 @@ async fn rpc(name: &str, body: &[u8], device: u64) -> Result<Value, Failure> {
         "outdated" => {
             let body: OutdatedBody = parse(body)?;
 
-            Ok(json!({ "outdated": docker::outdated(container(&body.id)?, &body.image).await? }))
+            Ok(
+                json!({ "outdated": docker::outdated(container(&body.id)?, &body.image, body.docker).await? }),
+            )
         }
         _ => Err(Failure(404, format!("No such call: {name}"))),
     }

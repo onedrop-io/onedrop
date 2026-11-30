@@ -305,8 +305,8 @@ function WhereItRuns({
             )}
             {!data.device && (
                 <p className="text-xs text-muted-foreground">
-                    Its files come along. Teammates still open its preview
-                    through OneDrop while this app is open.
+                    Its files and its tasks come along. Teammates still open its
+                    preview through OneDrop while this app is open.
                 </p>
             )}
         </Section>

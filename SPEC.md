@@ -2276,6 +2276,8 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## DESK-010: Run a project on this computer
 
 - Project owner should be able to move a project to their computer's Docker from the "This computer" panel, and back to OneDrop's cloud, keeping its files, as when a sandbox is updated.
+- User should see a project's tasks move with it: once Main has moved, each task's copy moves to the same place with its files, a few at a time, one that's asleep included; a copy that can't move stays where it was and keeps working.
+- A project with its own Docker Compose should run on their computer as in the cloud: its sandbox gets Docker inside it, and one made by an older desktop app without it is replaced, files kept, once unused.
 - The desktop app should check for Docker (Docker Desktop, OrbStack, Colima or Docker Engine), say how to get it when it's missing or not running, and download the sandbox image with progress before the first move.
 - A project on their computer should work like any other: the agent, the preview (for teammates too, through OneDrop's address), the Shell, Files, Tools, publishing and tasks, while the app is open.
 - User should see "Waiting for <computer>" on the project, in the preview and Shell, and in the panel while the app isn't open there, and the agent shouldn't start until it is.

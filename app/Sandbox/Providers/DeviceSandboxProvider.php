@@ -77,6 +77,8 @@ class DeviceSandboxProvider implements SandboxProvider
                 'shell' => $spec->shellPort,
                 'ssh' => $spec->sshPort,
             ]),
+            // Docker inside, for projects with their own Docker Compose, as they get in the cloud (SBX-008).
+            'docker' => true,
         ])->json('id');
 
         if (! is_string($created) || ! str_starts_with($created, 'onedrop-')) {
@@ -149,15 +151,16 @@ class DeviceSandboxProvider implements SandboxProvider
     {
         ['device' => $device, 'container' => $container] = self::parse($id);
 
-        return (bool) $this->call($device, 'outdated', ['id' => $container, 'image' => $this->config['image']])->json('outdated');
+        return (bool) $this->call($device, 'outdated', ['id' => $container, 'image' => $this->config['image'], 'docker' => true])->json('outdated');
     }
 
     /**
-     * The desktop app makes every sandbox the same way.
+     * A container made without Docker inside (by an older desktop app) needs a new one, as a new image does; the
+     * app says so for both.
      */
     public function settingsChanged(string $id): bool
     {
-        return false;
+        return $this->isOutdated($id);
     }
 
     public function copyOut(string $id, string $path, string $directory): void

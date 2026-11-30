@@ -8,6 +8,7 @@ use App\Jobs\CreateSandbox;
 use App\Jobs\SyncGitOrigin;
 use App\Jobs\SyncOrganizationSecrets;
 use App\Jobs\UpdateSandbox;
+use App\Sandbox\Providers\DeviceSandboxProvider;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxGone;
 use App\Sandbox\SandboxMover;
@@ -215,6 +216,29 @@ class Sandbox extends Model
     protected function wasLeft(): bool
     {
         return Cache::has("sandbox-left:{$this->id}");
+    }
+
+    /**
+     * Whether it runs somewhere other than its project should: on another provider, or on another computer than the
+     * one the project was moved to (DESK-010).
+     */
+    public function isMisplaced(): bool
+    {
+        $project = $this->project;
+
+        if ($this->provider !== $project->sandboxProvider()) {
+            return true;
+        }
+
+        if ($this->provider !== 'device' || $this->external_id === null) {
+            return false;
+        }
+
+        try {
+            return DeviceSandboxProvider::parse($this->external_id)['device'] !== $project->device_id;
+        } catch (SandboxException) {
+            return true;
+        }
     }
 
     /**

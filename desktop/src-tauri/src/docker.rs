@@ -26,6 +26,18 @@ const STOP_SECONDS: &str = "5";
 /// The image when the server hasn't said.
 pub const DEFAULT_IMAGE: &str = "ghcr.io/onedrop-io/onedrop-sandbox:latest";
 
+/// Where Docker inside a sandbox keeps its data: a volume of its own, since overlay on overlay won't unpack images.
+pub const DOCKER_MOUNT: &str = "/var/lib/docker";
+
+/// How a sandbox runs Docker inside it, for projects with their own Docker Compose (DESK-010, SBX-008).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DockerInside {
+    /// sysbox-runc, when this computer's Docker has it: Docker inside without root on the host.
+    Sysbox,
+    /// `--privileged`, on the user's own computer (inside Docker Desktop's, OrbStack's or Colima's VM).
+    Privileged,
+}
+
 /// Folders the `docker` CLI is installed in by Docker Desktop, OrbStack, Colima (via Homebrew) and Docker Engine.
 fn candidates() -> Vec<PathBuf> {
     let mut folders: Vec<PathBuf> = vec![];
@@ -254,6 +266,7 @@ pub fn run_args(
     env_names: &[&str],
     ports: &Ports,
     device: u64,
+    docker: Option<DockerInside>,
     mut host_port: impl FnMut() -> Option<u16>,
 ) -> Vec<String> {
     let mut args = strings(&["run", "--detach", "--name", name]);
@@ -261,6 +274,22 @@ pub fn run_args(
     args.extend(strings(&["--label", &format!("{DEVICE_LABEL}={device}")]));
     // A real init as PID 1 passes `docker stop` on, so the container stops at once instead of being killed.
     args.push("--init".into());
+
+    // Docker inside, as `DockerSandboxProvider::dockerArgs()` makes it on a server.
+    match docker {
+        Some(DockerInside::Sysbox) => args.extend(strings(&["--runtime", "sysbox-runc"])),
+        Some(DockerInside::Privileged) => args.push("--privileged".into()),
+        None => {}
+    }
+
+    if docker.is_some() {
+        args.extend(strings(&[
+            "--mount",
+            &format!("type=volume,target={DOCKER_MOUNT}"),
+            "--env",
+            "ONEDROP_DOCKER=1",
+        ]));
+    }
     args.extend(strings(&["--publish", &binding(ports.app, host_port())]));
     args.extend(strings(&["--env", &format!("PORT={}", ports.app)]));
     // Linux Docker doesn't define host.docker.internal.
@@ -296,6 +325,7 @@ pub async fn create(
     env: &BTreeMap<String, String>,
     ports: &Ports,
     device: u64,
+    docker: bool,
 ) -> Result<String, String> {
     check_name(name)?;
 
@@ -303,8 +333,13 @@ pub async fn create(
         check_env_name(key)?;
     }
 
+    let inside = if docker {
+        Some(docker_inside().await)
+    } else {
+        None
+    };
     let names: Vec<&str> = env.keys().map(String::as_str).collect();
-    let args = run_args(name, image, &names, ports, device, free_port);
+    let args = run_args(name, image, &names, ports, device, inside, free_port);
     // Pulling the image on first use can take a while.
     let output = run(&args, env, Duration::from_secs(1800)).await?;
 
@@ -313,6 +348,19 @@ pub async fn create(
     }
 
     Ok(name.to_string())
+}
+
+/// sysbox-runc when this computer's Docker lists it, else privileged.
+async fn docker_inside() -> DockerInside {
+    match quick(&["info", "--format", "{{json .Runtimes}}"]).await {
+        Ok(output) if output.ok() && has_sysbox(&output.stdout) => DockerInside::Sysbox,
+        _ => DockerInside::Privileged,
+    }
+}
+
+/// Whether `docker info`'s runtimes include sysbox-runc.
+pub fn has_sysbox(runtimes: &str) -> bool {
+    runtimes.contains("\"sysbox-runc\"")
 }
 
 /// Unpause or start the container, saying whether it had to.
@@ -438,17 +486,33 @@ pub async fn exec(
 }
 
 /// Whether the container was made from an older image than the one the server names.
-pub async fn outdated(id: &str, image: &str) -> Result<bool, String> {
+pub async fn outdated(id: &str, image: &str, docker: bool) -> Result<bool, String> {
     check_name(id)?;
     let current = quick(&["image", "inspect", "--format", "{{.Id}}", image]).await?;
-    let used = quick(&["inspect", "--format", "{{.Image}}", id]).await?;
+    let used = quick(&[
+        "inspect",
+        "--format",
+        "{{.Image}} {{range .Mounts}}{{.Destination}} {{end}}",
+        id,
+    ])
+    .await?;
 
     // No image or no container: nothing to update to (or from).
     if !current.ok() || !used.ok() {
         return Ok(false);
     }
 
-    Ok(current.stdout.trim() != used.stdout.trim())
+    Ok(differs(&used.stdout, current.stdout.trim(), docker))
+}
+
+/// Whether a container (its image id, then its mounts, as `outdated` inspects them) needs replacing: another image,
+/// or Docker inside asked for and the container made without it.
+pub fn differs(inspected: &str, image: &str, docker: bool) -> bool {
+    let mut parts = inspected.split_whitespace();
+    let used = parts.next().unwrap_or_default();
+    let has_docker = parts.any(|mount| mount == DOCKER_MOUNT);
+
+    used != image || (docker && !has_docker)
 }
 
 /// `docker cp`, writing a tar of the folder's contents to stdout.
@@ -816,6 +880,7 @@ mod tests {
             &["SECRET"],
             &ports,
             4,
+            None,
             || {
                 next += 1;
                 Some(next)
@@ -831,6 +896,52 @@ mod tests {
         assert!(!line.contains("SSH_PORT"));
         // Only the name: the value comes from docker's environment.
         assert!(line.ends_with("--env SECRET img:1"));
+        assert!(!line.contains("--privileged") && !line.contains("ONEDROP_DOCKER"));
+    }
+
+    #[test]
+    fn docker_inside_gets_its_own_volume_and_isolation() {
+        let ports = Ports {
+            app: 8000,
+            ..Default::default()
+        };
+        let line = |docker| {
+            run_args(
+                "onedrop-project-9-ab",
+                "img:1",
+                &[],
+                &ports,
+                4,
+                Some(docker),
+                || Some(50001),
+            )
+            .join(" ")
+        };
+
+        let sysbox = line(DockerInside::Sysbox);
+        assert!(sysbox.contains("--runtime sysbox-runc --mount type=volume,target=/var/lib/docker --env ONEDROP_DOCKER=1"));
+        assert!(!sysbox.contains("--privileged"));
+
+        let privileged = line(DockerInside::Privileged);
+        assert!(privileged.contains(
+            "--privileged --mount type=volume,target=/var/lib/docker --env ONEDROP_DOCKER=1"
+        ));
+    }
+
+    #[test]
+    fn sysbox_is_found_among_the_runtimes() {
+        assert!(has_sysbox(
+            r#"{"io.containerd.runc.v2":{},"runc":{},"sysbox-runc":{"path":"/usr/bin/sysbox-runc"}}"#
+        ));
+        assert!(!has_sysbox(r#"{"io.containerd.runc.v2":{},"runc":{}}"#));
+    }
+
+    #[test]
+    fn a_container_without_docker_inside_is_outdated_once_it_is_asked_for() {
+        assert!(!differs("sha256:a /var/lib/docker ", "sha256:a", true));
+        assert!(differs("sha256:a /home/sandbox ", "sha256:a", true));
+        assert!(!differs("sha256:a ", "sha256:a", false));
+        assert!(differs("sha256:b /var/lib/docker ", "sha256:a", true));
     }
 
     #[test]

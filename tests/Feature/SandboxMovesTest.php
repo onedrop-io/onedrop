@@ -77,6 +77,21 @@ function movingProvider(): FakeSandboxProvider
         /** @var list<string> where background work said it was done (ONEDROP_DONE_URL), not yet delivered */
         public array $callbacks = [];
 
+        /** Makes ids as a computer's are ("<computer>:onedrop-…") when set. */
+        public ?int $computer = null;
+
+        public function create(SandboxSpec $spec): string
+        {
+            if ($this->computer === null) {
+                return parent::create($spec);
+            }
+
+            $id = "{$this->computer}:onedrop-".Str::lower(Str::random(8));
+            $this->created[$id] = $spec;
+
+            return $id;
+        }
+
         public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
         {
             if (in_array($id, $this->dead, true)) {
@@ -757,3 +772,130 @@ test('any other task whose copy was deleted shows it as failed, with Try again',
         ->and($task->messages()->latest('id')->first()->content)->toContain('Try again');
     Queue::assertNotPushed(ForkTaskSandbox::class);
 })->group('SBX-016');
+
+/**
+ * The project's routing with a computer beside the cloud providers, its sandboxes' ids naming the computer.
+ */
+function withComputer(): int
+{
+    $token = test()->user->createToken('Ada’s MacBook', ['desktop'])->accessToken;
+    test()->device = movingProvider();
+    test()->device->computer = $token->id;
+    app()->instance(SandboxProvider::class, new RoutingSandboxProvider([
+        'runtime' => fn () => test()->runtime,
+        'blaxel' => fn () => test()->blaxel,
+        'device' => fn () => test()->device,
+    ], 'blaxel'));
+    config(['sandbox.provider' => 'runtime']);
+
+    return $token->id;
+}
+
+test('moving a project to a computer takes its tasks\' copies along once Main is there, asleep ones included', function () {
+    $computer = withComputer();
+    $busy = Task::factory()->for($this->project)->create();
+    $asleep = Task::factory()->for($this->project)->create();
+    $copy = Sandbox::factory()->for($this->project)->create(['task_id' => $busy->id, 'provider' => 'runtime', 'external_id' => 'rt-copy', 'last_active_at' => now()]);
+    $sleeping = Sandbox::factory()->for($this->project)->create(['task_id' => $asleep->id, 'provider' => 'runtime', 'external_id' => 'rt-asleep', 'last_active_at' => now()->subHour(), 'suspended_at' => now()->subHour()]);
+    $this->runtime->created += ['rt-copy' => new SandboxSpec('copy'), 'rt-asleep' => new SandboxSpec('asleep')];
+
+    $this->project->update(['device_id' => $computer]);
+    app(SandboxUpdater::class)->updateIfOutdated($this->project->fresh(), reason: 'computer', options: ['revert_device_id' => null]);
+    sandboxesCallBack($this->runtime, $this->device);
+
+    $main = SandboxMove::query()->where('sandbox_id', $this->sandbox->id)->sole();
+    $copies = SandboxMove::query()->whereIn('sandbox_id', [$copy->id, $sleeping->id])->get();
+
+    expect($main->phase)->toBe(SandboxMovePhase::Done)
+        ->and($main->messages)->toContain('Moving its 2 tasks\' copies next, a few at a time.')
+        ->and($copies)->toHaveCount(2)
+        ->and($copies->pluck('phase')->unique()->all())->toBe([SandboxMovePhase::Done])
+        ->and($copies->pluck('reason')->unique()->all())->toBe(['computer'])
+        // Each copy only after Main got there.
+        ->and($copies->min('id'))->toBeGreaterThan($main->id);
+
+    foreach ([$this->sandbox, $copy, $sleeping] as $sandbox) {
+        expect($sandbox->fresh()->provider)->toBe('device')
+            ->and($sandbox->fresh()->external_id)->toStartWith("{$computer}:onedrop-")
+            ->and($sandbox->fresh()->isMisplaced())->toBeFalse();
+    }
+
+    expect($this->runtime->taken)->toContain(['rt-copy', ProjectSnapshots::LAYERS], ['rt-asleep', ProjectSnapshots::LAYERS])
+        ->and($this->runtime->destroyed)->toContain('rt-1', 'rt-copy', 'rt-asleep')
+        // Main stays awake for the owner who moved it; an unused copy goes back to sleep.
+        ->and($this->device->suspended)->toBe([$sleeping->fresh()->external_id]);
+})->group('DESK-010');
+
+test('a task\'s copy that can\'t move stays where it was and keeps working, and Main stays on the computer', function () {
+    $computer = withComputer();
+    $task = Task::factory()->for($this->project)->create();
+    $copy = Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'provider' => 'runtime', 'external_id' => 'rt-copy']);
+    $this->runtime->created['rt-copy'] = new SandboxSpec('copy');
+    // The copy doesn't answer, and has no snapshot or backup to move from.
+    $this->runtime->dead = ['rt-copy'];
+
+    $this->project->update(['device_id' => $computer]);
+    app(SandboxUpdater::class)->updateIfOutdated($this->project->fresh(), reason: 'computer', options: ['revert_device_id' => null]);
+    sandboxesCallBack($this->runtime, $this->device);
+
+    expect(SandboxMove::query()->where('sandbox_id', $copy->id)->sole()->phase)->toBe(SandboxMovePhase::Failed)
+        ->and($copy->fresh()->provider)->toBe('runtime')
+        ->and($copy->fresh()->external_id)->toBe('rt-copy')
+        ->and($this->sandbox->fresh()->provider)->toBe('device')
+        ->and($this->project->fresh()->device_id)->toBe($computer);
+})->group('DESK-010');
+
+test('a task\'s copy whose project moved back before its move started stays put', function () {
+    $computer = withComputer();
+    $task = Task::factory()->for($this->project)->create();
+    $copy = Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'provider' => 'runtime', 'external_id' => 'rt-copy']);
+    $this->project->update(['device_id' => $computer]);
+
+    $move = app(SandboxMover::class)->start($copy, 'computer', queue: false);
+    $this->project->update(['device_id' => null]);
+
+    expect(app(SandboxMover::class)->step($move))->toBeNull()
+        ->and($move->fresh()->phase)->toBe(SandboxMovePhase::Done)
+        ->and($this->device->created)->toBe([])
+        ->and($copy->fresh()->external_id)->toBe('rt-copy');
+})->group('DESK-010');
+
+test('a sandbox on another computer than its project\'s is misplaced, so moving between computers moves it', function () {
+    $computer = withComputer();
+    $this->project->update(['device_id' => $computer]);
+    $this->sandbox->update(['provider' => 'device', 'external_id' => ($computer + 1).':onedrop-project-1-abc']);
+
+    expect($this->sandbox->fresh()->isMisplaced())->toBeTrue();
+
+    $this->sandbox->update(['external_id' => "{$computer}:onedrop-project-1-abc"]);
+
+    expect($this->sandbox->fresh()->isMisplaced())->toBeFalse();
+})->group('DESK-010');
+
+test('a project\'s task copies move a few at a time, and one that failed waits to be tried again', function () {
+    Queue::fake();
+    $computer = withComputer();
+    $this->project->update(['device_id' => $computer]);
+    $this->sandbox->update(['provider' => 'device', 'external_id' => "{$computer}:onedrop-project-1-main"]);
+    $copies = collect(range(1, 5))->map(fn (int $n) => Sandbox::factory()->for($this->project)->create([
+        'task_id' => Task::factory()->for($this->project)->create()->id, 'provider' => 'runtime', 'external_id' => "rt-copy-{$n}",
+    ]));
+
+    expect(app(SandboxMover::class)->moveMisplaced())->toBe(5)
+        ->and(SandboxMove::query()->active()->count())->toBe(SandboxMover::TASK_COPIES_AT_ONCE);
+    Queue::assertPushed(MoveProjectSandbox::class, SandboxMover::TASK_COPIES_AT_ONCE);
+
+    [$done, $failed] = SandboxMove::query()->orderBy('id')->get()->all();
+    $done->update(['phase' => SandboxMovePhase::Done]);
+    $failed->update(['phase' => SandboxMovePhase::Failed]);
+
+    expect(app(SandboxMover::class)->moveTaskCopies($this->project->fresh()))->toBe(2)
+        ->and(SandboxMove::query()->where('sandbox_id', $failed->sandbox_id)->count())->toBe(1);
+
+    // Saving the providers again tries it again.
+    SandboxMove::query()->active()->update(['phase' => SandboxMovePhase::Done]);
+    app(SandboxMover::class)->moveMisplaced();
+
+    expect(SandboxMove::query()->where('sandbox_id', $failed->sandbox_id)->count())->toBe(2)
+        ->and($copies)->toHaveCount(5);
+})->group('DESK-010');
