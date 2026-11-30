@@ -35,21 +35,20 @@ class AwakeSandboxes
         }
 
         try {
-            $running = $this->provider->running($sandboxes->pluck('external_id')->all());
+            $running = $this->provider->running(array_values($sandboxes->map(fn (Sandbox $sandbox): string => $sandbox->external_id)->all()));
         } catch (SandboxException $e) {
             // Unsure which are awake: none are woken, and all of them catch up instead.
             report($e);
             $running = [];
         }
 
-        [$awake, $asleep] = $running === null
-            ? [$sandboxes, collect()]
-            : $sandboxes->partition(fn (Sandbox $sandbox) => in_array($sandbox->external_id, $running, true));
+        $isAwake = fn (Sandbox $sandbox): bool => $running === null || in_array($sandbox->external_id, $running, true);
+        $asleep = $sandboxes->reject($isAwake);
 
         if ($asleep->isNotEmpty()) {
             Sandbox::query()->whereKey($asleep->modelKeys())->update(['catch_up_at' => now()]);
         }
 
-        $awake->each(fn (Sandbox $sandbox) => $callback($sandbox));
+        $sandboxes->filter($isAwake)->each(fn (Sandbox $sandbox) => $callback($sandbox));
     }
 }

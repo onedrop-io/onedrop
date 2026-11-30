@@ -334,7 +334,7 @@ class PullRequestReviews
         }
 
         $who = $task->project->address_review_comments === 'trusted' ? 'trusted' : 'bots';
-        $ours = $task->reviewReplies()->whereNotNull('github_comment_id')->pluck('github_comment_id')->all();
+        $ours = array_values($task->reviewReplies()->whereNotNull('github_comment_id')->pluck('github_comment_id')->map(fn ($id): int => (int) $id)->all());
         $batch = $task->pull_request_review_batch ?? [];
         $drafted = $task->reviewReplies()->where('status', 'draft')->pluck('thread_id')->all();
 

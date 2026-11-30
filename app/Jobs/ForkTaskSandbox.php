@@ -50,7 +50,7 @@ class ForkTaskSandbox implements ShouldQueue
         $task->messages()->create(['role' => MessageRole::Activity, 'content' => match ($start) {
             null => "Checking out #{$task->pull_request_number} ({$task->pull_request_branch}) in a fresh sandbox for this task",
             TaskStart::Branch => 'Checking out '.($task->start_branch ?? "the repository's default branch").' in a fresh sandbox for this task',
-            TaskStart::Task => 'Making a copy of "'.($task->startTask?->title ?? 'another task').'" for this task',
+            TaskStart::Task => 'Making a copy of "'.($task->startTask->title ?? 'another task').'" for this task',
             TaskStart::Main => 'Making a copy of the app for this task',
         }]);
         UpdatePullRequestPreview::for($task);

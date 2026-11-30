@@ -304,7 +304,7 @@ class GitHubPulls
             $threads = [];
 
             foreach ($data['repository']['pullRequest']['reviewThreads']['nodes'] ?? [] as $thread) {
-                $comments = array_map(fn (array $comment) => [
+                $comments = array_values(array_map(fn (array $comment) => [
                     'id' => (int) $comment['databaseId'],
                     'author' => isset($comment['author']) ? [
                         'login' => (string) $comment['author']['login'],
@@ -315,7 +315,7 @@ class GitHubPulls
                     'body' => (string) ($comment['body'] ?? ''),
                     'created_at' => $comment['createdAt'] ?? null,
                     'url' => $comment['url'] ?? null,
-                ], $thread['comments']['nodes'] ?? []);
+                ], $thread['comments']['nodes'] ?? []));
 
                 if ($comments === []) {
                     continue;

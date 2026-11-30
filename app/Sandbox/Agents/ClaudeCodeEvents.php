@@ -184,7 +184,7 @@ class ClaudeCodeEvents extends AgentEvents
         }
 
         [$explanation, $signedOut] = $this->explainResult($conversation, $event);
-        $message = $signedOut ? $conversation->messages()->find($messageId) : null;
+        $message = $signedOut ? $conversation->messages()->whereKey($messageId)->first() : null;
 
         if ($signedOut && $rejected) {
             $this->clearRejectedLogin($conversation);
@@ -213,7 +213,7 @@ class ClaudeCodeEvents extends AgentEvents
         $retryId = $conversation->getAttribute('sign_in_retry_message_id');
         $retrying = $retryId !== null
             && ($conversation->messages()->reorder()->latest('id')->value('content') === self::RETRYING_SIGN_IN
-                || CreditsFallback::moved($conversation->messages()->find($retryId)));
+                || CreditsFallback::moved($conversation->messages()->whereKey($retryId)->first()));
 
         parent::finish($conversation, $code, $stderr, $reported);
 

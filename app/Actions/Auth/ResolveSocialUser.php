@@ -30,17 +30,17 @@ class ResolveSocialUser
      */
     public function handle(SocialProvider $provider, SocialiteUser $identity): Collection
     {
-        $connected = SocialAccount::with('user')
-            ->where('provider', $provider)
-            ->where('provider_id', (string) $identity->getId())
-            ->orderBy('user_id')
-            ->get()
-            ->map(fn (SocialAccount $account) => $account->user);
+        $connected = User::query()
+            ->whereHas('socialAccounts', fn ($query) => $query
+                ->where('provider', $provider)
+                ->where('provider_id', (string) $identity->getId()))
+            ->orderBy('id')
+            ->get();
 
         if ($connected->isNotEmpty()) {
             $connected->each(fn (User $user) => $this->link($user, $provider, $identity));
 
-            return $connected->values();
+            return $connected;
         }
 
         return new Collection([$this->byEmail($provider, $identity)]);

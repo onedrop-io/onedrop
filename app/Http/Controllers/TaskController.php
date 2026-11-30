@@ -136,7 +136,7 @@ class TaskController extends Controller
 
         $stage = $checkOut ? TaskStage::InProgress : TaskStage::Todo;
         $startBranch = $start === TaskStart::Branch ? ($validated['start_branch'] ?? null) : null;
-        $startTask = $start === TaskStart::Task ? $project->tasks()->find($validated['start_task_id']) : null;
+        $startTask = $start === TaskStart::Task ? $project->tasks()->whereKey($validated['start_task_id'])->first() : null;
 
         $task = $project->tasks()->create([
             'title' => match (true) {

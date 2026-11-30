@@ -1810,6 +1810,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## HOST-003: Use your own hosting accounts
 
 - Organization owners and admins should be able to connect the organization's own account for each hosting provider (Fly.io, Cloudflare, Neon, Upstash, Vercel) in Settings → Organization → Hosting accounts, with its keys stored encrypted and never shown again (blank keeps the saved key).
+
 ## PUB-004: The agent points deploy questions at OneDrop's publishing
 
 - User should get an answer built on what OneDrop offers this project when they ask the agent how to deploy, host, launch or share the app, give it a domain, or put it on a particular host: the Publish button's targets (Your domain, Hosting, Tailscale), Share, custom domains in Tools → Domains, Hosting's platforms (Fly.io & Cloudflare, Vercel) and the organization's own hosting accounts.
@@ -2033,6 +2034,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to run all the tests, one requirement's tests, or a single test; the tab shows they're running and updates when they finish. Only one run goes at a time.
 - User should be able to pick a test to watch the video of its last run, read why it failed, and download its Playwright trace.
 - User should see a short explanation when there are no tests yet, the reason when the tests can't be listed or started (e.g. a syntax error, or Playwright missing), and a notice when the sandbox isn't running.
+
 ## SKILL-005: Browse skills.sh
 
 - User should be able to pick "Browse skills.sh" from the Add menu and search the public skills directory at skills.sh as they type (from two characters).

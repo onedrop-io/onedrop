@@ -152,7 +152,7 @@ class SocialLoginController extends Controller
 
         $provider = SocialProvider::tryFrom((string) ($choices['provider'] ?? ''));
 
-        return $provider === null ? null : ['provider' => $provider, 'users' => array_map('intval', $choices['users'] ?? [])];
+        return $provider === null ? null : ['provider' => $provider, 'users' => array_values(array_map('intval', $choices['users'] ?? []))];
     }
 
     /**

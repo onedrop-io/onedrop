@@ -81,7 +81,7 @@ class RoutingSandboxProvider implements SandboxProvider
         $answered = false;
 
         foreach (collect($ids)->groupBy(fn (string $id) => $this->owner($id)) as $name => $group) {
-            $answer = $this->provider($name)->running($group->all());
+            $answer = $this->provider($name)->running(array_values($group->all()));
             $answered = $answered || $answer !== null;
             array_push($running, ...($answer ?? $group->all()));
         }

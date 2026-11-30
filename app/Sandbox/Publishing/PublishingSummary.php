@@ -3,6 +3,7 @@
 namespace App\Sandbox\Publishing;
 
 use App\Enums\PublishTarget;
+use App\Models\Organization;
 use App\Models\Project;
 use App\Sandbox\Hosting\HostingProviders;
 use Throwable;
@@ -41,15 +42,29 @@ class PublishingSummary
             'targets' => $this->publishers->options($project),
             'hosting' => ! $this->hosting->available($organization) ? null : [
                 'platforms' => array_column($this->hosting->platforms($organization), 'label'),
-                'accounts' => collect(HostingProviders::PROVIDERS)->mapWithKeys(fn (array $provider, string $name): array => [
-                    $provider['label'] => match (true) {
-                        $organization !== null && $this->hosting->organizationAccount($organization, $name) !== null => 'organization',
-                        $this->hosting->platformAccount($name) !== null => 'install',
-                        default => 'none',
-                    },
-                ])->all(),
+                'accounts' => $this->accounts($organization),
             ],
         ];
+    }
+
+    /**
+     * Whose account each hosting provider would deploy with, by the provider's name.
+     *
+     * @return array<string, 'organization'|'install'|'none'>
+     */
+    protected function accounts(Organization $organization): array
+    {
+        $accounts = [];
+
+        foreach (HostingProviders::PROVIDERS as $name => $provider) {
+            $accounts[$provider['label']] = match (true) {
+                $this->hosting->organizationAccount($organization, $name) !== null => 'organization',
+                $this->hosting->platformAccount($name) !== null => 'install',
+                default => 'none',
+            };
+        }
+
+        return $accounts;
     }
 
     /**
