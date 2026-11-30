@@ -14,6 +14,7 @@ export type PaneTab =
     | 'tests'
     | 'browser'
     | 'source-control'
+    | 'pull-requests'
     | 'changes'
     | ShellTab;
 
@@ -91,6 +92,7 @@ const TABS: PaneTab[] = [
     'tests',
     'browser',
     'source-control',
+    'pull-requests',
     'changes',
 ];
 

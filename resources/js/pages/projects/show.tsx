@@ -137,7 +137,7 @@ import PublishMenu from '@/components/workspace/publish-menu';
 import { ComputerMenu, DesktopView } from '@/components/workspace/desktop-view';
 import ShareMenu from '@/components/workspace/share-menu';
 import ToolsPanel from '@/components/workspace/tools-panel';
-import {
+import PullRequestsPanel, {
     ChecksIcon,
     openPullRequest,
 } from '@/components/workspace/pull-requests-panel';
@@ -2126,6 +2126,7 @@ function WorkspacePanel({
             tests: '',
             browser: '',
             'source-control': '',
+            'pull-requests': '',
             changes: '',
         }[kind];
     };
@@ -3110,6 +3111,17 @@ function WorkspacePanel({
                     ),
                 )}
                 {content(
+                    'pull-requests',
+                    shown('pull-requests') && (
+                        <div
+                            className="@container min-h-0 flex-1 overflow-y-auto p-4 @lg:p-6"
+                            data-test="pull-requests-tab"
+                        >
+                            <PullRequestsPanel projectId={project.id} />
+                        </div>
+                    ),
+                )}
+                {content(
                     'changes',
                     shown('changes') && (
                         <ChangesView
@@ -3432,6 +3444,7 @@ type ToolTab =
     | 'services'
     | 'shell'
     | 'source-control'
+    | 'pull-requests'
     | 'changes'
     | 'requirements'
     | 'tests'
@@ -3445,6 +3458,7 @@ const ACTIVE_TABS: PaneTab[] = [
     'services',
     'shell',
     'source-control',
+    'pull-requests',
     'changes',
     'requirements',
     'tests',
@@ -3513,6 +3527,10 @@ const TOOL_TABS: Record<ToolTab, { label: string; icon: React.ReactNode }> = {
     'source-control': {
         label: 'Source Control',
         icon: <GitBranch className="size-4" />,
+    },
+    'pull-requests': {
+        label: 'Pull Requests',
+        icon: <GitPullRequest className="size-4" />,
     },
     changes: { label: 'Changes', icon: <FileDiff className="size-4" /> },
     requirements: {

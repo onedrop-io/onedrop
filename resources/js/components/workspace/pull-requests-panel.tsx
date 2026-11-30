@@ -589,52 +589,56 @@ function PullRequestList({
                                 data-test="pull-row"
                             >
                                 <PullStateIcon state={pull.state} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span className="font-medium">
-                                            {pull.title}
+                                <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
+                                    <span className="min-w-0 flex-1">
+                                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                            <span className="font-medium">
+                                                {pull.title}
+                                            </span>
+                                            {pull.state === 'draft' && (
+                                                <Badge>Draft</Badge>
+                                            )}
+                                            {pull.review && (
+                                                <ReviewBadge
+                                                    review={pull.review}
+                                                />
+                                            )}
+                                            {data?.tasks[pull.number] && (
+                                                <Badge tone="blue">Task</Badge>
+                                            )}
                                         </span>
-                                        {pull.state === 'draft' && (
-                                            <Badge>Draft</Badge>
-                                        )}
-                                        {pull.review && (
-                                            <ReviewBadge review={pull.review} />
-                                        )}
-                                        {data?.tasks[pull.number] && (
-                                            <Badge tone="blue">Task</Badge>
-                                        )}
+                                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                            #{pull.number}
+                                            {pull.author &&
+                                                ` by ${pull.author.login}`}{' '}
+                                            · <code>{pull.head}</code> into{' '}
+                                            <code>{pull.base}</code>
+                                            {pull.fork && ' (fork)'} · updated{' '}
+                                            {timeAgo(pull.updated_at)}
+                                        </span>
                                     </span>
-                                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                                        #{pull.number}
-                                        {pull.author &&
-                                            ` by ${pull.author.login}`}{' '}
-                                        · <code>{pull.head}</code> into{' '}
-                                        <code>{pull.base}</code>
-                                        {pull.fork && ' (fork)'} · updated{' '}
-                                        {timeAgo(pull.updated_at)}
+                                    <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+                                        {pull.open_threads > 0 && (
+                                            <span
+                                                className="flex items-center gap-1 text-amber-700 dark:text-amber-400"
+                                                title={`${pull.open_threads} unresolved review ${pull.open_threads === 1 ? 'comment' : 'comments'}`}
+                                                data-test="pull-row-open-threads"
+                                            >
+                                                <MessageSquareDot className="size-3.5" />
+                                                {pull.open_threads}
+                                            </span>
+                                        )}
+                                        {pull.comments > 0 && (
+                                            <span
+                                                className="flex items-center gap-1"
+                                                title={`${pull.comments} comments`}
+                                            >
+                                                <MessageSquare className="size-3.5" />
+                                                {pull.comments}
+                                            </span>
+                                        )}
+                                        <ChecksIcon state={pull.checks} />
                                     </span>
-                                </span>
-                                <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-                                    {pull.open_threads > 0 && (
-                                        <span
-                                            className="flex items-center gap-1 text-amber-700 dark:text-amber-400"
-                                            title={`${pull.open_threads} unresolved review ${pull.open_threads === 1 ? 'comment' : 'comments'}`}
-                                            data-test="pull-row-open-threads"
-                                        >
-                                            <MessageSquareDot className="size-3.5" />
-                                            {pull.open_threads}
-                                        </span>
-                                    )}
-                                    {pull.comments > 0 && (
-                                        <span
-                                            className="flex items-center gap-1"
-                                            title={`${pull.comments} comments`}
-                                        >
-                                            <MessageSquare className="size-3.5" />
-                                            {pull.comments}
-                                        </span>
-                                    )}
-                                    <ChecksIcon state={pull.checks} />
                                 </span>
                             </button>
                             {data?.previews[pull.number] && (
@@ -643,11 +647,14 @@ function PullRequestList({
                                     target="_blank"
                                     rel="noreferrer"
                                     title="Open its preview, as anyone with the link would"
-                                    className="m-2 flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    aria-label="Preview"
+                                    className="m-1.5 flex shrink-0 items-center gap-1 rounded p-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:m-2 sm:px-1.5 sm:py-1"
                                     data-test="pull-row-preview"
                                 >
                                     <ExternalLink className="size-3.5" />
-                                    Preview
+                                    <span className="hidden sm:inline">
+                                        Preview
+                                    </span>
                                 </a>
                             )}
                         </li>

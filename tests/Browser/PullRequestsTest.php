@@ -102,3 +102,28 @@ test('pull requests are listed, read, checked out as a task, and followed from i
         ->and($task->pull_request_branch)->toBe('fix-login');
     Queue::assertPushed(ForkTaskSandbox::class);
 })->group('GIT-013', 'GIT-014', 'GIT-015');
+
+test('the pull requests list opens as its own tab from the "+" menu', function () {
+    Http::fake([
+        'api.github.com/graphql' => Http::response(['data' => ['repository' => ['pullRequests' => ['nodes' => [[
+            'number' => 12, 'title' => 'Fix login', 'state' => 'OPEN', 'isDraft' => false, 'url' => 'https://github.com/acme/app/pull/12',
+            'updatedAt' => now()->subHour()->toIso8601String(), 'headRefName' => 'fix-login', 'baseRefName' => 'main', 'reviewDecision' => null,
+            'author' => ['login' => 'sam', 'avatarUrl' => null], 'headRepository' => ['nameWithOwner' => 'acme/app'],
+            'comments' => ['totalCount' => 0], 'commits' => ['nodes' => [['commit' => ['oid' => 'a', 'statusCheckRollup' => ['state' => 'SUCCESS']]]]],
+        ]]]]]]),
+    ]);
+
+    $user = User::factory()->has(AgentConnection::factory())->create(['email' => 'dev@example.com']);
+    $project = Project::factory()->for($user)->create(['git_remote_url' => 'https://github.com/acme/app.git', 'git_remote_token' => 'ghp_token']);
+    Sandbox::factory()->for($project)->create(['preview_url' => null, 'status' => SandboxStatus::Running]);
+    $this->actingAs($user);
+
+    visit("/projects/{$project->id}")
+        ->resize(1500, 1000)
+        ->click('@add-tab')
+        ->click('@add-tab-pull-requests')
+        ->assertVisible('@tab-pull-requests')
+        ->assertSeeIn('@pull-requests-tab', 'Fix login')
+        ->assertScript('new URL(location.href).searchParams.get("tab")', 'pull-requests')
+        ->assertNoJavaScriptErrors();
+})->group('GIT-013');
