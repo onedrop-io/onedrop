@@ -75,6 +75,11 @@ test('users sign in to Claude from the chat: open Claude\'s sign-in page, paste 
     $provider = new FakeSandboxProvider;
     $signedIn = false;
     $provider->execUsing = function (array $command, array $env) use (&$signedIn) {
+        // The sandbox's tools hash to nothing, so the sign-in script is copied in before it starts.
+        if (isset($env['ONEDROP_TOOL_PATHS'])) {
+            return new ExecResult(0, '');
+        }
+
         return match ($command[1] ?? null) {
             'start' => new ExecResult(0, "https://claude.com/cai/oauth/authorize?code=true&state=abc\n"),
             'code' => ($signedIn = $env['CLAUDE_LOGIN_CODE'] === 'good#code')

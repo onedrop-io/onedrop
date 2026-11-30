@@ -221,7 +221,22 @@ test('the chat starts Claude Code\'s own sign-in in the sandbox and gets Claude\
         ->assertOk()
         ->assertExactJson(['url' => $url]);
 
-    expect($this->provider->executed[0]['command'])->toBe(['/opt/onedrop/claude-login', 'start']);
+    expect(collect($this->provider->executed)->pluck('command'))->toContain(['/opt/onedrop/claude-login', 'start']);
+})->group('AI-005');
+
+test('a sandbox on an older image gets the sign-in script copied in before the sign-in starts', function () {
+    $url = 'https://claude.com/cai/oauth/authorize?code=true&client_id=abc&state=xyz';
+    // The sandbox's tools hash to nothing: claude-login is missing, as on an image built before it.
+    $this->provider->execUsing = fn (array $command) => new ExecResult(0, $command[0] === '/opt/onedrop/claude-login' ? "{$url}\n" : '');
+
+    $this->actingAs($this->user)
+        ->postJson(route('projects.claude-login.start', $this->project))
+        ->assertOk()
+        ->assertExactJson(['url' => $url]);
+
+    expect($this->provider->installed)->toHaveCount(1)
+        ->and($this->provider->installed[0]['id'])->toBe('ctr-1')
+        ->and($this->provider->installed[0]['files'])->toBe(['claude-login']);
 })->group('AI-005');
 
 test('a sign-in page that isn\'t Claude\'s is never passed on', function (string $output, int $exitCode) {

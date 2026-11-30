@@ -55,15 +55,21 @@ class ClaudeLoginController extends Controller
     /**
      * Start Claude Code's own sign-in, out of sight in the chat's sandbox, and answer the address of the Claude sign-in
      * page it shows. Only Claude's own pages are passed on: the sandbox runs the agent's code, so it isn't trusted to
-     * name where the user signs in.
+     * name where the user signs in. The script needs only what every image has (tmux, Claude Code), so a sandbox
+     * on an older image gets it copied in.
      */
-    public function start(Request $request, Project $project, SandboxProvider $provider): JsonResponse
+    public function start(Request $request, Project $project, SandboxProvider $provider, SandboxTools $tools): JsonResponse
     {
         Gate::authorize('update', $project);
 
         $sandbox = $this->runningSandbox($this->conversation($request, $project));
 
         try {
+            // A sandbox on an older image may lack the script, or have an older copy: it's copied in first.
+            if ($tools->available()) {
+                $tools->ensure($provider, $sandbox->external_id, ['claude-login']);
+            }
+
             $result = $provider->exec($sandbox->external_id, [SandboxTools::PATH.'/claude-login', 'start']);
         } catch (SandboxException) {
             $result = null;
