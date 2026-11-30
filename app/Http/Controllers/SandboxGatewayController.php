@@ -56,7 +56,8 @@ class SandboxGatewayController extends Controller
 
     /**
      * From the desktop app (DESK-002): a fresh hand-off for a preview or shell link on the page (whose own token may
-     * have expired), for the app to open in a window of its own, where the address gets an ordinary cookie.
+     * have expired), for the app to open in a window of its own, where the address gets an ordinary cookie; or, with
+     * `frame`, for a frame on the page to load, which needs a partitioned one.
      */
     public function desktop(Request $request, Gateway $gateway): JsonResponse
     {
@@ -77,7 +78,7 @@ class SandboxGatewayController extends Controller
             ? (is_string($query['path'] ?? null) ? $query['path'] : '/')
             : $page.($search !== '' ? "?{$search}" : '');
 
-        return response()->json(['url' => $gateway->enterUrl($sandbox, $target['kind'], $request->user(), self::safePath($path))]);
+        return response()->json(['url' => $gateway->enterUrl($sandbox, $target['kind'], $request->user(), self::safePath($path), partitioned: $request->boolean('frame'))]);
     }
 
     /**

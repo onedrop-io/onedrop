@@ -126,6 +126,25 @@ test('the app opens a preview in a window of its own with a fresh sign-in for it
     $this->flushHeaders()->actingAs($this->user)->getJson(route('desktop.gateway', ['url' => $link]))->assertNotFound();
 })->group('DESK-002');
 
+test('a frame on the page gets a fresh sign-in of its own, however long after the page loaded', function () {
+    config(['sandbox.gateway_domain' => 'onedrop.example.com']);
+    $sandbox = Sandbox::factory()->for($this->project)->create(['shell_url' => 'http://127.0.0.1:41001']);
+    $gateway = app(Gateway::class);
+    $link = $gateway->enterUrl($sandbox, 'shell', $this->user, '/?arg=session&arg=1', partitioned: true);
+
+    $this->travel(Gateway::TOKEN_SECONDS + 1)->seconds();
+    parse_str((string) parse_url($link, PHP_URL_QUERY), $old);
+    expect($gateway->userFromToken($old['token'], ['kind' => 'shell', 'sandbox_id' => $sandbox->id]))->toBeNull();
+
+    $url = $this->withToken($this->token)->getJson(route('desktop.gateway', ['url' => $link, 'frame' => 1]))->assertOk()->json('url');
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+    // A frame on the app's page: a partitioned cookie, for the same shell session.
+    expect($query['path'])->toBe('/?arg=session&arg=1')
+        ->and($gateway->userFromToken($query['token'], ['kind' => 'shell', 'sandbox_id' => $sandbox->id]))->toBe($this->user->id)
+        ->and($gateway->wantsPartitionedPass($query['token']))->toBeTrue();
+})->group('DESK-002');
+
 test('the app connects for live updates to the server it signed in to', function () {
     config([
         'broadcasting.default' => 'reverb',

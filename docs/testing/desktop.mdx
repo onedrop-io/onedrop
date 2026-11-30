@@ -11,6 +11,12 @@ The Pest suite checks the server's side (tickets, the gateway, the device provid
 - [ ] On an Apple Silicon Mac, download `OneDrop-mac-apple-silicon.dmg` from onedrop.io in a browser and drag OneDrop to Applications. Opening it asks once (System Settings → Privacy & Security → **Open Anyway**), and never says it's "damaged". Until the Apple secrets exist, `codesign --verify --deep --strict /Applications/OneDrop.app` passes and shows `Signature=adhoc`.
 - [ ] The Intel `.dmg`, the Windows installer and the Linux `.AppImage` / `.deb` install and open.
 
+## Previews and Shells in the app (DESK-002)
+
+- [ ] Open a project, wait two minutes, then open a Shell tab: it opens, with no "access has expired" page.
+- [ ] Wait two minutes more and reload the preview: it reloads. Same for a computer's desktop (CMP-001).
+- [ ] A project on this computer (DESK-010): the Shell and preview open the same way.
+
 ## This computer panel (DESK-006)
 
 - [ ] In a browser, **Tools → This computer** explains what the app does and offers the download for your system and **Open in the desktop app**.

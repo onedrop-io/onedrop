@@ -2226,6 +2226,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The app should talk to the server over HTTP with its own token: the web's pages, their requests, images that need signing in (project icons, attachments) and live updates (LIVE-001) all go to the server the user signed in to.
 - What the web keeps between requests (a toast after deleting a project, the draft handed back when the agent is stopped) and its UI cookies (the open project, the sidebar, appearance) should work in the app as in the browser.
 - Previews on a server should open through the sandbox's own sign-in address, since the app has no session cookie for the app's address.
+- User should be able to open the Shell, the preview or a computer's desktop however long after the page loaded, and reload them, without being told their access expired.
 
 ## DESK-003: The desktop app on the computer
 

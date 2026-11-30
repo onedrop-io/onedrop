@@ -17,6 +17,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { GatewayFrame } from '@/components/workspace/gateway-frame';
 import { destroy, restart, retry } from '@/routes/computers';
 import { index as drive } from '@/routes/drive';
 import type { SandboxState } from '@/types';
@@ -101,7 +102,7 @@ export function DesktopView({
             data-test="desktop"
             data-connected={connected}
         >
-            <iframe
+            <GatewayFrame
                 key={`${wakes}:${reloads}`}
                 ref={frame}
                 src={url}

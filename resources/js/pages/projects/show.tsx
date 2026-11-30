@@ -107,6 +107,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { TaskStatusIcon } from '@/components/task-status-icon';
 import ConsoleView, { Notice } from '@/components/workspace/console-view';
+import { GatewayFrame } from '@/components/workspace/gateway-frame';
 import ServicesView from '@/components/workspace/services-view';
 import RequirementsView from '@/components/workspace/requirements-view';
 import BrowserView, { closeBrowser } from '@/components/workspace/browser-view';
@@ -2929,7 +2930,7 @@ function WorkspacePanel({
                                 )}
                             >
                                 {!away && (
-                                    <iframe
+                                    <GatewayFrame
                                         ref={previewFrame}
                                         key={reloadKey}
                                         // A page that (re)loads has lost the inspector and what was picked (AGT-014).
@@ -3159,7 +3160,7 @@ function WorkspacePanel({
                             (shellReady && shellStarts[shell] && !away ? (
                                 // Stays mounted while the tab is open so the session survives tab switches and moves (unloaded
                                 // while the page is away, then back on the same session).
-                                <iframe
+                                <GatewayFrame
                                     ref={(frame) => {
                                         if (frame) {
                                             shellFrames.current[shell] = frame;
