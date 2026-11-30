@@ -1,6 +1,8 @@
 <?php
 
 use App\Jobs\BuildSandboxTemplate;
+use App\Jobs\SettleSandboxPause;
+use App\Models\ProjectSnapshot;
 use App\Models\Sandbox;
 use App\Models\SystemSetting;
 use App\Models\User;
@@ -125,6 +127,29 @@ test('create starts a private, auto-pausing sandbox from the current template bu
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/process.Process/Start') && envdProcess($request)['args'] === ['--kill-after=5', '120', 'chmod', '600', E2bSandboxProvider::ENV_FILE]);
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/process.Process/Start') && envdProcess($request)['args'] === ['--kill-after=5', '120', '/opt/onedrop/restart']);
 })->group('SBX-014');
+
+test('the spec\'s tags go into E2B\'s metadata, without overriding the app\'s own', function () {
+    Http::fake([
+        E2B_API.'/templates' => Http::response(e2bTemplates()),
+        E2B_API.'/v2/sandboxes' => Http::response(e2bConnected()),
+        E2B_ENVD.'/files*' => Http::response([['path' => E2bSandboxProvider::ENV_FILE]]),
+        E2B_ENVD.'/process.Process/Start' => Http::response(envdRan()),
+    ]);
+
+    $this->e2b->create(new SandboxSpec('onedrop-project-1-x', labels: [
+        'onedrop_user' => 'owner@example.com',
+        'onedrop_project' => '1',
+        'onedrop_task' => '7',
+        E2bSandboxProvider::BUILD_METADATA => 'spoofed',
+    ]));
+
+    Http::assertSent(fn (Request $request) => $request->url() === E2B_API.'/v2/sandboxes'
+        && $request['metadata']['onedrop_user'] === 'owner@example.com'
+        && $request['metadata']['onedrop_project'] === '1'
+        && $request['metadata']['onedrop_task'] === '7'
+        && $request['metadata']['name'] === 'onedrop-project-1-x'
+        && $request['metadata'][E2bSandboxProvider::BUILD_METADATA] === 'build-7');
+})->group('SBX-017');
 
 test('a template without a finished build says to build it, and makes no sandbox', function (array $templates, string $message) {
     Http::fake([E2B_API.'/templates' => Http::response($templates)]);
@@ -529,4 +554,66 @@ test('copying files in puts its pause off past the upload first, then back to th
         ->values()->all();
 
     expect($sent)->toBe([E2bSandboxProvider::TRANSFER_SECONDS + E2bSandboxProvider::EXEC_SECONDS, 'upload', 600]);
+})->group('SBX-014');
+
+test('a minute after the platform\'s last command, a check puts its pause back; background work keeps the long deadline', function () {
+    $this->freezeSecond();
+    Cache::flush();
+    Queue::fake([SettleSandboxPause::class]);
+    Http::fake([
+        E2B_API.'/v2/sandboxes/'.E2B_ID.'/connect' => Http::response(e2bConnected()),
+        E2B_ENVD.'/process.Process/Start' => Http::response(envdRan()),
+    ]);
+
+    $this->e2b->exec(E2B_ID, ['true']);
+    $this->e2b->exec(E2B_ID, ['true']);
+
+    // One check waits per sandbox.
+    Queue::assertPushed(SettleSandboxPause::class, 1);
+    Queue::assertPushed(SettleSandboxPause::class, fn (SettleSandboxPause $job) => $job->externalId === E2B_ID
+        && $job->delay->eq(now()->addSeconds(E2bSandboxProvider::EXEC_SECONDS + E2bSandboxProvider::SOON_SECONDS)));
+
+    $this->e2b->exec(E2B_ID, ['sleep', '300'], detach: true);
+
+    expect($this->e2b->quietFor(E2B_ID))->toBe(E2bSandboxProvider::COMMAND_SECONDS + E2bSandboxProvider::SOON_SECONDS);
+})->group('SBX-014');
+
+test('once the platform is done, a sandbox nobody used for the idle time pauses; otherwise its pause goes where people\'s use left it', function () {
+    Cache::flush();
+    app()->instance(SandboxProvider::class, $this->e2b);
+    Http::fake([
+        E2B_API.'/sandboxes/'.E2B_ID.'/timeout' => Http::response('', 204),
+        E2B_API.'/sandboxes/'.E2B_ID.'/pause' => Http::response('', 204),
+    ]);
+    $sandbox = Sandbox::factory()->create(['provider' => 'e2b', 'external_id' => E2B_ID, 'last_active_at' => now()->subMinutes(10)]);
+    $settle = fn () => app()->call([(new SettleSandboxPause(E2B_ID))->withFakeQueueInteractions(), 'handle']);
+
+    $settle();
+    expect(Http::recorded()->map(fn (array $sent) => class_basename(parse_url($sent[0]->url(), PHP_URL_PATH)))->all())->toBe(['pause'])
+        ->and($sandbox->fresh()->suspended_at)->not->toBeNull();
+
+    // Used 30 seconds ago: the rest of its two minutes.
+    $sandbox->forceFill(['last_active_at' => now()->subSeconds(30), 'suspended_at' => null])->save();
+    $settle();
+    expect(Http::recorded()->last()[0]['timeout'])->toBe(90)
+        ->and($sandbox->fresh()->suspended_at)->toBeNull();
+})->group('SBX-014');
+
+test('the check waits while the platform\'s commands keep coming, and leaves a snapshot or an agent run to finish', function () {
+    Cache::flush();
+    app()->instance(SandboxProvider::class, $this->e2b);
+    Http::fake();
+    $sandbox = Sandbox::factory()->create(['provider' => 'e2b', 'external_id' => E2B_ID, 'last_active_at' => now()->subMinutes(10)]);
+
+    Cache::put('e2b-platform:'.E2B_ID, now()->getTimestamp() - 10, 600);
+    $job = (new SettleSandboxPause(E2B_ID))->withFakeQueueInteractions();
+    app()->call([$job, 'handle']);
+    $job->assertReleased(delay: E2bSandboxProvider::SOON_SECONDS - 10);
+
+    $this->travel(2)->minutes();
+    ProjectSnapshot::factory()->for($sandbox->project)->create(['status' => ProjectSnapshot::PENDING]);
+    app()->call([(new SettleSandboxPause(E2B_ID))->withFakeQueueInteractions(), 'handle']);
+
+    Http::assertNothingSent();
+    expect($sandbox->fresh()->suspended_at)->toBeNull();
 })->group('SBX-014');

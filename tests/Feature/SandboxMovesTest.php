@@ -585,6 +585,33 @@ test('a snapshot job only starts it: the sandbox says when it\'s done, and the s
         ->and($this->runtime->suspended)->toBe(['rt-1']);
 })->group('SBX-009');
 
+test('a project going unused whose snapshot can\'t be taken is still suspended, not left awake', function () {
+    config(['sandbox.provider' => 'runtime']);
+    // The sandbox can't read some of its files.
+    $this->runtime->fingerprints['workspace'] = '';
+
+    app()->call([(new TakeSnapshot($this->project, 'idle', suspendAfter: true))->withFakeQueueInteractions(), 'handle']);
+
+    expect($this->project->snapshots()->count())->toBe(0)
+        ->and($this->runtime->suspended)->toBe(['rt-1'])
+        ->and($this->sandbox->fresh()->suspended_at)->not->toBeNull();
+})->group('SBX-009');
+
+test('a project going unused whose snapshot fails in the sandbox is suspended once it says so', function () {
+    config(['sandbox.provider' => 'runtime']);
+    $this->runtime->stuck = true;
+
+    app()->call([(new TakeSnapshot($this->project, 'idle', suspendAfter: true))->withFakeQueueInteractions(), 'handle']);
+
+    $this->runtime->stuck = false;
+    $this->runtime->work = array_map(fn () => "failed\n::error::\ntar: Exiting with failure status\n", $this->runtime->work);
+    $this->runtime->callbacks[] = collect($this->runtime->executed)->where('command.1', 'take')->sole()['env']['ONEDROP_DONE_URL'];
+    sandboxesCallBack($this->runtime);
+
+    expect($this->project->snapshots()->sole()->status)->toBe(ProjectSnapshot::FAILED)
+        ->and($this->runtime->suspended)->toBe(['rt-1']);
+})->group('SBX-009');
+
 test('a sandbox whose call never comes is found out by the safety checks', function () {
     config(['sandbox.provider' => 'runtime']);
     Queue::fake([FinishSnapshot::class]);

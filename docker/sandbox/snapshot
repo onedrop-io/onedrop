@@ -35,9 +35,15 @@ target() {
     esac
 }
 
+# find, minus what the sandbox user can't read: a container's own data folder (a database's, owned by its user) in
+# the project is listed but not looked into, rather than failing the whole snapshot.
+readable_find() {
+    find "$@" 2>/dev/null || true
+}
+
 # The dependency folders under /workspace, relative to it, outermost only.
 deps_folders() {
-    cd /workspace && find . -mindepth 1 \( -name .git -prune \) -o -type d \( $DEPS \) -prune -print 2>/dev/null | sed 's|^\./||' | sort
+    cd /workspace && readable_find . -mindepth 1 \( -name .git -prune \) -o -type d \( $DEPS \) -prune -print | sed 's|^\./||' | sort
 }
 
 home_excludes() {
@@ -56,13 +62,13 @@ fingerprint() {
     fi
 
     case "$layer" in
-        workspace) (cd "$dir" && find . \( -type d \( $DEPS \) -prune \) -o -printf '%P\t%s\t%T@\n' 2>/dev/null) ;;
+        workspace) (cd "$dir" && readable_find . \( -type d \( $DEPS \) -prune \) -o -printf '%P\t%s\t%T@\n') ;;
         deps)
             deps_folders
-            (cd "$dir" && for lock in "${LOCKFILES[@]}"; do find . -name "$lock" -not -path '*/node_modules/*' -not -path '*/vendor/*' -exec sha256sum {} + 2>/dev/null; done)
+            (cd "$dir" && for lock in "${LOCKFILES[@]}"; do readable_find . -name "$lock" -not -path '*/node_modules/*' -not -path '*/vendor/*' -exec sha256sum {} +; done)
             ;;
-        home) (cd "$dir" && find . $(for cache in "${HOME_CACHES[@]}"; do printf -- '-path ./%s -prune -o ' "$cache"; done) -printf '%P\t%s\t%T@\n' 2>/dev/null) ;;
-        storage) (cd "$dir" && find . -printf '%P\t%s\t%T@\n' 2>/dev/null) ;;
+        home) (cd "$dir" && readable_find . $(for cache in "${HOME_CACHES[@]}"; do printf -- '-path ./%s -prune -o ' "$cache"; done) -printf '%P\t%s\t%T@\n') ;;
+        storage) (cd "$dir" && readable_find . -printf '%P\t%s\t%T@\n') ;;
     esac | LC_ALL=C sort | sha256sum | cut -c1-32 | sed "s/^/$layer /"
 }
 
@@ -92,9 +98,10 @@ pack_layer() {
     esac | "${compress[@]}" >"$out"
 }
 
-# tar exits 1 when a file changed while it was read (a log being written); the archive is still good.
+# tar exits 1 when a file changed while it was read (a log being written); the archive is still good. Files the
+# sandbox user can't read (a container's own data folder) are left out, as readable_find leaves them out.
 tar_layer() {
-    tar -c --warning=no-file-changed --warning=no-file-removed "$@" || [ $? -eq 1 ]
+    tar -c --ignore-failed-read --warning=no-file-changed --warning=no-file-removed --warning=no-failed-read "$@" || [ $? -eq 1 ]
 }
 
 FROZEN=()

@@ -148,6 +148,26 @@ test('a snapshot keeps every layer of the project on the snapshot disk', functio
     }
 })->group('SBX-009');
 
+test('a snapshot clears out staging folders a killed worker left behind, but not ones still in use', function () {
+    $stale = storage_path('framework/project-snapshot-stale-test');
+    $fresh = storage_path('framework/project-snapshot-fresh-test');
+    mkdir($stale);
+    mkdir($fresh);
+    file_put_contents("{$stale}/workspace.tar.zst", 'left over');
+    touch($stale, now()->subHours(2)->getTimestamp());
+
+    try {
+        app(ProjectSnapshots::class)->take($this->project, 'turn');
+
+        expect(is_dir($stale))->toBeFalse()
+            ->and(is_dir($fresh))->toBeTrue();
+    } finally {
+        @unlink("{$stale}/workspace.tar.zst");
+        @rmdir($stale);
+        @rmdir($fresh);
+    }
+})->group('SBX-009');
+
 test('only the layers that changed are packed and stored again', function () {
     $first = app(ProjectSnapshots::class)->take($this->project, 'turn');
     $this->provider->fingerprints['workspace'] = 'w2';

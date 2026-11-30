@@ -75,7 +75,8 @@ class FinishSnapshot implements ShouldQueue
         SandboxMove::query()->where('old_status', OldSandboxStatus::Waiting)->where('work->recovering', $snapshot->id)
             ->each(fn (SandboxMove $move) => RecoverSandbox::dispatch($move));
 
-        if ($snapshot->suspend_after && $snapshot->status === ProjectSnapshot::READY) {
+        // Failed or not, the work is over: an unused sandbox shouldn't sit awake until its deadline.
+        if ($snapshot->suspend_after && ! $snapshot->isPending()) {
             $this->suspend($provider, $snapshot);
         }
     }

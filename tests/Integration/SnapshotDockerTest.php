@@ -80,3 +80,34 @@ test('a project moves to a new sandbox through a snapshot with its files, depend
         File::deleteDirectory($disk);
     }
 })->group('SBX-009');
+
+test('a snapshot leaves out a folder the sandbox user can\'t read, such as a container\'s database files, instead of failing', function () {
+    $this->artisan('migrate:fresh');
+    $disk = sys_get_temp_dir().'/onedrop-snapshots-'.bin2hex(random_bytes(3));
+    config([
+        'sandbox.provider' => 'docker',
+        'filesystems.disks.snapshots' => ['driver' => 'local', 'root' => $disk],
+        'sandbox.snapshot_disk' => 'snapshots',
+    ]);
+    $docker = new DockerSandboxProvider(config('sandbox.providers.docker'));
+    app()->instance(SandboxProvider::class, $docker);
+    app()->instance(Publisher::class, new FakePublisher);
+
+    $project = Project::factory()->create();
+    CreateSandbox::dispatchSync($project);
+    $id = $project->sandbox()->firstOrFail()->external_id;
+
+    try {
+        // What a Mongo container leaves in the project: its data, owned by its own user.
+        $setup = $docker->exec($id, ['bash', '-c', 'mkdir -p /workspace/tmp/mongo/journal && echo x > /workspace/tmp/mongo/journal/wal && chown -R 999 /workspace/tmp/mongo && chmod 700 /workspace/tmp/mongo/journal && echo kept > /workspace/notes.txt'], root: true);
+        expect($setup->successful())->toBeTrue();
+
+        $snapshot = app(ProjectSnapshots::class)->take($project->fresh(), 'turn');
+
+        expect($snapshot->status)->toBe('ready')
+            ->and(Storage::disk('snapshots')->exists($snapshot->layers['workspace']['path']))->toBeTrue();
+    } finally {
+        $docker->destroy($id);
+        File::deleteDirectory($disk);
+    }
+})->group('SBX-009');

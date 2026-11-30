@@ -2,6 +2,7 @@
 
 namespace App\Sandbox\Providers;
 
+use App\Jobs\SettleSandboxPause;
 use App\Sandbox\AppProcesses;
 use App\Sandbox\ExecResult;
 use App\Sandbox\SandboxException;
@@ -9,6 +10,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
 use App\Sandbox\SandboxWaitLimit;
 use App\Sandbox\TemporarySandboxException;
+use Carbon\CarbonInterface;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -29,7 +31,8 @@ use Throwable;
  * A sandbox pauses with its memory kept once its deadline passes, and wakes by itself in about a second on the next
  * request to it (autoResume). Only the app moves the deadline: a person's use (Sandbox::markActive() calls wake())
  * puts it `idle_seconds` off (two minutes), a visit with no workspace open a minute, an agent run an hour, and the
- * platform's own commands and file transfers long enough to finish.
+ * platform's own commands and file transfers long enough to finish; a minute after those, SettleSandboxPause puts the
+ * pause back where people's use left it.
  */
 class E2bSandboxProvider implements SandboxProvider
 {
@@ -120,6 +123,8 @@ class E2bSandboxProvider implements SandboxProvider
             'autoPause' => true,
             'autoResume' => ['enabled' => true],
             'metadata' => [
+                // Who and what it's for, shown in E2B's dashboard (SBX-017); the app's own keys below win.
+                ...$spec->labels,
                 'name' => $spec->name,
                 self::BUILD_METADATA => $build,
                 self::DOCKER_METADATA => $this->runsDocker() ? 'on' : 'off',
@@ -284,7 +289,61 @@ class E2bSandboxProvider implements SandboxProvider
         } finally {
             Cache::forget("e2b-transfer:{$id}");
             rescue(fn () => $this->pauseAfter($id, $this->timeout($id)), report: false);
+            $this->platformWork($id, 0);
         }
+    }
+
+    /**
+     * The platform is running something in it for up to $seconds from now: connecting for it put the pause
+     * COMMAND_SECONDS off (or E2B's waking it did), and an idle job's commands once kept a sandbox nobody used awake
+     * for all ten minutes. So once it has been quiet for SOON_SECONDS, SettleSandboxPause puts the pause back where
+     * people's use left it (settle()). One check waits per sandbox.
+     */
+    protected function platformWork(string $id, int $seconds): void
+    {
+        $until = max((int) Cache::get("e2b-platform:{$id}", 0), now()->getTimestamp() + $seconds);
+        Cache::put("e2b-platform:{$id}", $until, self::COMMAND_SECONDS * 2);
+
+        if (Cache::add("e2b-settle:{$id}", true, self::COMMAND_SECONDS * 2)) {
+            SettleSandboxPause::dispatch($id)->delay(now()->addSeconds($this->quietFor($id)));
+        }
+    }
+
+    /**
+     * Seconds until the platform's work in it has been over for SOON_SECONDS (0 when it has).
+     */
+    public function quietFor(string $id): int
+    {
+        return max(0, (int) Cache::get("e2b-platform:{$id}", 0) + self::SOON_SECONDS - now()->getTimestamp());
+    }
+
+    /**
+     * The platform is done with it: pause it when people's use (last at $lastUsed) would have by now, or put the pause
+     * where that use left it; never sooner than an agent run or a file transfer needs. Unless $working (a snapshot or
+     * a move still under way), which ends in its own time. Returns whether it was paused now.
+     *
+     * @throws SandboxException
+     */
+    public function settle(string $id, ?CarbonInterface $lastUsed, bool $working = false): bool
+    {
+        Cache::forget("e2b-settle:{$id}");
+
+        if ($working) {
+            return false;
+        }
+
+        $left = $lastUsed === null ? 0 : max(0, $this->idleSeconds() - (int) $lastUsed->diffInSeconds(now(), true));
+        $seconds = $this->idleTimeout($id, $left);
+
+        if ($seconds > 0) {
+            $this->pauseAfter($id, $seconds);
+
+            return false;
+        }
+
+        $this->suspend($id);
+
+        return true;
     }
 
     /**
@@ -306,6 +365,9 @@ class E2bSandboxProvider implements SandboxProvider
         if ($command === []) {
             throw new SandboxException('No command to run.');
         }
+
+        // Work left running in the background (a snapshot's upload, a task copy) gets the long deadline it always had.
+        $this->platformWork($id, $detach ? self::COMMAND_SECONDS : self::EXEC_SECONDS);
 
         // Env goes in the body, never the command line. Commands run in the project with the sandbox user's home.
         $process = [

@@ -486,6 +486,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see the preview and the Shell tab (WebSockets included) through E2B links the app hands out only to people allowed to see the project. Behind the Cloudflare gateway they're private: a sandbox's ports answer only with its traffic token, which the gateway sends as E2B's header. Without it (a local install, or Caddy on a server) they're public, at the sandbox's long random address, since a browser can't send the header; a sandbox made the other way is moved to a new one (SBX-002).
 - A sandbox should pause with its memory kept about two minutes after a person's last use in the app (`E2B_IDLE_SECONDS`), and wake by itself, in about a second, on the next visit or command; an open workspace (its pings, its preview and Shell) should put the pause off.
 - A visit through the gateway with no workspace open (a pull request's preview link, a preview in its own tab) should keep the sandbox awake only about a minute past its last request, since nothing says when it's over.
+- Commands the platform runs in a sandbox (an update, a snapshot, a task's Git work) shouldn't count as anyone using it; they keep it awake only long enough to finish. About a minute after the last one, the sandbox should go back to the pause a person's use left it with (paused at once when nobody used it in the last two minutes), unless work it started in the background (a snapshot's upload, a task copy) or an agent run is still going.
 - Commands the platform runs in a sandbox (an update, a snapshot, a task's Git work) shouldn't count as anyone using it; they keep it awake only long enough to finish.
 - A change the platform sends to every running sandbox (the organization's secrets, a person's GitHub connection, the project's remote, a dev tunnel's address) should never wake one that E2B or Runtime paused by itself: it reaches that sandbox the next time someone uses it, or before its agent's next run. Signing in with GitHub shouldn't start any sandbox.
 - A sandbox should never pause while its agent works, however long a step goes without output (up to E2B's one-hour limit on a continuous run on its free plan).
@@ -557,6 +558,8 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The latest 10 snapshots of each project, and the newest of each of the last 7 days, should be kept; older ones, and stored layers no kept snapshot uses, deleted daily.
 - Sandboxes made from older images should be snapshotted too: the snapshot tool only needs what every image has and is copied into them when missing (SBX-002).
 - Deleting a project should delete its snapshots.
+- A snapshot should leave out files and folders the sandbox user can't read (a container's own data folder in the project, such as a database's), instead of failing.
+- A project that went unused should have its sandbox suspended after its snapshot even when the snapshot fails, not left awake.
 
 ## SBX-010: Serverless apps run in the sandbox
 

@@ -34,6 +34,9 @@ class ProjectSnapshots
     /** Longest a snapshot may hold the project's snapshot lock, in seconds. */
     protected const LOCK_SECONDS = 900;
 
+    /** A local staging folder older than this, in seconds, was left by a killed worker. */
+    protected const STALE_LOCAL_SECONDS = 3600;
+
     protected const SCRIPT = SandboxTools::PATH.'/snapshot';
 
     public function __construct(protected SandboxProvider $provider, protected SandboxTools $tools) {}
@@ -615,8 +618,18 @@ class ProjectSnapshots
         return ['state' => trim($state), 'output' => $output, 'error' => $error];
     }
 
+    /**
+     * A fresh folder to stage layers in on this machine. Callers delete it when done, but a worker killed mid-copy
+     * can't, so staging folders left from earlier runs (older than any copy takes) are swept here first.
+     */
     protected function localDirectory(): string
     {
+        foreach (File::glob(storage_path('framework/project-snapshot-*'), GLOB_ONLYDIR) as $stale) {
+            if (File::lastModified($stale) < now()->subSeconds(self::STALE_LOCAL_SECONDS)->getTimestamp()) {
+                File::deleteDirectory($stale);
+            }
+        }
+
         $directory = storage_path('framework/project-snapshot-'.uniqid());
         File::ensureDirectoryExists($directory);
 

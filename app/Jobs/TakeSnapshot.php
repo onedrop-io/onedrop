@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\SandboxStatus;
 use App\Models\Project;
+use App\Models\Sandbox;
 use App\Models\SandboxMove;
 use App\Sandbox\ProjectSnapshots;
 use App\Sandbox\SandboxException;
@@ -17,7 +18,7 @@ use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 /**
  * Takes a snapshot of a project's main sandbox (SBX-009): after an agent turn, and once it has gone unused. It only
  * starts it: the sandbox packs and uploads it in the background and says when it's done (FinishSnapshot), which also
- * suspends the sandbox when it went unused.
+ * suspends the sandbox when it went unused. One that can't be taken suspends it too, so it doesn't sit awake.
  */
 #[DeleteWhenMissingModels]
 class TakeSnapshot implements ShouldBeUnique, ShouldQueue
@@ -57,8 +58,12 @@ class TakeSnapshot implements ShouldBeUnique, ShouldQueue
             // The one already under way, if any.
             $snapshot = $snapshots->begin($sandbox, $this->reason);
         } catch (SandboxException $e) {
-            // The next turn, or the next time it goes unused, tries again.
+            // The next turn, or the next time it goes unused, tries again. One that went unused sleeps meanwhile.
             report($e);
+
+            if ($this->suspendAfter) {
+                $this->suspend($provider, $sandbox);
+            }
 
             return;
         }
@@ -73,14 +78,22 @@ class TakeSnapshot implements ShouldBeUnique, ShouldQueue
 
         // Nothing changed since the last one (or it was taken on the spot): suspend now.
         if ($this->suspendAfter) {
-            try {
-                $provider->suspend($sandbox->external_id);
-                // Stopped later like any suspended one (SBX-007).
-                $sandbox->forceFill(['suspended_at' => now(), 'stopped_at' => null])->saveQuietly();
-            } catch (SandboxException $e) {
-                // It pauses by itself once idle; this only makes it sooner.
-                report($e);
-            }
+            $this->suspend($provider, $sandbox);
+        }
+    }
+
+    /**
+     * The project went unused: its sandbox stops using compute (memory kept) until the next visit.
+     */
+    protected function suspend(SandboxProvider $provider, Sandbox $sandbox): void
+    {
+        try {
+            $provider->suspend((string) $sandbox->external_id);
+            // Stopped later like any suspended one (SBX-007).
+            $sandbox->forceFill(['suspended_at' => now(), 'stopped_at' => null])->saveQuietly();
+        } catch (SandboxException $e) {
+            // It pauses by itself once idle; this only makes it sooner.
+            report($e);
         }
     }
 }
