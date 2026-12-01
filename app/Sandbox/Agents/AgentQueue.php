@@ -30,7 +30,66 @@ use Illuminate\Support\Facades\DB;
  */
 class AgentQueue
 {
+    /** A queued message's meta key: it waits for someone to come to its conversation, not for a run to finish. */
+    public const WAITS_FOR_VISIT = 'waits_for_visit';
+
     public function __construct(protected AgentRunner $runner) {}
+
+    /**
+     * Queue the platform's own message for when someone's next in the conversation (GIT-014): opens it, or sends a
+     * message, which then waits behind it. Nothing runs meanwhile. Only one waits at a time.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function later(Conversation $conversation, string $content, array $meta = []): Message
+    {
+        // One is enough: it brings the copy up to date with everything merged meanwhile.
+        $waiting = $conversation->queuedMessages()->get()->first(fn (Message $message) => $message->meta[self::WAITS_FOR_VISIT] ?? false);
+
+        if ($waiting !== null) {
+            return $waiting;
+        }
+
+        return $conversation->queuedMessages()->create([
+            'role' => MessageRole::User,
+            'content' => $content,
+            'queued' => true,
+            'meta' => [...$meta, self::WAITS_FOR_VISIT => true],
+        ]);
+    }
+
+    /**
+     * Someone's in the conversation: start a message left for then (later()), if the agent is free. Returns whether
+     * one started.
+     */
+    public function startWaiting(Conversation $conversation): bool
+    {
+        // Checked on every ping of an open workspace: one query when nothing's waiting.
+        if (! ($conversation->queuedMessages()->first()?->meta[self::WAITS_FOR_VISIT] ?? false)) {
+            return false;
+        }
+
+        $waiting = DB::transaction(function () use ($conversation) {
+            $next = $conversation->queuedMessages()->lockForUpdate()->first();
+
+            if ($conversation->getAttribute('status') === ProjectStatus::Working || ! ($next?->meta[self::WAITS_FOR_VISIT] ?? false)) {
+                return null;
+            }
+
+            $next->delete();
+
+            return $next;
+        });
+
+        if ($waiting === null) {
+            return false;
+        }
+
+        $meta = array_diff_key($waiting->meta, [self::WAITS_FOR_VISIT => true]);
+        $this->run($conversation, $waiting->content, null, $meta === [] ? null : $meta);
+
+        return true;
+    }
 
     /**
      * Send a user message: run it now if the agent is free, otherwise queue it.
@@ -42,6 +101,11 @@ class AgentQueue
      */
     public function send(Conversation $conversation, string $content, bool $now = false, array $attachments = [], ?array $meta = null, ?string $nowNote = null): Message
     {
+        // Setting the app up after a merge, left for when someone came: it goes first (GIT-014).
+        if ($this->startWaiting($conversation)) {
+            $conversation->refresh();
+        }
+
         if ($conversation->getAttribute('status') === ProjectStatus::Working) {
             // A pull request's task whose copy is still being made (GIT-014) has no run to stop yet.
             if (! $now || ($conversation instanceof Task && $conversation->sync_status === TaskSyncStatus::Forking)) {

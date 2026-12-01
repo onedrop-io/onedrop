@@ -80,7 +80,9 @@ class GitRemote
      * A task's new sandbox fetches its code itself and checks a branch out into /workspace, in the background, as the
      * sandbox user: no files from Main, and nothing through the platform. The token reaches git only as a header in
      * its environment. ONEDROP_FETCH_REFS are the refspecs (a pull request's head and its base branch, or one branch),
-     * and ONEDROP_CHECKOUT_REF becomes the branch ONEDROP_CHECKOUT_BRANCH.
+     * and ONEDROP_CHECKOUT_REF becomes the branch ONEDROP_CHECKOUT_BRANCH. Without a branch nothing is checked out:
+     * ONEDROP_CHECKOUT_REF goes into $dir/pull.bundle instead, without the commits the copy already has, for `fork
+     * merge` (a pull request's new commits, GIT-014).
      */
     protected const CHECKOUT = <<<'SH'
         dir=$1
@@ -93,8 +95,13 @@ class GitRemote
         cd /workspace \
             && { [ -d .git ] || git init -q; } \
             && timeout "$2" git fetch -q "$ONEDROP_FETCH_URL" $ONEDROP_FETCH_REFS 2>"$dir/error" \
-            && git checkout -q -f -B "$ONEDROP_CHECKOUT_BRANCH" "$ONEDROP_CHECKOUT_REF" 2>"$dir/error" \
-            && git rev-parse HEAD >"$dir/sha"
+            && if [ -n "$ONEDROP_CHECKOUT_BRANCH" ]; then
+                git checkout -q -f -B "$ONEDROP_CHECKOUT_BRANCH" "$ONEDROP_CHECKOUT_REF" 2>"$dir/error"
+            else
+                git bundle create -q "$dir/pull.bundle" "$ONEDROP_CHECKOUT_REF" --not HEAD 2>/dev/null \
+                    || git bundle create -q "$dir/pull.bundle" "$ONEDROP_CHECKOUT_REF" 2>"$dir/error"
+            fi \
+            && git rev-parse "$ONEDROP_CHECKOUT_REF^{commit}" >"$dir/sha"
         code=$?
         echo "$code" >"$dir/exit"
         [ "$code" = 0 ] && state=done || state=failed
@@ -370,7 +377,26 @@ class GitRemote
      */
     public function checkOutPullRequestInSandbox(Project $project, Sandbox $sandbox, int $number, string $branch, string $base): string
     {
-        return $this->checkOutInSandbox($project, $sandbox, "+refs/pull/{$number}/head:refs/onedrop/pull +refs/heads/{$base}:refs/remotes/origin/{$base}", 'refs/onedrop/pull', $branch, pullRequests: true);
+        return (string) $this->checkOutInSandbox($project, $sandbox, "+refs/pull/{$number}/head:refs/onedrop/pull +refs/heads/{$base}:refs/remotes/origin/{$base}", 'refs/onedrop/pull', $branch, pullRequests: true);
+    }
+
+    /**
+     * Fetch a pull request's newest commits into its task's copy, by the copy itself (GIT-014): only what it doesn't
+     * have yet comes down, and nothing goes through the platform, whose bundle of the whole repository was too big
+     * for a copy on a computer (the relay's upload limit). Only for GitHub App repositories (fetchesInSandbox()).
+     * $then gets the bundle of the new commits (its HEAD the pull request's head) and that commit, before the bundle
+     * is removed; returns what it returns.
+     *
+     * @template T
+     *
+     * @param  callable(string, string): T  $then
+     * @return T
+     *
+     * @throws SandboxException|GitException
+     */
+    public function fetchPullRequestInSandbox(Project $project, Sandbox $sandbox, int $number, callable $then): mixed
+    {
+        return $this->checkOutInSandbox($project, $sandbox, "+refs/pull/{$number}/head:refs/onedrop/pull", 'refs/onedrop/pull', '', pullRequests: true, then: $then);
     }
 
     /**
@@ -382,15 +408,18 @@ class GitRemote
      */
     public function checkOutBranchInSandbox(Project $project, Sandbox $sandbox, string $from, string $branch): string
     {
-        return $this->checkOutInSandbox($project, $sandbox, "+refs/heads/{$from}:refs/remotes/origin/{$from}", "refs/remotes/origin/{$from}", $branch);
+        return (string) $this->checkOutInSandbox($project, $sandbox, "+refs/heads/{$from}:refs/remotes/origin/{$from}", "refs/remotes/origin/{$from}", $branch);
     }
 
     /**
-     * Fetch $refs in the sandbox and check $ref out as $branch; returns the checked-out commit.
+     * Fetch $refs in the sandbox and check $ref out as $branch; returns the checked-out commit. Without $branch, $ref
+     * is bundled instead and handed to $then with its commit, and what $then returns is returned.
+     *
+     * @param  (callable(string, string): mixed)|null  $then
      *
      * @throws SandboxException|GitException
      */
-    protected function checkOutInSandbox(Project $project, Sandbox $sandbox, string $refs, string $ref, string $branch, bool $pullRequests = false): string
+    protected function checkOutInSandbox(Project $project, Sandbox $sandbox, string $refs, string $ref, string $branch, bool $pullRequests = false, ?callable $then = null): mixed
     {
         $this->checkRemote($project);
         $repository = (string) self::gitHubRepository((string) $project->git_remote_url);
@@ -420,7 +449,9 @@ class GitRemote
                 $state = $result->successful() ? trim($lines[0]) : 'gone';
 
                 if ($state === 'done') {
-                    return trim($this->provider->exec($sandbox->external_id, ['cat', "{$dir}/sha"])->output);
+                    $sha = trim($this->provider->exec($sandbox->external_id, ['cat', "{$dir}/sha"])->output);
+
+                    return $then ? $then("{$dir}/pull.bundle", $sha) : $sha;
                 }
 
                 // Anything but running ends the wait: a sandbox that no longer answers (its task was deleted, say) would

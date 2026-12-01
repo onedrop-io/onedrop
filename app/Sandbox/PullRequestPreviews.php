@@ -83,7 +83,7 @@ class PullRequestPreviews
 
         // New commits on GitHub: bring them in, unless its agent is working or it's pushing or pulling now.
         if (($pull['head_sha'] ?? null) !== null && $pull['head_sha'] !== $task->pull_request_head_sha) {
-            SyncPullRequestTask::start($task, TaskSyncStatus::Pulling);
+            SyncPullRequestTask::start($task, TaskSyncStatus::Pulling, automatic: true);
         }
     }
 

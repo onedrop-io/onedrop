@@ -39,7 +39,10 @@ Set up also: a second branch with a commit Main doesn't have, and a tag.
 - [ ] A message sent while it's checking out waits and runs after.
 - [ ] Ask the agent for a small change: when its turn ends, "Pushed to #N" appears and the commit is on GitHub.
 - [ ] With **Push after each turn** off, the next turn isn't pushed; **Push** pushes it.
-- [ ] Push a commit to the branch from your computer, then **Pull**: it's merged into the task's copy and the agent brings the copy up to date. **Pull** again says "Already up to date".
+- [ ] Push a commit that changes only code to the branch from your computer, then **Pull**: it's merged into the task's copy, the chat says "Brought in the latest from #N", no agent run starts, and the preview shows the change. **Pull** again says "Already up to date".
+- [ ] Push a commit that changes `package.json`, then **Pull**: the agent runs, installs it, checks the preview, and doesn't run the whole test suite.
+- [ ] With previews on, close the task and push a commit that changes `package.json`: within a minute or two (or on opening the Pull requests list) the chat says "Its setup runs when this task is next opened", and the copy sleeps. Open the task: the agent's run starts.
+- [ ] On a GitHub App repository with the task's copy on a computer (DESK-010), push to a large pull request and **Pull**: it works (no "HTTP 413"), fetched by the copy itself.
 - [ ] Push from your computer, then **Push** in the task without pulling: it fails and says to pull first. Nothing is force-pushed.
 - [ ] The fork's pull request checks out and runs; **Push** is disabled and says why.
 - [ ] Main's preview and files are unchanged throughout.

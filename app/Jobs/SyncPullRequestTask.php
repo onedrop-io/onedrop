@@ -31,7 +31,11 @@ class SyncPullRequestTask implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public Task $task, public TaskSyncStatus $direction) {}
+    /**
+     * @param  bool  $automatic  Started by the platform noticing new commits (a webhook, or a look at the open pull
+     *                           requests), not by someone working in the task.
+     */
+    public function __construct(public Task $task, public TaskSyncStatus $direction, public bool $automatic = false) {}
 
     /**
      * Why the task can't push or pull now, or null when it can.
@@ -70,14 +74,14 @@ class SyncPullRequestTask implements ShouldQueue
     /**
      * Start pushing or pulling, unless something's in the way; returns why not, or null when started.
      */
-    public static function start(Task $task, TaskSyncStatus $direction): ?string
+    public static function start(Task $task, TaskSyncStatus $direction, bool $automatic = false): ?string
     {
         if (($problem = self::problem($task, $direction)) !== null) {
             return $problem;
         }
 
         $task->update(['sync_status' => $direction, 'sync_error' => null]);
-        self::dispatch($task, $direction);
+        self::dispatch($task, $direction, $automatic);
 
         // Bringing in commits: its preview shows as updating (GIT-028).
         if ($direction === TaskSyncStatus::Pulling) {
@@ -100,7 +104,7 @@ class SyncPullRequestTask implements ShouldQueue
 
         try {
             if ($this->direction === TaskSyncStatus::Pulling) {
-                ['sha' => $sha, 'merged' => $merged, 'conflicts' => $conflicts] = $copies->pullPullRequest($task);
+                ['sha' => $sha, 'merged' => $merged, 'conflicts' => $conflicts, 'files' => $files] = $copies->pullPullRequest($task);
                 $task->update(['sync_status' => null, 'sync_error' => null, 'pull_request_head_sha' => $sha]);
 
                 UpdatePullRequestPreview::for($task);
@@ -113,8 +117,25 @@ class SyncPullRequestTask implements ShouldQueue
 
                 WatchPullRequestChecks::dispatch($task, $sha);
                 $task->messages()->create(['role' => MessageRole::Activity, 'content' => $conflicts === [] ? "Brought in the latest from #{$number}" : "Brought in the latest from #{$number}, with conflicts"]);
+
+                // The running app picks plain code changes up by itself.
+                if (! SyncTask::needsAgent($conflicts, $files)) {
+                    return;
+                }
+
+                $handOff = SyncTask::handOff("#{$number}", $conflicts, fromMain: false, what: "Commits pushed to pull request #{$number} since this copy last had it were just merged in here.");
+
+                // Noticed in the background with nobody in the task: its agent sets the app up once someone opens the
+                // task or messages it, rather than running in a sandbox nobody's looking at.
+                if ($this->automatic && ! $task->sandbox()->first()?->isWatched()) {
+                    $queue->later($task, $handOff, meta: [CreditsFallback::AUTOMATIC => true]);
+                    $task->messages()->create(['role' => MessageRole::Activity, 'content' => 'Its setup runs when this task is next opened']);
+
+                    return;
+                }
+
                 // OneDrop's own work: AI credits run it if the task's AI can't (GIT-029).
-                $queue->send($task, SyncTask::handOff("#{$number}", $conflicts, fromMain: false, what: "Commits pushed to pull request #{$number} since this copy last had it were just merged in here."), meta: [CreditsFallback::AUTOMATIC => true]);
+                $queue->send($task, $handOff, meta: [CreditsFallback::AUTOMATIC => true]);
 
                 return;
             }

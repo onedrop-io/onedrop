@@ -21,6 +21,20 @@ use Throwable;
  */
 class TaskCopies
 {
+    /**
+     * The files `fork merge` brought in: from where the branch was (the merge commit's first parent, or HEAD when the
+     * merge left its files uncommitted or brought nothing) to what came in.
+     */
+    protected const MERGED_FILES = <<<'SH'
+        cd /workspace || exit 1
+        export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"
+        incoming=$(git rev-parse -q --verify refs/onedrop/incoming) || exit 1
+        ours=HEAD
+        [ "$(git rev-parse -q --verify HEAD^2)" = "$incoming" ] && ours=HEAD^1
+        base=$(git merge-base "$ours" "$incoming") || exit 1
+        git diff --name-only "$base" "$incoming"
+        SH;
+
     /** How long to wait for Main's sandbox to finish copying itself, in seconds. */
     public const SNAPSHOT_TIMEOUT = 600;
 
@@ -474,15 +488,30 @@ class TaskCopies
 
     /**
      * Merge commits pushed to a pull request since into its task's copy (GIT-014). Nothing is merged when the
-     * pull request's newest commit is still the one the task last had.
+     * pull request's newest commit is still the one the task last had. A GitHub App repository's copy fetches them
+     * itself, only what's new; otherwise the platform fetches the pull request and hands it over.
      *
-     * @return array{sha: string, merged: bool, conflicts: list<string>} the pull request's newest commit, and files left with conflicts in the copy
+     * @return array{sha: string, merged: bool, conflicts: list<string>, files: list<string>|null} the pull request's newest commit, files left with conflicts in the copy, and the files the merge changed (null when they couldn't be told)
      *
      * @throws SandboxException|GitException
      */
     public function pullPullRequest(Task $task): array
     {
         $copy = $this->copySandbox($task);
+        $message = "Merge #{$task->pull_request_number} from GitHub";
+
+        if ($this->remote->fetchesInSandbox($task->project)) {
+            return $this->remote->fetchPullRequestInSandbox($task->project, $copy, (int) $task->pull_request_number, function (string $bundle, string $sha) use ($task, $copy, $message): array {
+                if ($sha === $task->pull_request_head_sha) {
+                    return ['sha' => $sha, 'merged' => false, 'conflicts' => [], 'files' => []];
+                }
+
+                $conflicts = $this->mergeIn($copy, $bundle, $message);
+
+                return ['sha' => $sha, 'merged' => true, 'conflicts' => $conflicts, 'files' => $this->mergedFiles($copy)];
+            });
+        }
+
         $local = storage_path('framework/task-bundle-'.uniqid());
         $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
 
@@ -490,12 +519,13 @@ class TaskCopies
             $sha = $this->remote->fetchPullRequest($task->project, (int) $task->pull_request_number, $local);
 
             if ($sha === $task->pull_request_head_sha) {
-                return ['sha' => $sha, 'merged' => false, 'conflicts' => []];
+                return ['sha' => $sha, 'merged' => false, 'conflicts' => [], 'files' => []];
             }
 
             $this->provider->copyIn($copy->external_id, $local, $dir);
+            $conflicts = $this->mergeIn($copy, "{$dir}/pull.bundle", $message);
 
-            return ['sha' => $sha, 'merged' => true, 'conflicts' => $this->mergeIn($copy, "{$dir}/pull.bundle", "Merge #{$task->pull_request_number} from GitHub")];
+            return ['sha' => $sha, 'merged' => true, 'conflicts' => $conflicts, 'files' => $this->mergedFiles($copy)];
         } finally {
             File::deleteDirectory($local);
             $this->clearUp($copy, $dir);
@@ -768,6 +798,41 @@ class TaskCopies
             foreach ([$from, $to] as $sandbox) {
                 $this->clearUp($sandbox, $dir);
             }
+        }
+    }
+
+    /**
+     * The files the last merge into $sandbox brought in (`refs/onedrop/incoming` against where the branch was), so the
+     * platform can tell whether the app needs setting up after it; null when git can't say.
+     *
+     * @return list<string>|null
+     */
+    public function mergedFiles(Sandbox $sandbox): ?array
+    {
+        try {
+            $result = $this->provider->exec($sandbox->external_id, ['bash', '-c', self::MERGED_FILES, 'merged-files']);
+        } catch (SandboxException) {
+            return null;
+        }
+
+        if (! $result->successful()) {
+            return null;
+        }
+
+        return array_values(array_filter(array_map('trim', explode("\n", $result->output))));
+    }
+
+    /**
+     * The files the last merge into Main ($inMain) or into the task's copy brought in; null when they can't be told.
+     *
+     * @return list<string>|null
+     */
+    public function mergedFilesFor(Task $task, bool $inMain): ?array
+    {
+        try {
+            return $this->mergedFiles($inMain ? $this->mainSandbox($task->project) : $this->copySandbox($task));
+        } catch (SandboxException) {
+            return null;
         }
     }
 

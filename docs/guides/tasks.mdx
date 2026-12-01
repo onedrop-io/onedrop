@@ -32,6 +32,8 @@ The task's page shows its copy: its own preview, files, console, shell and tools
 | **Apply to Main**    | Merges the task's code into Main with git. Main's agent then does what your app needs, such as installing new packages or running database migrations, resolves any conflicts, and checks the preview. The task moves to **Done** and its copy is removed. With [Commit after each agent turn](/guides/source-control#commit-after-each-agent-turn) off, the task's changes land on Main uncommitted, with conflict markers where they clash, and no merge commit. |
 | **Update from Main** | Merges Main's newer work into the task's copy, and the task's agent brings its copy up to date. Use it when Main moved on while the task worked.                                                                                                                                                                                                                                                                                                                   |
 
+After **Apply to Main** or **Update from Main**, the agent only runs when the merge needs it: conflicts, new packages, migrations, or changes to Docker, the dev script or the build's config. A merge of plain code changes starts no agent; the running app picks the files up by itself.
+
 ## See what a task changed
 
 Click **Changes** on the task's bar to open the **Changes** tab beside the chat. It shows everything the task changed as one diff, with every file open one after another, the way GitHub shows a pull request's files. That includes the task's commits, its uncommitted edits and its new files, so it's what **Apply to Main** or **Push** would send.

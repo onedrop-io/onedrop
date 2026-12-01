@@ -34,6 +34,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\TaskCopies;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -49,8 +50,11 @@ beforeEach(function () {
         $command[0] === 'bash' && ($command[3] ?? null) === 'check' => new ExecResult(0, "done\n"),
         $command[0] === '/opt/onedrop/fork' && $command[1] === 'checkout' => new ExecResult(0, "{$this->sha}\n"),
         $command[0] === '/opt/onedrop/fork' && $command[1] === 'merge' => $this->mergeResult ?? new ExecResult(0, ''),
+        $command[0] === 'bash' && ($command[3] ?? null) === 'merged-files' => new ExecResult(0, $this->mergedFiles),
         default => new ExecResult(0, ''),
     };
+    // What a pull brought in: a dependency changed, so the agent sets the app up.
+    $this->mergedFiles = "package.json\nsrc/login.ts\n";
     app()->instance(SandboxProvider::class, $this->provider);
     app()->instance(AgentRunner::class, new FakeAgentRunner);
 
@@ -475,6 +479,99 @@ test("pulling merges the pull request's new commits and hands follow-up to the a
         // OneDrop's own work, which AI credits run when the task's AI can't (GIT-029).
         ->and($task->messages()->where('role', MessageRole::User)->sole()->meta)->toBe([CreditsFallback::AUTOMATIC => true]);
 })->group('GIT-014', 'GIT-029');
+
+test('pulling plain code changes starts no agent: the running app picks them up', function () {
+    Queue::fake();
+    $this->remoteSha = str_repeat('c', 40);
+    fakePullRequestRemote($this);
+    $this->mergedFiles = "src/login.ts\nsrc/login.test.ts\n";
+    $task = pullRequestTask($this->project);
+
+    (new SyncPullRequestTask($task, TaskSyncStatus::Pulling))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    expect($task->fresh()->status)->toBe(ProjectStatus::Idle)
+        ->and($task->messages()->pluck('content')->all())->toBe(['Brought in the latest from #12']);
+    Queue::assertNotPushed(RunAgentTask::class);
+})->group('GIT-014');
+
+test('a pull noticed in the background waits for someone to open the task before its agent sets the app up', function () {
+    Queue::fake();
+    $this->remoteSha = str_repeat('c', 40);
+    fakePullRequestRemote($this);
+    $task = pullRequestTask($this->project);
+
+    (new SyncPullRequestTask($task, TaskSyncStatus::Pulling, automatic: true))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    $waiting = $task->queuedMessages()->sole();
+    expect($task->fresh()->status)->toBe(ProjectStatus::Idle)
+        ->and($waiting->content)->toContain('Commits pushed to pull request #12')
+        ->and($task->messages()->where('role', MessageRole::Activity)->pluck('content')->last())->toBe('Its setup runs when this task is next opened');
+    Queue::assertNotPushed(RunAgentTask::class);
+
+    // Another one before anyone comes: still one waiting.
+    $this->remoteSha = str_repeat('d', 40);
+    fakePullRequestRemote($this);
+    (new SyncPullRequestTask($task->fresh(), TaskSyncStatus::Pulling, automatic: true))->handle(app(TaskCopies::class), app(AgentQueue::class));
+    expect($task->queuedMessages()->count())->toBe(1);
+
+    // Someone opens the task: it runs, as OneDrop's own work (GIT-029).
+    $this->actingAs($this->user)->postJson(route('projects.sandbox.activity', $this->project), ['task' => $task->id])->assertOk();
+
+    expect($task->fresh()->status)->toBe(ProjectStatus::Working)
+        ->and($task->queuedMessages()->exists())->toBeFalse()
+        ->and($task->messages()->where('role', MessageRole::User)->sole()->meta)->toBe([CreditsFallback::AUTOMATIC => true]);
+    Queue::assertPushed(RunAgentTask::class, 1);
+})->group('GIT-014');
+
+test('a message sent to a task with setup waiting goes after it', function () {
+    Queue::fake();
+    $task = pullRequestTask($this->project);
+    app(AgentQueue::class)->later($task, 'Set the app up', [CreditsFallback::AUTOMATIC => true]);
+
+    app(AgentQueue::class)->send($task, 'Fix the button');
+
+    expect($task->messages()->where('role', MessageRole::User)->where('queued', false)->sole()->content)->toBe('Set the app up')
+        ->and($task->queuedMessages()->sole()->content)->toBe('Fix the button');
+})->group('GIT-014');
+
+test("a pull noticed in the background while someone's in the task sets the app up at once", function () {
+    Queue::fake();
+    $this->remoteSha = str_repeat('c', 40);
+    fakePullRequestRemote($this);
+    $task = pullRequestTask($this->project);
+    Cache::put("sandbox-watched:{$task->sandbox()->first()->id}", true, 60);
+
+    (new SyncPullRequestTask($task, TaskSyncStatus::Pulling, automatic: true))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    expect($task->fresh()->status)->toBe(ProjectStatus::Working)
+        ->and($task->queuedMessages()->exists())->toBeFalse();
+})->group('GIT-014');
+
+test("a GitHub App repository's copy fetches the pull request's new commits itself, and merges them", function () {
+    Queue::fake();
+    Sleep::fake();
+    $this->project->update(['github_installation_id' => 77, 'git_remote_token' => null]);
+    $github = Mockery::mock(GitHubApp::class);
+    $github->shouldReceive('repositoryReadToken')->with(77, 'acme/app', true)->andReturn('ghs_read');
+    app()->instance(GitHubApp::class, $github);
+    $task = pullRequestTask($this->project);
+    $this->provider->execUsing = fn (array $command) => match (true) {
+        ($command[4] ?? null) === '/tmp/onedrop-checkout' && str_contains($command[2] ?? '', 'state=$(cat') => new ExecResult(0, "done\n\n0\n"),
+        $command === ['cat', '/tmp/onedrop-checkout/sha'] => new ExecResult(0, str_repeat('c', 40)."\n"),
+        $command[0] === 'bash' && ($command[3] ?? null) === 'merged-files' => new ExecResult(0, "src/login.ts\n"),
+        default => new ExecResult(0, ''),
+    };
+
+    (new SyncPullRequestTask($task, TaskSyncStatus::Pulling))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    $fetch = collect($this->provider->executed)->first(fn (array $exec) => $exec['detach']);
+    expect($fetch['env'])->toMatchArray(['ONEDROP_FETCH_REFS' => '+refs/pull/12/head:refs/onedrop/pull', 'ONEDROP_CHECKOUT_REF' => 'refs/onedrop/pull', 'ONEDROP_CHECKOUT_BRANCH' => ''])
+        // Nothing went through the platform.
+        ->and($this->provider->copied)->toBeEmpty()
+        ->and(collect($this->provider->executed)->pluck('command')->first(fn (array $command) => $command[0] === '/opt/onedrop/fork'))->toBe(['/opt/onedrop/fork', 'merge', '/tmp/onedrop-checkout/pull.bundle', 'Merge #12 from GitHub'])
+        ->and($task->fresh()->pull_request_head_sha)->toBe(str_repeat('c', 40))
+        ->and($task->messages()->pluck('content')->all())->toBe(['Brought in the latest from #12']);
+})->group('GIT-014');
 
 test("a pull request's task can't be applied to Main or updated from it", function () {
     $task = pullRequestTask($this->project);

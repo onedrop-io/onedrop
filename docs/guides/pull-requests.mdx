@@ -63,7 +63,7 @@ The task's page shows the pull request where other tasks show **Apply to Main**:
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | **#12**                              | Opens the pull request's page in Tools.                                                                                                   |
 | **Changes**                          | Opens everything the task changed against the pull request's base in the [Changes tab](/guides/tasks#see-what-a-task-changed), unpushed work included. |
-| **Pull**                             | Brings in commits pushed to the pull request since. They're merged in, and the task's agent resolves conflicts and installs what changed. |
+| **Pull**                             | Brings in commits pushed to the pull request since. They're merged in. The task's agent runs only if there are conflicts or setup to do (new packages, migrations, Docker or build config changes); plain code changes show up in the preview by themselves. |
 | **Push**                             | Commits what changed in the task's copy and pushes it to the pull request's branch.                                                       |
 | **Push after each turn**             | On by default: when the agent finishes a turn, its work is pushed to the pull request.                                                    |
 | **Fix failing checks automatically** | Off by default. See below.                                                                                                                |
@@ -112,7 +112,7 @@ Previews are off until you turn them on, for each project. Pick what to preview 
 While previews are on:
 
 - Each pull request from your repository's own branches (opened after you chose **New pull requests**, if you did) is checked out as a task within moments of being opened, as if you'd clicked **Check out as task**.
-- When someone pushes to the pull request, the preview brings in the new commits. It waits while the task's agent is working.
+- When someone pushes to the pull request, the preview brings in the new commits. It waits while the task's agent is working. If the new commits need setting up (new packages, migrations) and nobody has the task open, the task's chat says "Its setup runs when this task is next opened", and the agent does it when you open the task or message it, rather than running unwatched.
 - When the pull request is merged or closed, the preview stops, and its copy of the app is removed a day later unless the pull request is reopened.
 
 Pull requests from forks aren't checked out on their own, because a preview runs its code next to your organization's secrets. Check them out by hand once you've read them.

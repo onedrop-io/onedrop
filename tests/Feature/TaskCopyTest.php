@@ -35,6 +35,8 @@ use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     config(['sandbox.task_copies' => true]);
+    // What a merge brought in: a dependency changed, so the agent sets the app up.
+    $this->mergedFiles = "package.json\nsrc/app.ts\n";
 
     // The sandbox side of docker/sandbox/fork: snapshots finish at once, branches start at "abc123".
     $this->provider = new FakeSandboxProvider;
@@ -48,6 +50,7 @@ beforeEach(function () {
         $command[0] === '/opt/onedrop/fork' && $command[1] === 'services' => new ExecResult(0, $this->services),
         $command[0] === '/opt/onedrop/fork' && $command[1] === 'images' => new ExecResult(0, $this->images),
         $command[0] === '/opt/onedrop/fork' && $command[1] === 'incoming' => new ExecResult(0, str_repeat('f', 40)."\n"),
+        $command[0] === 'bash' && ($command[3] ?? null) === 'merged-files' => new ExecResult(0, $this->mergedFiles),
         default => new ExecResult(0, ''),
     };
     app()->instance(SandboxProvider::class, $this->provider);
@@ -465,6 +468,25 @@ test("updating from Main merges Main into the copy and hands it to the task's ag
         ->and($task->fresh()->status)->toBe(ProjectStatus::Working)
         ->and($task->messages()->where('role', MessageRole::User)->sole()->content)->toContain('latest work from Main')
         ->and($task->sandbox()->exists())->toBeTrue();
+})->group('TASK-003');
+
+test('a clean merge of plain code changes starts no agent, either way', function () {
+    Queue::fake();
+    $this->mergedFiles = "src/app.ts\nREADME.md\n";
+    $task = Task::factory()->for($this->project)->create(['title' => 'Dark mode', 'stage' => TaskStage::Review]);
+    $task->sandbox()->create(['provider' => 'fake', 'external_id' => 'copy-1', 'status' => SandboxStatus::Running]);
+
+    (new SyncTask($task, TaskSyncStatus::Updating))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    expect($task->fresh()->status)->toBe(ProjectStatus::Idle)
+        ->and($task->messages()->pluck('content')->all())->toBe(['Brought in the latest from Main']);
+
+    (new SyncTask($task->fresh(), TaskSyncStatus::Applying))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    expect($this->project->fresh()->status)->toBe(ProjectStatus::Idle)
+        ->and($this->project->messages()->where('role', MessageRole::User)->exists())->toBeFalse()
+        ->and($task->fresh()->stage)->toBe(TaskStage::Done);
+    Queue::assertNotPushed(RunAgentTask::class);
 })->group('TASK-003');
 
 test("updating from Main shows the task's changes against Main as it was brought in", function () {
