@@ -914,6 +914,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Only the Worker should be able to ask the app for a sandbox's address and token (a shared secret).
 - Links in the app's pages that point at the provider's address should point at the preview address instead, and the Shell tab's live connection should work.
 - Apps that check a WebSocket's origin (Phoenix LiveView, as in Plausible) should connect through the preview and published addresses, set up for `localhost` as they are on other providers.
+- Visitor opening a preview, a pull request's preview or a published app while nothing in the sandbox answers yet (the app starting, or a sleeping sandbox waking) should see a page saying the app is starting that reloads itself until it's ready, never the provider's or Cloudflare's "Bad gateway".
 
 ## HOME-001: Marketing home page
 
@@ -1540,7 +1541,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see the preview link with a copy button on the pull request's task bar and its page in Tools, and be able to make a new link, which stops the old one working at once.
 - The preview runs on the task's copy of Main's data, not production's; its page in OneDrop says so, and that anyone with the link can open it.
 - A sleeping copy should wake when its link is opened (SBX-007).
-- While its copy is being made, the address should say the preview is starting and reload itself until it's ready; when the copy couldn't be made, the pull request was merged or closed, or there's no preview, it should say so, never an error from the hosting in front of it.
+- While its copy is being made, or its app isn't answering yet (GW-002), the address should say the preview is starting and reload itself until it's ready; when the copy couldn't be made, the pull request was merged or closed, or there's no preview, it should say so, never an error from the hosting in front of it.
 
 ## GIT-028: The preview on GitHub
 

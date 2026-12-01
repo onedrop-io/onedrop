@@ -108,6 +108,7 @@ Set up also: the GitHub App with its webhook on (`https://<install>/github/webho
 - [ ] With the webhook turned off on GitHub, a new pull request is still checked out within 5 minutes on a server (hourly on Laravel Cloud), or right away when the Pull requests list is opened.
 - [ ] Remove the Deployments permission from the installation: the task's bar says GitHub refused, and the preview link still works.
 - [ ] Sleeping copy: leave a preview unused for 20 minutes, then open its link: it wakes and loads.
+- [ ] App not answering yet (GW-002): in the task's Shell, stop the dev server (or open the link right after the copy is made, before the app is up), then open the link: "The app is starting" shows with a spinner, never Cloudflare's "Bad gateway"; start the app again and the page reloads into it by itself within a few seconds.
 
 ## Hand-offs on AI credits (GIT-029)
 

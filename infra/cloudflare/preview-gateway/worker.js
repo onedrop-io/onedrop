@@ -42,6 +42,13 @@ const REWRITABLE =
     /^(text\/(html|css|javascript|plain|xml)|application\/(javascript|json|xml|xhtml\+xml|manifest\+json)|image\/svg\+xml)/i;
 const MAX_REWRITE_BYTES = 20_000_000;
 
+/**
+ * Answers that mean nothing in the sandbox is answering yet (its app or proxy still starting, or a paused sandbox
+ * waking): the provider's bad gateway and timeout, and Cloudflare's own origin errors in front of it. Not 503, which
+ * an app may send itself (Laravel's maintenance page).
+ */
+const NOT_READY = new Set([502, 504, 520, 521, 522, 523, 524, 525, 526, 530]);
+
 export default {
     async fetch(request, env, ctx) {
         const url = new URL(request.url);
@@ -176,6 +183,29 @@ export function waitingForComputer(computer) {
 }
 
 /**
+ * A page asked for while the app in the sandbox isn't answering yet: it says so and reloads itself until it does.
+ */
+export function starting() {
+    return new Response(
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="5">' +
+            '<title>Starting…</title>' +
+            '<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;background:Canvas;color:CanvasText}' +
+            'main{max-width:28rem;padding:2rem;text-align:center}p{opacity:.7;margin:0}' +
+            '.spin{width:1.5rem;height:1.5rem;margin:0 auto 1rem;border:2px solid color-mix(in srgb,CanvasText 20%,transparent);border-top-color:CanvasText;border-radius:50%;animation:s 1s linear infinite}' +
+            '@keyframes s{to{transform:rotate(360deg)}}</style>' +
+            '<main><div class="spin"></div><p>The app is starting. This page reloads by itself when it’s ready.</p></main>',
+        {
+            status: 503,
+            headers: {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'Retry-After': '5',
+            },
+        },
+    );
+}
+
+/**
  * The app's answer for this browser on this address, reused for a minute so assets don't each cost a request.
  * Without a cookie only a public app is let through, so that answer is shared by everyone on the address.
  */
@@ -289,7 +319,20 @@ async function forward(
         return fetch(target, init);
     }
 
-    const response = await fetch(target, init);
+    const response = await fetch(target, init).catch(() => null);
+
+    // A person opening the page while the app isn't answering yet sees it starting, never the provider's error page.
+    if (
+        (response === null || NOT_READY.has(response.status)) &&
+        request.method === 'GET' &&
+        request.headers.get('Accept')?.includes('text/html')
+    ) {
+        return starting();
+    }
+
+    if (response === null) {
+        return new Response('The app is starting', { status: 502 });
+    }
 
     return pointAtGateway(response, new URL(upstream).host, url.host);
 }

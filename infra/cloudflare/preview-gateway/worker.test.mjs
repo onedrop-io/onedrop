@@ -6,6 +6,7 @@ import worker, {
     pointAtGateway,
     readCookie,
     setLocation,
+    starting,
     withoutCookie,
     waitingForComputer,
     withoutFrameBlock,
@@ -20,7 +21,11 @@ const env = {
 /**
  * Run the Worker on a request, with the app's authorize answer given and every outgoing fetch recorded.
  */
-async function run(url, authorize, { cookie, headers: sentHeaders = {} } = {}) {
+async function run(
+    url,
+    authorize,
+    { cookie, headers: sentHeaders = {}, upstream } = {},
+) {
     const sent = [];
     const store = new Map();
 
@@ -39,6 +44,10 @@ async function run(url, authorize, { cookie, headers: sentHeaders = {} } = {}) {
 
         if (target.startsWith('https://onedrop.io/sandbox-gateway/authorize')) {
             return authorize();
+        }
+
+        if (upstream) {
+            return upstream(target);
         }
 
         return new Response(`from ${target}`, {
@@ -443,4 +452,65 @@ test("the former domain's own names still pass straight through, not as custom d
     );
 
     assert.equal(await response.text(), 'from https://docs.onedrop.io/install');
+});
+
+const toProvider = () =>
+    new Response(null, {
+        status: 200,
+        headers: { 'X-OneDrop-Upstream': 'https://abc.e2b.app' },
+    });
+
+test("a page opened before the app answers says it's starting and reloads, never the provider's error", async () => {
+    for (const upstream of [
+        () =>
+            new Response('<h1>Bad gateway</h1>', {
+                status: 502,
+                headers: { 'Content-Type': 'text/html' },
+            }),
+        () => new Response('timeout', { status: 524 }),
+        () => Promise.reject(new TypeError('connection refused')),
+    ]) {
+        const { response } = await run(
+            'https://pr-12-shop-4.onedrop.io/',
+            toProvider,
+            {
+                cookie: 'pass',
+                headers: { Accept: 'text/html,*/*' },
+                upstream,
+            },
+        );
+
+        assert.equal(response.status, 503);
+        assert.equal(response.headers.get('Cache-Control'), 'no-store');
+        const body = await response.text();
+        assert.match(body, /The app is starting/);
+        assert.match(body, /http-equiv="refresh"/);
+    }
+
+    assert.equal(starting().headers.get('Retry-After'), '5');
+});
+
+test("scripts and the app's own 503 pass through as they are", async () => {
+    const script = await run(
+        'https://pr-12-shop-4.onedrop.io/app.js',
+        toProvider,
+        {
+            cookie: 'pass',
+            headers: { Accept: '*/*' },
+            upstream: () => new Response('down', { status: 502 }),
+        },
+    );
+    assert.equal(script.response.status, 502);
+
+    const maintenance = await run(
+        'https://pr-12-shop-4.onedrop.io/',
+        toProvider,
+        {
+            cookie: 'pass',
+            headers: { Accept: 'text/html' },
+            upstream: () => new Response('Be right back', { status: 503 }),
+        },
+    );
+    assert.equal(maintenance.response.status, 503);
+    assert.equal(await maintenance.response.text(), 'Be right back');
 });
