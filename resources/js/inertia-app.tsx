@@ -11,6 +11,7 @@ import {
     preserveStateOnSamePageOnly,
     trackCurrentComponent,
 } from '@/lib/layout-props';
+import { recordSessions } from '@/lib/session-recording';
 import { isSettingsPage } from '@/lib/settings';
 import { markUnseenReloads } from '@/lib/unseen-reloads';
 
@@ -106,4 +107,5 @@ export function startApp(
 
     markUnseenReloads();
     trackCurrentComponent();
+    recordSessions();
 }

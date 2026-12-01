@@ -71,6 +71,8 @@ class HandleInertiaRequests extends Middleware
             'joinableOrganizations' => fn () => $request->user() ? Organization::joinableBy($request->user())
                 ->map(fn (Organization $organization): array => [...$organization->only('id', 'name', 'slug'), 'logo_url' => null])->all() : [],
             'multiTenant' => Organization::multiTenant(),
+            // Session recording (ADMIN-008), only in production on an install that sets an app ID.
+            'logRocket' => app()->isProduction() && config('services.logrocket.app_id') ? ['appId' => config('services.logrocket.app_id')] : null,
             'impersonator' => fn () => $request->user() && $request->session()->has(Impersonation::SESSION_KEY)
                 ? Impersonation::current()?->admin?->only('id', 'name')
                 : null,

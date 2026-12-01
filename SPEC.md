@@ -1978,6 +1978,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Settings saved here should win over the ones in `.env`, and running queue workers should pick them up without a restart.
 - Non-admins should not be able to see or change these settings.
 
+## ADMIN-008: Session recording (hosted install)
+
+- The hosted install should record browser sessions with LogRocket when `LOGROCKET_APP_ID` is set and `APP_ENV` is `production`, and tie each recording to the signed-in user (id, name, email).
+- Installs without `LOGROCKET_APP_ID` (every self-hosted install, and the published images), and local, testing and staging environments even with it set, should never load LogRocket or send it anything.
+- Recordings should not contain what people type into fields, or the bodies of requests and responses, or auth headers.
+
 ## SKILL-001: Agent Skills in Tools
 
 - User should see an Agent Skills section under Tools listing the skills they can use in this project: their own, the ones others shared, and the project's own skills.

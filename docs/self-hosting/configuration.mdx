@@ -116,6 +116,14 @@ Make a user an admin with `php artisan onedrop:admin you@example.com`.
 
 To let people log in with Google, Microsoft, GitHub, GitLab, or single sign-on, see [Social login](/self-hosting/social-login).
 
+## Session recording
+
+| Variable           | Default | Description                                                                                                                                                                                                                                                     |
+| ------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOGROCKET_APP_ID` | empty   | A [LogRocket](https://logrocket.com) app ID (`org/app`). When set and `APP_ENV` is `production`, the browser records sessions to it and names them by the signed-in user. Leave it empty when self-hosting: then LogRocket is never loaded and nothing is sent. |
+
+Recordings leave out what people type into fields, request and response bodies, and auth headers, since people enter API keys in the app.
+
 ## Link previews
 
 Links to your install show a preview card in Slack, Facebook, X, and other apps. The tags live in `resources/views/app.blade.php` and point to `public/images/og.png`. The image URL is built from the request, so serve the app over HTTPS behind a trusted proxy (the server install's Caddy setup already does this).

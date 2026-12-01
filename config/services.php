@@ -131,6 +131,11 @@ return [
         'url' => env('AUTUMN_URL', 'https://api.useautumn.com/v1'),
     ],
 
+    // Session recording on the hosted install (ADMIN-008). Unset everywhere else, so nothing is recorded.
+    'logrocket' => [
+        'app_id' => env('LOGROCKET_APP_ID'),
+    ],
+
     // The public skills directory that Tools → Agent Skills → Browse searches (SKILL-005).
     'skills_sh' => [
         'url' => env('SKILLS_SH_URL', 'https://skills.sh'),

@@ -59,6 +59,7 @@
         "input-otp": "^1.4.2",
         "laravel-echo": "^2.5.0",
         "laravel-vite-plugin": "^3.0.0",
+        "logrocket": "^12.4.0",
         "lucide-react": "^0.475.0",
         "pusher-js": "^8.6.0",
         "react": "^19.2.0",
