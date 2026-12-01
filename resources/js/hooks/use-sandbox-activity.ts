@@ -8,20 +8,21 @@ const EVERY_MS = 20_000;
 // Clicking, typing or scrolling pings at most this often.
 const ACTIVITY_MS = 5_000;
 
-// A visible page nobody has touched for this long (a window left open) stops keeping the sandbox awake.
-const UNUSED_MS = 15 * 60_000;
+// A visible page nobody has touched for this long (a window left open, focused or not) stops keeping the sandbox
+// awake. Waking takes about a second, so only real input (or an agent run, held awake by the server) counts.
+const UNUSED_MS = 60_000;
 
 // A little under the minute a sandbox nobody's watching has before it pauses (SBX-014).
 const AWAY_MS = 50_000;
 
-// Using the page. Clicks inside the preview or shell frame never reach it, but focus moving into the frame does
-// (the window blurs with the frame as the active element).
+// Using the page. Input inside the preview or Shell frame never reaches it: those frames post `activity` instead.
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
 
 /**
  * While the workspace is visible and used, tell the app its sandbox is in use, so it isn't suspended for sitting
  * idle, and wake it straight away when the tab comes back or the page is used (SBX-007). A visible page left
- * untouched for 15 minutes stops counting. When the page is hidden, closed or left untouched, it says so, so the
+ * untouched for a minute stops counting, even when focused: a focused preview or Shell frame counts only while it
+ * reports input. When the page is hidden, closed or left untouched, it says so, so the
  * sandbox can pause within a minute (SBX-014). `task` is a task whose own copy of the app is shown.
  *
  * Returns whether the page has been away long enough for the sandbox to pause: frames connected to it (the preview,
@@ -48,11 +49,7 @@ export function useSandboxActivity(
         let gone = false;
         let awayTimer: number | undefined;
 
-        // Typing in the preview or shell frame never reaches the page, so a focused frame counts as use.
-        const inUse = () =>
-            Date.now() - lastUsed < UNUSED_MS ||
-            (document.hasFocus() &&
-                document.activeElement instanceof HTMLIFrameElement);
+        const inUse = () => Date.now() - lastUsed < UNUSED_MS;
 
         const ping = async (): Promise<boolean> => {
             lastPing = Date.now();
@@ -154,6 +151,25 @@ export function useSandboxActivity(
             });
         };
 
+        // The preview and Shell report input inside them, since it never reaches the page: keys, clicks and
+        // scrolling like the page's own, the mouse moving (`move`) like moving it over the page.
+        const onMessage = (event: MessageEvent) => {
+            const data = event.data as {
+                onedrop?: string;
+                move?: boolean;
+            } | null;
+
+            if (event.source === window || data?.onedrop !== 'activity') {
+                return;
+            }
+
+            if (data.move) {
+                onMove();
+            } else {
+                onActivity();
+            }
+        };
+
         const timer = window.setInterval(onTimer, EVERY_MS);
         document.addEventListener('visibilitychange', onVisible);
         ACTIVITY_EVENTS.forEach((event) =>
@@ -163,6 +179,7 @@ export function useSandboxActivity(
         window.addEventListener('focus', onActivity);
         window.addEventListener('blur', onBlur);
         window.addEventListener('pagehide', leave);
+        window.addEventListener('message', onMessage);
 
         return () => {
             window.clearInterval(timer);
@@ -174,6 +191,7 @@ export function useSandboxActivity(
             window.removeEventListener('focus', onActivity);
             window.removeEventListener('blur', onBlur);
             window.removeEventListener('pagehide', leave);
+            window.removeEventListener('message', onMessage);
             leave();
             window.clearTimeout(awayTimer);
         };

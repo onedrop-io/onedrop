@@ -3,7 +3,8 @@
 // shell, gives the terminal the workspace's thin, rounded scrollbar, and takes the workspace's color theme: the
 // workspace posts the theme's terminal palette (SET-002) when the page loads and whenever the theme changes.
 // Cmd+P on a Mac, Ctrl+P elsewhere, opens "Go to file" (FILE-006). Ctrl+P on a Mac stays the shell's
-// "previous command".
+// "previous command". Input in the terminal is reported to the workspace as `activity` (at most every few seconds),
+// since it never reaches the page, and only input keeps the sandbox awake (SBX-007).
 (() => {
     const style = document.createElement('style');
     style.textContent = `
@@ -73,4 +74,28 @@
         },
         true,
     );
+
+    const reported = { true: 0, false: 0 };
+    const report = (move) => {
+        const now = Date.now();
+
+        if (now - reported[move] < 5000) {
+            return;
+        }
+
+        reported[move] = now;
+        window.parent.postMessage({ onedrop: 'activity', move }, '*');
+    };
+
+    for (const name of ['keydown', 'pointerdown', 'wheel']) {
+        window.addEventListener(name, () => report(false), {
+            capture: true,
+            passive: true,
+        });
+    }
+
+    window.addEventListener('pointermove', () => report(true), {
+        capture: true,
+        passive: true,
+    });
 })();

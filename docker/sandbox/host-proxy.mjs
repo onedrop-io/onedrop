@@ -964,6 +964,17 @@ const ERROR_REPORTER = `(() => {
         addEventListener('popstate', where);
         addEventListener('hashchange', where);
         where();
+        // Input in the preview never reaches the workspace, and only input keeps the sandbox awake (SBX-007): report
+        // it, at most every few seconds.
+        const reported = { true: 0, false: 0 };
+        const active = (move) => {
+            const now = Date.now();
+            if (now - reported[move] < 5000) return;
+            reported[move] = now;
+            try { window.parent.postMessage({ onedrop: 'activity', move }, '*'); } catch {}
+        };
+        for (const name of ['keydown', 'pointerdown', 'wheel']) addEventListener(name, () => active(false), { capture: true, passive: true });
+        addEventListener('pointermove', () => active(true), { capture: true, passive: true });
     }
     const status = Number(script && script.dataset.status);
     if (status) {

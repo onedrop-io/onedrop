@@ -37,7 +37,7 @@ test('the preview reloads when the open workspace wakes its sandbox', function (
     expect($sandbox->fresh()->suspended_at)->toBeNull();
 })->group('SBX-007');
 
-test('a visible workspace nobody touches for 15 minutes lets its sandbox sleep, and using it wakes it', function () {
+test('a visible workspace nobody touches for a minute lets its sandbox sleep, and using it wakes it', function () {
     app()->instance(SandboxProvider::class, $provider = new FakeSandboxProvider);
     $user = User::factory()->has(AgentConnection::factory())->create();
     $project = Project::factory()->for($user)->create();
@@ -46,8 +46,8 @@ test('a visible workspace nobody touches for 15 minutes lets its sandbox sleep, 
 
     $page = visit("/projects/{$project->id}")->assertPresent('@tab-preview');
 
-    // 16 minutes pass with the window left open.
-    $page->script('const realNow = Date.now; Date.now = () => realNow() + 16 * 60_000');
+    // Over a minute passes with the window left open.
+    $page->script('const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000');
     $sandbox->forceFill(['suspended_at' => now()])->save();
     $provider->wakes = true;
 
@@ -162,10 +162,43 @@ test('moving the mouse over a workspace left untouched brings its preview back a
 
     // Left untouched past the cutoff, then the 50 seconds away, all at once.
     $page->script('const realTimeout = window.setTimeout; window.setTimeout = (run, ms, ...args) => realTimeout(run, ms === 50_000 ? 50 : ms, ...args)');
-    $page->script('const realNow = Date.now; Date.now = () => realNow() + 16 * 60_000');
+    $page->script('const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000');
     $page->wait(22);
     $page->assertMissing('@preview-frame');
 
     $page->script("document.dispatchEvent(new PointerEvent('pointermove'))");
     $page->assertPresent('@preview-frame');
 })->group('SBX-014');
+
+test('a focused preview with no input lets its sandbox sleep, and input reported from inside it keeps it awake', function () {
+    $provider = new class extends FakeSandboxProvider
+    {
+        public function previewUrl(string $id, int $port): ?string
+        {
+            return "http://127.0.0.1:{$port}/";
+        }
+    };
+    app()->instance(SandboxProvider::class, $provider);
+    $user = User::factory()->has(AgentConnection::factory())->create();
+    $project = Project::factory()->for($user)->create();
+    Sandbox::factory()->for($project)->create(['external_id' => 'ctr', 'preview_url' => 'http://127.0.0.1:'.config('sandbox.proxy_port').'/']);
+    $this->actingAs($user);
+
+    $page = visit("/projects/{$project->id}")
+        ->click('@tab-preview')
+        ->assertPresent('@preview-frame');
+
+    // Someone typing in the preview: the frame reports it, so the minute starts over.
+    $page->script('const realNow = Date.now; window.__skew = 0; Date.now = () => realNow() + window.__skew');
+    $page->script("document.querySelector('[data-test=preview-frame]').focus()");
+    $page->script("window.__skew = 2 * 60_000; window.dispatchEvent(new MessageEvent('message', { data: { onedrop: 'activity' }, source: document.querySelector('[data-test=preview-frame]').contentWindow }))");
+    $page->wait(22);
+
+    expect($provider->released)->toBe([]);
+
+    // Then the frame stays focused but nobody touches anything: the sandbox is let go.
+    $page->script('window.__skew = 4 * 60_000');
+    $page->wait(22);
+
+    expect($provider->released)->toBe([['ctr', true]]);
+})->group('SBX-007', 'SBX-014');
