@@ -1,0 +1,9 @@
+# OneDrop session recording proxy (ADMIN-008): LogRocket's script and uploads on our own name, past ad blockers.
+# Deploy: npx wrangler deploy --config infra/cloudflare/session-proxy/wrangler.toml
+# This route is more specific than the preview gateway's *.onedrop.io/*, so it wins for this one name; the
+# proxied *.onedrop.io DNS record already covers it.
+name = "onedrop-session-proxy"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+routes = [{ pattern = "edge.onedrop.io/*", zone_name = "onedrop.io" }]

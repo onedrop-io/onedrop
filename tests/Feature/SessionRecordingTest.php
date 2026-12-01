@@ -8,7 +8,15 @@ test('pages carry the LogRocket app ID in production when the install sets one',
     app()->detectEnvironment(fn () => 'production');
 
     $this->actingAs(User::factory()->create())->get(route('profile.edit'))
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('logRocket', ['appId' => 'nnm/onedropio']));
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('logRocket', ['appId' => 'nnm/onedropio', 'proxyUrl' => null]));
+})->group('ADMIN-008');
+
+test('pages carry the proxy address when the install sends recordings through one', function () {
+    config(['services.logrocket.app_id' => 'nnm/onedropio', 'services.logrocket.proxy_url' => 'https://edge.onedrop.io/']);
+    app()->detectEnvironment(fn () => 'production');
+
+    $this->get(route('login'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('logRocket', ['appId' => 'nnm/onedropio', 'proxyUrl' => 'https://edge.onedrop.io']));
 })->group('ADMIN-008');
 
 test('pages carry no LogRocket settings when the install sets none', function () {

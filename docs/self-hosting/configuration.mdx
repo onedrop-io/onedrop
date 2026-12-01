@@ -124,6 +124,8 @@ To let people log in with Google, Microsoft, GitHub, GitLab, or single sign-on, 
 
 Recordings leave out what people type into fields, request and response bodies, and auth headers, since people enter API keys in the app.
 
+To keep ad blockers from stopping recordings, set `LOGROCKET_PROXY_URL` to a proxy on your own domain. Then LogRocket's script loads from `<proxy>/r.js` and its uploads go to `<proxy>/i` and `<proxy>/s`. `infra/cloudflare/session-proxy` is a Cloudflare Worker that does this; the hosted install runs it at `https://edge.onedrop.io`. Deploy it with `npx wrangler deploy --config infra/cloudflare/session-proxy/wrangler.toml` after changing its route to your own name.
+
 ## Link previews
 
 Links to your install show a preview card in Slack, Facebook, X, and other apps. The tags live in `resources/views/app.blade.php` and point to `public/images/og.png`. The image URL is built from the request, so serve the app over HTTPS behind a trusted proxy (the server install's Caddy setup already does this).

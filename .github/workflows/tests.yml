@@ -40,8 +40,8 @@ jobs:
       - name: Run CI Checks
         run: composer ci:check
 
-      - name: Cloudflare preview gateway (Worker) tests
-        run: node --test infra/cloudflare/preview-gateway/worker.test.mjs infra/cloudflare/preview-gateway/device-relay.test.mjs
+      - name: Cloudflare Worker tests (preview gateway, session proxy)
+        run: node --test infra/cloudflare/preview-gateway/worker.test.mjs infra/cloudflare/preview-gateway/device-relay.test.mjs infra/cloudflare/session-proxy/worker.test.mjs
 
       - name: Upload browser test screenshots
         if: failure()

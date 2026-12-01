@@ -134,6 +134,9 @@ return [
     // Session recording on the hosted install (ADMIN-008). Unset everywhere else, so nothing is recorded.
     'logrocket' => [
         'app_id' => env('LOGROCKET_APP_ID'),
+        // Where LogRocket's script and uploads go instead of its own domains, past ad blockers
+        // (infra/cloudflare/session-proxy); unset, they go straight to LogRocket.
+        'proxy_url' => env('LOGROCKET_PROXY_URL'),
     ],
 
     // The public skills directory that Tools → Agent Skills → Browse searches (SKILL-005).

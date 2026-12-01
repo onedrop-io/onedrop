@@ -22,11 +22,22 @@ async function start(page: Page<SharedPageProps>): Promise<void> {
         return;
     }
 
+    // Through our own proxy (infra/cloudflare/session-proxy) when there is one, so ad blockers that block LogRocket's
+    // domains don't stop recordings. The library reads the script's address from this global.
+    if (config.proxyUrl) {
+        (window as Window & { _lrAsyncScript?: string })._lrAsyncScript =
+            `${config.proxyUrl}/r.js`;
+    }
+
     const LogRocket = (await import('logrocket')).default;
 
     if (!started) {
         started = true;
         LogRocket.init(config.appId, {
+            ...(config.proxyUrl && {
+                serverURL: `${config.proxyUrl}/i`,
+                statsURL: `${config.proxyUrl}/s`,
+            }),
             dom: { inputSanitizer: true },
             network: {
                 requestSanitizer: (request) => {

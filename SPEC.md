@@ -1983,6 +1983,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The hosted install should record browser sessions with LogRocket when `LOGROCKET_APP_ID` is set and `APP_ENV` is `production`, and tie each recording to the signed-in user (id, name, email).
 - Installs without `LOGROCKET_APP_ID` (every self-hosted install, and the published images), and local, testing and staging environments even with it set, should never load LogRocket or send it anything.
 - Recordings should not contain what people type into fields, or the bodies of requests and responses, or auth headers.
+- With `LOGROCKET_PROXY_URL` set, LogRocket's script and uploads should go through that address on our own domain (the `edge.onedrop.io` Worker), so ad blockers that block LogRocket's domains don't stop recordings.
 
 ## SKILL-001: Agent Skills in Tools
 
