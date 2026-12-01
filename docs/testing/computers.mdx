@@ -21,7 +21,7 @@ These need real Docker sandboxes and an image with the desktop: run `php artisan
 ### It's kept and sleeps (CMP-001)
 
 1. Sign in to a site in Chromium and save a file to Documents.
-2. Leave the page for a few minutes (Docker suspends it after a minute), then come back.
+2. Leave the page for a few minutes (it sleeps two minutes after your last use), then come back.
 
 - [ ] The desktop comes back with Chromium as it was, after **Reconnecting…** at most.
 - [ ] Stop its container (`docker stop onedrop-computer-…`), go to another page, then click **Computer**: **Starting your computer…** shows, then the desktop appears by itself, with no need to leave and come back.
@@ -72,4 +72,4 @@ Test with each agent (OpenCode, Claude Code, Codex).
 
 1. Close every tab on a project and on the computer.
 
-- [ ] Both sandboxes are suspended after about a minute (Settings → Sandboxes, or `docker ps --filter status=paused`), even though Drive is synced.
+- [ ] Both sandboxes are asleep about two minutes after their last use (Settings → Sandboxes, or `docker ps --filter status=paused`), even though Drive is synced.

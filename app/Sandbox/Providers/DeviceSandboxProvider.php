@@ -6,6 +6,7 @@ use App\Sandbox\ExecResult;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use Carbon\CarbonInterface;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -103,22 +104,15 @@ class DeviceSandboxProvider implements SandboxProvider
         $this->container($id, 'suspend');
     }
 
-    public function wake(string $id, bool $briefly = false): bool
-    {
-        return (bool) $this->container($id, 'wake')->json('woke');
-    }
-
     /**
-     * A device's containers don't pause by themselves, so the app's own record says.
+     * These containers run on the person's own computer (DESK-010), which the platform doesn't pay for, and don't
+     * pause by themselves: one is woken for a person's use or a hold, and an idle one is left running, since the
+     * desktop app may be closed by its next use and a container it froze couldn't be woken without it.
      */
-    public function running(array $ids): ?array
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
-        return null;
+        return $until !== null && $until->isFuture() && (bool) $this->container($id, 'wake')->json('woke');
     }
-
-    public function holdAwake(string $id): void {}
-
-    public function releaseAwake(string $id, bool $soon): void {}
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
     {

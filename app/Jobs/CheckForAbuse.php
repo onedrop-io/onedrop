@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\AbuseCheck;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -24,6 +25,16 @@ class CheckForAbuse implements ShouldQueue
      * @param  'share'|'recheck'  $trigger
      */
     public function __construct(public Project $project, public string $trigger) {}
+
+    /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
 
     public function handle(AbuseCheck $check): void
     {

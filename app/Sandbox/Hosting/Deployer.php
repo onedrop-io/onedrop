@@ -6,6 +6,7 @@ use App\Enums\DeploymentStatus;
 use App\Enums\HostedServiceKind;
 use App\Enums\SandboxStatus;
 use App\Jobs\AdvanceDeployment;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Deployment;
 use App\Models\HostedService;
 use App\Models\Project;
@@ -1135,6 +1136,9 @@ class Deployer
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             throw new HostingException("The project's sandbox isn't running.");
         }
+
+        // Awake for the step that needs it, until the step ends (AdvanceDeployment), not through a host's build (SBX-014).
+        HoldSandboxAwake::hold($sandbox, AdvanceDeployment::class);
 
         if ($this->tools->available() && ! $this->tools->ensure($this->sandboxes, $sandbox->external_id, ['hosting'])) {
             throw new HostingException("Couldn't give the sandbox the hosting tool.");

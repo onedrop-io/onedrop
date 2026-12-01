@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\MessageRole;
 use App\Enums\ProjectStatus;
 use App\Enums\SandboxStatus;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\Agents\Jev;
@@ -45,6 +46,16 @@ class CheckPreviewErrors implements ShouldQueue
     public function __construct(public Project $project, public int $since, public ?int $turn) {}
 
     /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
+
+    /**
      * Check the preview after the turn that just ended, when the project has autofix on,
      * unless that turn was itself this check's request.
      */
@@ -60,6 +71,8 @@ class CheckPreviewErrors implements ShouldQueue
             return;
         }
 
+        // Its sandbox stays awake until the check has run, rather than sleeping and waking for it (SBX-014).
+        HoldSandboxAwake::reserve($project->sandbox()->first(), self::class);
         self::dispatch($project, now()->getTimestampMs(), $turn)->delay(now()->addSeconds(self::DELAY_SECONDS));
     }
 

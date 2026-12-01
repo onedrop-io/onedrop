@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\PublishStatus;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class ProjectDeveloperController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * The preview and published URLs (with QR codes where a phone can open them) and the ports open in the sandbox.
      */
@@ -131,6 +134,10 @@ class ProjectDeveloperController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

@@ -99,7 +99,8 @@ class ProjectSnapshots
             return null;
         }
 
-        return Cache::lock("project-snapshot:{$sandbox->project_id}", self::LOCK_SECONDS)->block(60, function () use ($sandbox, $transport, $reason, $basis) {
+        // Held awake while it's packed, and while it uploads in the background, until check() says it's over (SBX-014).
+        return $sandbox->holding('snapshot', fn () => Cache::lock("project-snapshot:{$sandbox->project_id}", self::LOCK_SECONDS)->block(60, function () use ($sandbox, $transport, $reason, $basis) {
             $pending = ProjectSnapshot::query()->where('external_id', $sandbox->external_id)->where('status', ProjectSnapshot::PENDING)->latest('id')->first();
 
             if ($pending) {
@@ -150,16 +151,34 @@ class ProjectSnapshots
                 $this->run($sandbox, [self::SCRIPT, 'begin', $directory], [], "Couldn't start the project's snapshot");
                 // The sandbox says when it's done (FinishSnapshot); a safety check finds out if it never does.
                 $env['ONEDROP_DONE_URL'] = self::callbackUrl('sandbox-events.snapshots.done', $snapshot);
+                $sandbox->hold(self::hold($snapshot), self::LINK_MINUTES * 60);
                 $this->provider->exec($sandbox->external_id, [self::SCRIPT, 'take', $directory, ...$changed], $env, detach: true);
                 FinishSnapshot::dispatch($snapshot, 1)->delay(now()->addMinutes(FinishSnapshot::CHECK_MINUTES));
             } catch (SandboxException $e) {
                 $snapshot->update(['status' => ProjectSnapshot::FAILED]);
+                $sandbox->release(self::hold($snapshot));
 
                 throw $e;
             }
 
             return $snapshot;
-        });
+        }));
+    }
+
+    /**
+     * What a snapshot uploading in the background holds its sandbox awake under, until it's ready or failed.
+     */
+    public static function hold(ProjectSnapshot $snapshot): string
+    {
+        return "snapshot:{$snapshot->id}";
+    }
+
+    /**
+     * The snapshot is over, ready or failed: its sandbox sleeps unless something else keeps it awake.
+     */
+    protected function over(ProjectSnapshot $snapshot): void
+    {
+        Sandbox::query()->where('external_id', $snapshot->external_id)->first()?->release(self::hold($snapshot));
     }
 
     /**
@@ -192,6 +211,7 @@ class ProjectSnapshots
             }
         } catch (SandboxException $e) {
             $snapshot->update(['status' => ProjectSnapshot::FAILED]);
+            $this->over($snapshot);
 
             throw $e;
         }
@@ -207,7 +227,12 @@ class ProjectSnapshots
         }
 
         $snapshot->update(['status' => ProjectSnapshot::READY, 'layers' => $layers, 'size' => array_sum(array_column($layers, 'size'))]);
-        $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)]);
+
+        try {
+            $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)]);
+        } finally {
+            $this->over($snapshot);
+        }
 
         return true;
     }

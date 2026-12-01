@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
 use App\Models\Sandbox;
@@ -18,6 +19,8 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class ProjectFileController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * List the files in the project's sandbox.
      */
@@ -259,6 +262,10 @@ class ProjectFileController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

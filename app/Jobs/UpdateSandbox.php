@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\SandboxStatus;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Models\SandboxMove;
 use App\Sandbox\SandboxException;
@@ -16,7 +17,8 @@ use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 /**
  * Brings a project's sandbox up to date once nobody has used it for a while (SBX-002), and snapshots what was done in
  * it (SBX-009). Queued, delayed, whenever the sandbox is used (Sandbox::markActive()), and put back while it's still in
- * use, so an update never runs on someone's time, and a sandbox nobody uses is never woken for one.
+ * use, so an update never runs on someone's time, and a sandbox nobody uses is never woken for one. It holds the
+ * sandbox awake while it works (SBX-014), then lets it sleep again.
  */
 #[DeleteWhenMissingModels]
 class UpdateSandbox implements ShouldBeUnique, ShouldQueue
@@ -39,6 +41,14 @@ class UpdateSandbox implements ShouldBeUnique, ShouldQueue
      * Create a new job instance.
      */
     public function __construct(public Project $project) {}
+
+    /**
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first(), fromStart: false)];
+    }
 
     public function uniqueId(): string
     {
@@ -69,20 +79,22 @@ class UpdateSandbox implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        HoldSandboxAwake::hold($sandbox, self::class);
         $lastMove = (int) SandboxMove::query()->where('sandbox_id', $sandbox->id)->max('id');
 
         try {
-            $updater->updateIfOutdated($project, options: ['suspend' => true]);
+            $updater->updateIfOutdated($project);
         } catch (SandboxException $e) {
             report($e);
         }
 
-        // A move to a new sandbox snapshots the old one first, and suspends the new one when it's done.
+        // A move to a new sandbox snapshots the old one first, and lets the new one sleep when it's done.
         if (SandboxMove::query()->where('sandbox_id', $sandbox->id)->where('id', '>', $lastMove)->exists()) {
             return;
         }
 
-        // Work done without the agent (the Shell, the app itself) is kept too; then it stops using compute.
-        TakeSnapshot::dispatch($project, 'idle', suspendAfter: true);
+        // Work done without the agent (the Shell, the app itself) is kept too; then it sleeps.
+        HoldSandboxAwake::reserve($sandbox, TakeSnapshot::class);
+        TakeSnapshot::dispatch($project, 'idle');
     }
 }

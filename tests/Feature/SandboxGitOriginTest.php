@@ -125,10 +125,10 @@ test('changing the remote updates the project\'s running sandboxes, task copies 
         ->and(collect($this->gitRequests)->pluck('repository')->unique()->all())->toBe(['acme/other']);
 })->group('GIT-021');
 
-test('changing the remote doesn\'t wake a task copy its provider paused: it catches up on its next use', function () {
+test('changing the remote doesn\'t wake a task copy that went to sleep: it catches up when it next wakes', function () {
     $task = Task::factory()->for($this->project)->create();
-    $copy = Sandbox::factory()->create(['task_id' => $task->id, 'project_id' => $this->project->id, 'external_id' => 'ctr-task']);
-    $this->provider->running = ['ctr-1'];
+    // Nobody used it for over two minutes and nothing holds it: its provider has paused it (SBX-014).
+    $copy = Sandbox::factory()->create(['task_id' => $task->id, 'project_id' => $this->project->id, 'external_id' => 'ctr-task', 'used_at' => now()->subMinutes(3)]);
     $this->project->updateQuietly(['git_remote_url' => 'https://github.com/acme/other.git']);
 
     (new SyncGitOrigin($this->project))->handle(app(GitOrigin::class));
@@ -137,7 +137,7 @@ test('changing the remote doesn\'t wake a task copy its provider paused: it catc
         ->and($copy->fresh()->catch_up_at)->not->toBeNull();
 
     Queue::fake();
-    $copy->fresh()->wake($this->provider);
+    $copy->fresh()->used();
 
     Queue::assertPushed(SyncGitOrigin::class, fn (SyncGitOrigin $job) => $job->for->is($copy));
 })->group('GIT-021', 'SBX-014');

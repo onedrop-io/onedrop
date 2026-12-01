@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Deployment;
 use App\Sandbox\Hosting\Deployer;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,6 +28,16 @@ class AdvanceDeployment implements ShouldQueue
      * Create a new job instance.
      */
     public function __construct(public Deployment $deployment) {}
+
+    /**
+     * Only the steps that work in the sandbox hold it awake (Deployer::sandbox()); each step's end lets it go (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->deployment->project?->sandbox()->first(), fromStart: false)];
+    }
 
     public function handle(Deployer $deployer): void
     {

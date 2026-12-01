@@ -3,10 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Project;
-use App\Models\Sandbox;
 use App\Sandbox\ProjectSnapshots;
 use App\Sandbox\SandboxException;
-use App\Sandbox\SandboxProvider;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -18,7 +16,7 @@ class SnapshotProjects extends Command
     /**
      * Execute the console command.
      */
-    public function handle(ProjectSnapshots $snapshots, SandboxProvider $provider): int
+    public function handle(ProjectSnapshots $snapshots): int
     {
         $projects = Project::query()
             ->when(
@@ -32,7 +30,7 @@ class SnapshotProjects extends Command
         $failed = 0;
 
         foreach ($projects as $project) {
-            if (! $this->option('prune') && ! $this->snapshot($snapshots, $provider, $project)) {
+            if (! $this->option('prune') && ! $this->snapshot($snapshots, $project)) {
                 $failed++;
             }
 
@@ -47,7 +45,7 @@ class SnapshotProjects extends Command
     /**
      * Snapshot the project, unless the daily run finds it unused since its latest snapshot. False when it failed.
      */
-    protected function snapshot(ProjectSnapshots $snapshots, SandboxProvider $provider, Project $project): bool
+    protected function snapshot(ProjectSnapshots $snapshots, Project $project): bool
     {
         $sandbox = $project->sandbox()->first();
         $latest = $snapshots->latest($project);
@@ -65,32 +63,12 @@ class SnapshotProjects extends Command
                 ? "Project {$project->id}: snapshot {$snapshot->id} (".number_format($snapshot->size / 1048576, 1).' MB).'
                 : "Project {$project->id}: nothing to snapshot.");
         } catch (SandboxException $e) {
+            // Either way the snapshot's hold on the sandbox is over, so one it woke sleeps again (SBX-014).
             $this->components->error("Project {$project->id}: {$e->getMessage()}");
 
             return false;
-        } finally {
-            $this->suspendAgain($provider, $sandbox);
         }
 
         return true;
-    }
-
-    /**
-     * Taking a snapshot wakes a suspended sandbox: put it back to sleep, unless someone woke it meanwhile (SBX-007).
-     */
-    protected function suspendAgain(SandboxProvider $provider, ?Sandbox $sandbox): void
-    {
-        if ($sandbox?->suspended_at === null || $sandbox->external_id === null || $sandbox->fresh()?->suspended_at === null) {
-            return;
-        }
-
-        try {
-            $provider->suspend($sandbox->external_id);
-            // Stopped later like any suspended one.
-            $sandbox->forceFill(['suspended_at' => now(), 'stopped_at' => null])->saveQuietly();
-        } catch (SandboxException $e) {
-            // It pauses by itself once idle (E2B), or at the next idle check (Docker); this only makes it sooner.
-            report($e);
-        }
     }
 }

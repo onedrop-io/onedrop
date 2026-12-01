@@ -30,11 +30,8 @@ return [
             'image' => env('SANDBOX_DOCKER_IMAGE', 'onedrop-sandbox:latest'),
             'memory' => env('SANDBOX_DOCKER_MEMORY', '2g'),
             'cpus' => env('SANDBOX_DOCKER_CPUS', '2'),
-            // Seconds a sandbox may sit unused before it's suspended (frozen, memory kept) until its next use, as
-            // Runtime pauses its sandboxes after a minute; 0 never.
-            'idle_seconds' => (int) env('SANDBOX_DOCKER_IDLE_SECONDS', 60),
-            // Minutes a suspended sandbox stays frozen before it's stopped, freeing its memory (it starts again in a
-            // second or two on its next use, files kept); 0 never.
+            // Minutes a sandbox stays frozen once nobody uses it and nothing holds it (SBX-007) before it's stopped,
+            // freeing its memory (it starts again in a second or two on its next use, files kept); 0 never.
             'stop_after_minutes' => (int) env('SANDBOX_DOCKER_STOP_AFTER_MINUTES', 5),
             // Host the browser uses to reach published container ports. Unset: APP_URL's host when it's localhost
             // or 127.0.0.1 (so previews are same-site with the app and keep their cookies), else 127.0.0.1.
@@ -102,9 +99,6 @@ return [
             'vcpu' => (int) env('E2B_VCPU', 4),
             'memory_mib' => (int) env('E2B_MEMORY_MIB', 8192),
             'disk_mib' => (int) env('E2B_DISK_MIB', 20000),
-            // How long after a person's last use a sandbox pauses (memory kept) until the next request wakes it, in about
-            // a second. The open workspace pings every 20 seconds; a visit with no workspace open gets a minute (SBX-014).
-            'idle_seconds' => (int) env('E2B_IDLE_SECONDS', 120),
             // Docker inside each sandbox (SBX-008): "on" or "off". On by default: it's why E2B is here.
             'nested_docker' => env('E2B_NESTED_DOCKER', 'on'),
         ],

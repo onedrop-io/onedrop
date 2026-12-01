@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Group;
 use App\Models\Project;
@@ -23,6 +24,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectAuthController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * How the app's sign-in is set up, with the addresses its sign-in page and provider callbacks live at.
      */
@@ -341,6 +344,10 @@ class ProjectAuthController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

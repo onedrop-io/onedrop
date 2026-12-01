@@ -15,7 +15,6 @@ use App\Sandbox\Agents\OpenCodeRunner;
 use App\Sandbox\ExecResult;
 use App\Sandbox\OrganizationSecrets;
 use App\Sandbox\Providers\FakeSandboxProvider;
-use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -222,7 +221,7 @@ test('a person\'s computer never gets the organization\'s secrets', function () 
 
 test('a change reaches the organization\'s awake sandboxes, task copies too, but doesn\'t wake sleeping ones', function () {
     $awake = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-awake']);
-    $asleep = Sandbox::factory()->for(ownProject($this))->create(['external_id' => 'ctr-asleep', 'suspended_at' => now()]);
+    $asleep = Sandbox::factory()->for(ownProject($this))->asleep()->create(['external_id' => 'ctr-asleep', 'suspended_at' => now()]);
     $elsewhere = Sandbox::factory()->create(['external_id' => 'ctr-elsewhere']);
     OrganizationSecret::factory()->for($this->organization)->create();
 
@@ -231,10 +230,10 @@ test('a change reaches the organization\'s awake sandboxes, task copies too, but
     expect(collect($this->provider->executed)->filter(fn ($call) => isset($call['env']['ONEDROP_ORG_SECRETS']))->pluck('id')->all())->toBe(['ctr-awake']);
 })->group('SECRET-003');
 
-test('a sandbox its provider paused by itself isn\'t woken for a change: it catches up on its next use', function () {
-    $this->provider->running = ['ctr-awake'];
+test('a sandbox that went to sleep by itself isn\'t woken for a change: it catches up when it next wakes', function () {
     Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-awake']);
-    $paused = Sandbox::factory()->for(ownProject($this))->create(['external_id' => 'ctr-paused']);
+    // Nobody used it for over two minutes: E2B paused it at the deadline the app set (SBX-014).
+    $paused = Sandbox::factory()->for(ownProject($this))->create(['external_id' => 'ctr-paused', 'used_at' => now()->subMinutes(3)]);
     OrganizationSecret::factory()->for($this->organization)->create();
 
     SyncOrganizationSecrets::dispatchSync($this->organization);
@@ -243,7 +242,7 @@ test('a sandbox its provider paused by itself isn\'t woken for a change: it catc
         ->and($paused->fresh()->catch_up_at)->not->toBeNull();
 
     Queue::fake();
-    $paused->fresh()->wake($this->provider);
+    $paused->fresh()->used();
 
     Queue::assertPushed(SyncOrganizationSecrets::class, fn (SyncOrganizationSecrets $job) => $job->sandbox?->is($paused));
     expect($paused->fresh()->catch_up_at)->toBeNull();
@@ -251,29 +250,11 @@ test('a sandbox its provider paused by itself isn\'t woken for a change: it catc
 
 test('a sandbox used without having missed a change isn\'t synced again', function () {
     Queue::fake();
-    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
+    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1', 'used_at' => now()->subSeconds(40)]);
 
-    $sandbox->wake($this->provider);
+    $sandbox->used();
 
     Queue::assertNotPushed(SyncOrganizationSecrets::class);
-})->group('SECRET-003', 'SBX-014');
-
-test('when the provider can\'t say which sandboxes are running, none are woken and all catch up', function () {
-    $provider = new class extends FakeSandboxProvider
-    {
-        public function running(array $ids): ?array
-        {
-            throw new SandboxException('E2B is down');
-        }
-    };
-    app()->instance(SandboxProvider::class, $provider);
-    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
-    OrganizationSecret::factory()->for($this->organization)->create();
-
-    SyncOrganizationSecrets::dispatchSync($this->organization);
-
-    expect($provider->executed)->toBe([])
-        ->and($sandbox->fresh()->catch_up_at)->not->toBeNull();
 })->group('SECRET-003', 'SBX-014');
 
 test('a new sandbox gets the secrets before it shows as running, so a Shell opened straight away has them', function () {
@@ -311,7 +292,7 @@ test('a sandbox that wakes up brings them up to date', function () {
     Queue::fake();
     $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1', 'status' => SandboxStatus::Running, 'suspended_at' => now()]);
 
-    $sandbox->wake($this->provider);
+    $sandbox->used();
 
     Queue::assertPushed(SyncOrganizationSecrets::class, fn (SyncOrganizationSecrets $job) => $job->sandbox?->is($sandbox));
 })->group('SECRET-003');

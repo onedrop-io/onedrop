@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Enums\SkillSource;
 use App\Models\Project;
@@ -27,6 +28,8 @@ use ZipArchive;
  */
 class ProjectSkillController extends Controller
 {
+    use ReachesSandbox;
+
     /** The most an uploaded zip may unpack to, before the skill's own limit is checked. */
     protected const MAX_UNZIPPED_BYTES = 8 * 1024 * 1024;
 
@@ -370,6 +373,10 @@ class ProjectSkillController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

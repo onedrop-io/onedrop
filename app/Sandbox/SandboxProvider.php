@@ -2,6 +2,8 @@
 
 namespace App\Sandbox;
 
+use Carbon\CarbonInterface;
+
 /**
  * A sandbox backend (local Docker, E2B, Daytona, ...). Every method is a short
  * API call; nothing here waits on a long-running process (README "the one rule").
@@ -30,54 +32,22 @@ interface SandboxProvider
     public function pause(string $id): void;
 
     /**
-     * Let an idle sandbox stop using compute until its next request (memory kept where the provider can).
-     * Unlike pause(), the app's processes aren't frozen: they carry on when it wakes.
+     * Have the sandbox awake until $until, or let it sleep now when null (SBX-007, SBX-014). Only AwakeReconciler
+     * calls it, with Sandbox::awakeUntil(). Providers whose sleep is a deadline the platform sets (E2B) set it,
+     * shortening it too; those that freeze sandboxes on the platform's say (Docker) freeze or wake it; those that pause
+     * idle sandboxes by themselves (Runtime, Blaxel) wake on the next request and only pause now where they can.
+     * Returns whether it had to be woken: its addresses may have changed, and a preview showing it is stale.
      *
      * @throws SandboxException
      */
-    public function suspend(string $id): void;
-
-    /**
-     * Wake a suspended (or stopped) sandbox now, carrying on where it was, and say whether it had to: its addresses
-     * may have changed. Providers that wake sandboxes by themselves on the next request do nothing. For providers
-     * whose idle pause is a deadline the platform sets (E2B), it's someone using it: put the pause off again, only
-     * briefly when $briefly (a visit through the gateway with no workspace open, which can't say when it's over).
-     *
-     * @throws SandboxException
-     */
-    public function wake(string $id, bool $briefly = false): bool;
-
-    /**
-     * Which of these sandboxes are running now, asked without waking any: for providers that pause idle sandboxes by
-     * themselves, where the app's own record (suspended_at) can't say. Null when the app's record is all there is.
-     *
-     * @param  list<string>  $ids
-     * @return list<string>|null
-     *
-     * @throws SandboxException
-     */
-    public function running(array $ids): ?array;
-
-    /**
-     * An agent is at work in it: don't pause it for sitting idle until releaseAwake(), however quiet the run. For
-     * providers whose idle pause is a deadline the platform sets (E2B); the others ignore it.
-     *
-     * @throws SandboxException
-     */
-    public function holdAwake(string $id): void;
-
-    /**
-     * Let it pause for sitting idle again: after the usual idle time, or within a minute when $soon (nobody's
-     * watching it). Providers that pause idle sandboxes by themselves ignore it.
-     *
-     * @throws SandboxException
-     */
-    public function releaseAwake(string $id, bool $soon): void;
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool;
 
     /**
      * Run a short command. Use $detach for anything long-running (agents, servers). Commands run as the sandbox user
      * unless $root: only the platform's own tools, for files the app's processes own (e.g. a database in a nested
-     * container), never anything the agent or user chose.
+     * container), never anything the agent or user chose. Running a command never keeps the sandbox awake: work that
+     * needs it awake holds it (Sandbox::holding()), and a read checks Sandbox::isAwake() first, since E2B and Runtime
+     * wake a sleeping sandbox for any command.
      *
      * @param  list<string>  $command
      * @param  array<string, string>  $env

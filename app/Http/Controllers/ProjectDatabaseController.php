@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\DeploymentStatus;
 use App\Enums\HostedServiceKind;
 use App\Enums\PublishTarget;
@@ -24,6 +25,8 @@ use Illuminate\Support\Str;
 
 class ProjectDatabaseController extends Controller
 {
+    use ReachesSandbox;
+
     /** Filter operators understood by the sandbox's database tool. */
     public const OPERATORS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'null', 'notnull'];
 
@@ -209,6 +212,10 @@ class ProjectDatabaseController extends Controller
 
             if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
                 return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+            }
+
+            if ($asleep = $this->asleep($sandbox)) {
+                return $asleep;
             }
         }
 

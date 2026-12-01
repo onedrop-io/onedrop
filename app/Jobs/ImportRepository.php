@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\GitSyncStatus;
 use App\Enums\MessageRole;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Message;
 use App\Models\Project;
 use App\Sandbox\Agents\AgentQueue;
@@ -39,6 +40,16 @@ class ImportRepository implements ShouldQueue
      * @param  int  $check  0 for the import itself, 1..LAST_CHECK for a safety check, CALLED_BACK when the sandbox said it's done
      */
     public function __construct(public Project $project, public Message $message, public string $branch, public int $check = 0) {}
+
+    /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
 
     /**
      * Bring the repository's branch into the new project's empty sandbox (PRJ-009) before the agent's first run.

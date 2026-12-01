@@ -97,9 +97,13 @@ class OpenTaskPullRequest implements ShouldQueue
         try {
             $base = $pulls->defaultBranch($project);
             // Pushed before (or on a branch the user picked): newer work goes to the same branch, never the base.
-            $pushed = $task->pull_request_branch ?? rescue(fn () => $copies->remoteBranch($task), $branch, report: false);
-            $branch = in_array($pushed, [$base, 'main', 'master'], true) ? $branch : $pushed;
-            $sha = $copies->pushBranch($task, $branch, $task->title);
+            // One hold over both, so the copy doesn't sleep between them (SBX-014).
+            [$branch, $sha] = $copies->held(function () use ($copies, $task, $branch, $base) {
+                $pushed = $task->pull_request_branch ?? rescue(fn () => $copies->remoteBranch($task), $branch, report: false);
+                $branch = in_array($pushed, [$base, 'main', 'master'], true) ? $branch : $pushed;
+
+                return [$branch, $copies->pushBranch($task, $branch, $task->title)];
+            });
         } catch (GitException|SandboxException $e) {
             $task->update(['sync_status' => null, 'sync_error' => $e->getMessage()]);
             $task->messages()->create(['role' => MessageRole::Activity, 'content' => "Couldn't push {$branch}: ".$e->getMessage()]);

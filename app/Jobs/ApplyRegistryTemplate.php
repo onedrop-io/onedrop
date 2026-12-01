@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\MessageRole;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Message;
 use App\Models\Project;
 use App\Sandbox\Agents\AgentQueue;
@@ -29,6 +30,16 @@ class ApplyRegistryTemplate implements ShouldQueue
      * Create a new job instance.
      */
     public function __construct(public Project $project, public Message $message, public string $template) {}
+
+    /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
 
     /**
      * Write a registry template's files (PRJ-012) into the new project's sandbox before the agent's first run.

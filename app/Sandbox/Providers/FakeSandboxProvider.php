@@ -7,6 +7,7 @@ use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxGone;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -61,60 +62,54 @@ class FakeSandboxProvider implements SandboxProvider
         $this->paused[] = $id;
     }
 
-    /** @var list<string> ids suspended, in order */
-    public array $suspended = [];
+    /** @var list<array{id: string, until: ?CarbonInterface}> each keepAwakeUntil(), in order */
+    public array $deadlines = [];
 
-    public function suspend(string $id): void
-    {
-        $this->suspended[] = $id;
-    }
-
-    /** @var list<string> ids woken, in order */
-    public array $woken = [];
-
-    /** @var list<bool> for each wake(), in order: whether its pause was put off only briefly (a visit, SBX-014) */
-    public array $wokenBriefly = [];
-
-    /** What wake() answers: whether the sandbox had to be woken. */
+    /** What keepAwakeUntil() answers when it keeps one awake: whether the sandbox had to be woken. */
     public bool $wakes = false;
 
-    /** @var list<string> ids the provider no longer has (removed outside the app): wake() says so */
+    /** @var list<string> ids the provider no longer has (removed outside the app): keepAwakeUntil() says so */
     public array $gone = [];
 
-    public function wake(string $id, bool $briefly = false): bool
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
         if (in_array($id, $this->gone, true)) {
             throw new SandboxGone("The sandbox's container no longer exists in Docker.");
         }
 
-        $this->woken[] = $id;
-        $this->wokenBriefly[] = $briefly;
+        $this->deadlines[] = ['id' => $id, 'until' => $until];
 
-        return $this->wakes;
+        return $until !== null && $this->wakes;
     }
 
-    /** @var list<string>|null the ids running() reports as running; null: it can't tell, like Docker */
-    public ?array $running = null;
-
-    public function running(array $ids): ?array
+    /**
+     * The deadline last set for a sandbox: a time, null for "sleep now", or false when none was ever set.
+     */
+    public function deadline(string $id): CarbonInterface|false|null
     {
-        return $this->running === null ? null : array_values(array_intersect($ids, $this->running));
+        $last = collect($this->deadlines)->where('id', $id)->last();
+
+        return $last === null ? false : $last['until'];
     }
 
-    /** @var list<string> ids held awake for an agent run, in order */
-    public array $held = [];
-
-    public function holdAwake(string $id): void
+    /**
+     * The ids put to sleep, in order.
+     *
+     * @return list<string>
+     */
+    public function suspended(): array
     {
-        $this->held[] = $id;
+        return array_values(array_map(fn (array $set): string => $set['id'], array_filter($this->deadlines, fn (array $set): bool => $set['until'] === null)));
     }
 
-    /** @var list<array{0: string, 1: bool}> [id, soon] for each releaseAwake(), in order */
-    public array $released = [];
-
-    public function releaseAwake(string $id, bool $soon): void
+    /**
+     * The ids kept awake (woken if asleep), in order.
+     *
+     * @return list<string>
+     */
+    public function woken(): array
     {
-        $this->released[] = [$id, $soon];
+        return array_values(array_map(fn (array $set): string => $set['id'], array_filter($this->deadlines, fn (array $set): bool => $set['until'] !== null)));
     }
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult

@@ -139,7 +139,7 @@ class OrganizationSecrets
 
     /**
      * A person's GitHub connection got a new token, and the one their sandboxes have still works: bring each up to date
-     * on its next use (Sandbox::wake()) or agent run, without running anything in any now (GIT-016).
+     * when it next wakes (AwakeReconciler) or before its agent's next run, without running anything in any now (GIT-016).
      */
     public function catchUpLater(User $user): void
     {
@@ -151,7 +151,7 @@ class OrganizationSecrets
 
     /**
      * After a change, update the organization's running sandboxes, or those of a person's projects (task copies too).
-     * Sleeping ones aren't woken for it: they're brought up to date on their next use (Sandbox::wake()), and every run
+     * Sleeping ones aren't woken for it: they're brought up to date when they next wake (AwakeReconciler), and every run
      * updates its own first.
      */
     public function syncAwake(Organization|User $for): void

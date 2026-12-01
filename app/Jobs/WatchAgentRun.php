@@ -6,6 +6,7 @@ use App\Enums\MessageRole;
 use App\Enums\ProjectStatus;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\Sandbox;
 use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
@@ -76,6 +77,8 @@ class WatchAgentRun implements ShouldQueue
             }
 
             if ($alive) {
+                // A run longer than its hold stays awake (SBX-014).
+                $sandbox->hold(RunAgentTask::hold($conversation), Sandbox::RUN_SECONDS);
                 self::later($this->project, $this->message);
 
                 return;

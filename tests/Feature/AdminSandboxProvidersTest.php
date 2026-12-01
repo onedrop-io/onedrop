@@ -75,18 +75,18 @@ test('saved settings win over .env in every new process, and running queue worke
     $this->actingAs(User::factory()->admin()->create())->put(route('admin.sandboxes.update', 'docker'), [
         'enabled' => true,
         'memory' => '3g',
-        'idle_seconds' => 120,
+        'stop_after_minutes' => 10,
     ]);
 
     Artisan::shouldHaveReceived('call')->with('queue:restart');
 
     // A fresh process (a worker, the next request) starts from .env, then applies the settings.
-    config(['sandbox.providers.docker.memory' => '2g', 'sandbox.providers.docker.idle_seconds' => 60]);
+    config(['sandbox.providers.docker.memory' => '2g', 'sandbox.providers.docker.stop_after_minutes' => 5]);
     SystemSetting::flush();
     SystemConfig::apply();
 
     expect(config('sandbox.providers.docker.memory'))->toBe('3g')
-        ->and(config('sandbox.providers.docker.idle_seconds'))->toBe(120);
+        ->and(config('sandbox.providers.docker.stop_after_minutes'))->toBe(10);
 })->group('ADMIN-002');
 
 test('new projects run on the first provider in the admin\'s order that is on and set up', function () {

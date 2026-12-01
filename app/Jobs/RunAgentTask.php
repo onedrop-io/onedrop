@@ -6,8 +6,10 @@ use App\Enums\MessageRole;
 use App\Enums\ProjectStatus;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\Sandbox;
 use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\Agents\AgentRunner;
+use App\Sandbox\Agents\Conversation;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxMover;
 use App\Sandbox\SandboxUpdater;
@@ -47,6 +49,9 @@ class RunAgentTask implements ShouldQueue
         }
         $conversation->update(['status' => ProjectStatus::Working]);
 
+        // However quiet the run, its sandbox doesn't sleep under it, from its tools going in until it ends (SBX-014).
+        $conversation->agentSandbox()?->hold(self::hold($conversation), Sandbox::RUN_SECONDS);
+
         try {
             // Only tool files go in here (seconds): a new sandbox waits until nobody's using it (SBX-002). A task's copy
             // gets them too, since nothing else updates it once it's made.
@@ -64,11 +69,16 @@ class RunAgentTask implements ShouldQueue
 
         $agent->start($this->project, $this->message);
 
-        // However quiet the run, its sandbox doesn't pause under it (SBX-014).
-        $conversation->agentSandbox()?->holdAwake();
-
         // In case the run's end never arrives.
         WatchAgentRun::later($this->project, $this->message);
+    }
+
+    /**
+     * What an agent run holds its sandbox awake under: one per chat, since a task without its own copy runs in Main's.
+     */
+    public static function hold(Conversation $conversation): string
+    {
+        return 'run:'.$conversation->runKey();
     }
 
     /**

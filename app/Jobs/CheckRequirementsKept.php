@@ -6,6 +6,7 @@ use App\Enums\MessageRole;
 use App\Enums\ProjectStatus;
 use App\Enums\SandboxStatus;
 use App\Http\Controllers\ProjectRequirementsController;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\Agents\Jev;
@@ -46,6 +47,16 @@ class CheckRequirementsKept implements ShouldQueue
     public function __construct(public Project $project, public ?int $turn) {}
 
     /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
+
+    /**
      * Check the turn that just ended, when the project keeps requirements and there's a key to ask Jev with,
      * unless that turn was itself this check's request.
      */
@@ -61,6 +72,8 @@ class CheckRequirementsKept implements ShouldQueue
             return;
         }
 
+        // Its sandbox stays awake until the check has run, rather than sleeping and waking for it (SBX-014).
+        HoldSandboxAwake::reserve($project->sandbox()->first(), self::class);
         self::dispatch($project, $turn)->delay(now()->addSeconds(self::DELAY_SECONDS));
     }
 

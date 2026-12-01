@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
 use App\Sandbox\SandboxException;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Gate;
 
 class ProjectLogController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * New output from the app's dev server since the given offset.
      */
@@ -24,6 +27,10 @@ class ProjectLogController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

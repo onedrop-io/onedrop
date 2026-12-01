@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Pushes to and pulls from a project's git remote (GitHub, GitLab, Forgejo, any HTTPS git host). Pushes run on the
@@ -27,6 +28,9 @@ class GitRemote
     public const TIMEOUT = 300;
 
     /** Seconds a pull's fetch may take: an import brings a repository's whole history, hundreds of MB for some. */
+    /** What a pull's background download holds its sandbox awake under (pullStep()). */
+    public const FETCH_HOLD = 'git-fetch';
+
     public const FETCH_TIMEOUT = 1200;
 
     /** Where fetched commits are copied into the sandbox. */
@@ -230,7 +234,16 @@ class GitRemote
 
         if ($fetch['state'] === 'none') {
             [$sandbox, $branch] = $this->prepare($project, importing: true, importBranch: $branch);
-            $this->startFetch($project, $sandbox, $branch, $doneUrl);
+            // Awake while it downloads in the background, until the step that finds it over (SBX-014).
+            $sandbox->hold(self::FETCH_HOLD, self::FETCH_TIMEOUT + 60);
+
+            try {
+                $this->startFetch($project, $sandbox, $branch, $doneUrl);
+            } catch (Throwable $e) {
+                $sandbox->release(self::FETCH_HOLD);
+
+                throw $e;
+            }
 
             return false;
         }
@@ -248,7 +261,11 @@ class GitRemote
                     : $this->explain($fetch['error'])),
             };
         } finally {
-            $this->provider->exec($sandbox->external_id, ['rm', '-rf', self::FETCH_DIRECTORY]);
+            try {
+                $this->provider->exec($sandbox->external_id, ['rm', '-rf', self::FETCH_DIRECTORY]);
+            } finally {
+                $sandbox->release(self::FETCH_HOLD);
+            }
         }
 
         return true;

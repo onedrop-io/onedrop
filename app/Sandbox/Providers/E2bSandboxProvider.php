@@ -2,7 +2,6 @@
 
 namespace App\Sandbox\Providers;
 
-use App\Jobs\SettleSandboxPause;
 use App\Sandbox\AppProcesses;
 use App\Sandbox\ExecResult;
 use App\Sandbox\SandboxException;
@@ -16,7 +15,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -29,10 +27,9 @@ use Throwable;
  * and deletes them; commands and files go to each sandbox's own envd (port 49983) with its access token.
  *
  * A sandbox pauses with its memory kept once its deadline passes, and wakes by itself in about a second on the next
- * request to it (autoResume). Only the app moves the deadline: a person's use (Sandbox::markActive() calls wake())
- * puts it `idle_seconds` off (two minutes), a visit with no workspace open a minute, an agent run an hour, and the
- * platform's own commands and file transfers long enough to finish; a minute after those, SettleSandboxPause puts the
- * pause back where people's use left it.
+ * request to it (autoResume). Only AwakeReconciler moves the deadline (keepAwakeUntil(), from Sandbox::awakeUntil()),
+ * shortening it too; commands and file transfers never do, so a read can't keep a sandbox up. A sandbox woken by a
+ * request gets at least five minutes from E2B (its autoResume floor), so reads check Sandbox::isAwake() first.
  */
 class E2bSandboxProvider implements SandboxProvider
 {
@@ -77,24 +74,17 @@ class E2bSandboxProvider implements SandboxProvider
     /** Longest a command may run before it's stopped. */
     public const EXEC_SECONDS = 120;
 
-    /**
-     * How long the platform's own work (connecting to run commands, creating it) keeps it awake: an update or a move
-     * runs many commands in a row, and none should find it paused halfway.
-     */
-    public const COMMAND_SECONDS = 600;
-
-    /** Longest a file upload or download may take; the sandbox's pause is put off past it first. */
+    /** Longest a file upload or download may take. */
     public const TRANSFER_SECONDS = 600;
 
-    /** How long an agent run keeps it awake, renewed as it's used: E2B's longest continuous run on its free plan. */
-    public const HOLD_SECONDS = 3600;
-
     /**
-     * How soon it pauses once nobody's watching it and no agent is at work, and how far a visit with no workspace open
-     * puts it off: the shortest pause that the app's touches (every Sandbox::TOUCH_SECONDS) keep ahead of while it's
-     * used, and that an open page's quiet connections (a dev server's reload socket) don't fall into a reload loop over.
+     * The deadline a new sandbox starts with, which E2B also gives it whenever a request wakes it (never less than
+     * five minutes): the job making it applies the real one once it's made (AwakeReconciler).
      */
-    public const SOON_SECONDS = 60;
+    public const START_SECONDS = 300;
+
+    /** The furthest deadline E2B takes: its longest continuous run on its free plan. */
+    public const MAX_SECONDS = 3600;
 
     /** The preview link's query parameter for its traffic token; the gateway sends it as E2B's header (Gateway). */
     public const TRAFFIC_TOKEN = 'e2b_traffic_token';
@@ -103,7 +93,7 @@ class E2bSandboxProvider implements SandboxProvider
     protected array $tokens = [];
 
     /**
-     * @param  array{api_key: ?string, url: string, domain: string, image: string, idle_seconds: int, nested_docker?: string, private_previews?: bool, source_image?: string, vcpu?: int, memory_mib?: int, disk_mib?: int}  $config
+     * @param  array{api_key: ?string, url: string, domain: string, image: string, nested_docker?: string, private_previews?: bool, source_image?: string, vcpu?: int, memory_mib?: int, disk_mib?: int}  $config
      */
     public function __construct(protected array $config) {}
 
@@ -113,8 +103,8 @@ class E2bSandboxProvider implements SandboxProvider
 
         $sandbox = $this->send('post', 'v2/sandboxes', [
             'templateID' => $this->config['image'],
-            // Its files and settings go in next.
-            'timeout' => self::COMMAND_SECONDS,
+            // Its files and settings go in next, then the job making it sets its deadline.
+            'timeout' => self::START_SECONDS,
             // Commands and files need the sandbox's own token; its ports answer only with the traffic token, when the
             // gateway can send it (privatePreviews()).
             'secure' => true,
@@ -183,181 +173,46 @@ class E2bSandboxProvider implements SandboxProvider
 
     /**
      * E2B's own pause: compute stops, memory and processes are kept, and the next request wakes it.
+     *
+     * @throws SandboxException
      */
     public function suspend(string $id): void
     {
         $response = $this->request('post', "sandboxes/{$id}/pause");
 
-        // Already paused: nothing to do.
-        if ($response->status() !== 409) {
+        // Already paused (or pausing), or gone: nothing to do.
+        if (! in_array($response->status(), [404, 409], true)) {
             $this->throwUnlessOk($response);
         }
     }
 
     /**
-     * Someone is using it: put its idle pause off again, a minute when $briefly (a visit with no workspace open),
-     * never sooner than an agent run or a file transfer needs. Sandbox::markActive() calls it at most every
-     * Sandbox::TOUCH_SECONDS. A paused sandbox wakes by itself on the next request, so there's nothing to wait for.
+     * Its pause is a deadline: set it exactly, sooner too, or pause it now. A paused sandbox isn't found for a new
+     * deadline, so it's woken with it (connect), which also hands out its tokens again.
      */
-    public function wake(string $id, bool $briefly = false): bool
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
-        $this->pauseAfter($id, $this->idleTimeout($id, $briefly ? min(self::SOON_SECONDS, $this->idleSeconds()) : $this->idleSeconds()));
+        $seconds = $until === null ? 0 : (int) ceil(now()->diffInSeconds($until, false));
 
-        return false;
-    }
-
-    /**
-     * E2B pauses idle sandboxes by itself, and a command to a paused one resumes it: its list of running sandboxes
-     * says which are awake (one call per 100 of them), without touching any.
-     */
-    public function running(array $ids): ?array
-    {
-        if ($ids === []) {
-            return [];
-        }
-
-        $running = [];
-        $next = null;
-
-        do {
-            $response = $this->throwUnlessOk($this->request('get', 'v2/sandboxes', array_filter(['state' => 'running', 'limit' => 100, 'nextToken' => $next])));
-
-            foreach ((array) $response->json() as $sandbox) {
-                $running[] = (string) ($sandbox['sandboxID'] ?? '');
-            }
-
-            $next = $response->header('x-next-token') ?: null;
-        } while ($next !== null);
-
-        return array_values(array_intersect($ids, $running));
-    }
-
-    /**
-     * Its pause is a deadline: an hour while the agent works, so a quiet build or install never pauses mid-run.
-     */
-    public function holdAwake(string $id): void
-    {
-        Cache::put("e2b-held:{$id}", true, now()->addDay());
-        $this->pauseAfter($id, self::HOLD_SECONDS);
-    }
-
-    /**
-     * Back to pausing once idle, or within a minute when $soon. The next use puts the usual pause back at once.
-     */
-    public function releaseAwake(string $id, bool $soon): void
-    {
-        Cache::forget("e2b-held:{$id}");
-        $this->pauseAfter($id, $this->idleTimeout($id, $soon ? min(self::SOON_SECONDS, $this->idleSeconds()) : $this->idleSeconds()));
-    }
-
-    /**
-     * How long it may sit unused from now before it pauses after a person's use: $seconds, or longer while an agent
-     * run holds it or a file transfer is under way, since E2B's deadline is the only thing that pauses it.
-     */
-    protected function idleTimeout(string $id, int $seconds): int
-    {
-        return max(
-            $seconds,
-            Cache::has("e2b-held:{$id}") ? self::HOLD_SECONDS : 0,
-            Cache::has("e2b-transfer:{$id}") ? self::TRANSFER_SECONDS + self::EXEC_SECONDS : 0,
-        );
-    }
-
-    /**
-     * How long the platform's own work keeps it awake: held for an agent run, or long enough for its commands.
-     */
-    protected function timeout(string $id): int
-    {
-        return Cache::has("e2b-held:{$id}") ? self::HOLD_SECONDS : self::COMMAND_SECONDS;
-    }
-
-    /**
-     * Move a file in or out. Its pause is a deadline that a long transfer doesn't put off (a slow upload of a project's
-     * files once outlasted a new sandbox's first ten minutes, and E2B paused it mid-upload), so put it off past the
-     * longest transfer first, then back to the usual.
-     *
-     * @throws SandboxException
-     */
-    protected function transferring(string $id, callable $transfer): void
-    {
-        // Someone's use meanwhile mustn't bring the pause back sooner (idleTimeout()).
-        Cache::put("e2b-transfer:{$id}", true, self::TRANSFER_SECONDS + self::EXEC_SECONDS);
-        $this->pauseAfter($id, max($this->timeout($id), self::TRANSFER_SECONDS + self::EXEC_SECONDS));
-
-        try {
-            $transfer();
-        } finally {
-            Cache::forget("e2b-transfer:{$id}");
-            rescue(fn () => $this->pauseAfter($id, $this->timeout($id)), report: false);
-            $this->platformWork($id, 0);
-        }
-    }
-
-    /**
-     * The platform is running something in it for up to $seconds from now: connecting for it put the pause
-     * COMMAND_SECONDS off (or E2B's waking it did), and an idle job's commands once kept a sandbox nobody used awake
-     * for all ten minutes. So once it has been quiet for SOON_SECONDS, SettleSandboxPause puts the pause back where
-     * people's use left it (settle()). One check waits per sandbox.
-     */
-    protected function platformWork(string $id, int $seconds): void
-    {
-        $until = max((int) Cache::get("e2b-platform:{$id}", 0), now()->getTimestamp() + $seconds);
-        Cache::put("e2b-platform:{$id}", $until, self::COMMAND_SECONDS * 2);
-
-        if (Cache::add("e2b-settle:{$id}", true, self::COMMAND_SECONDS * 2)) {
-            SettleSandboxPause::dispatch($id)->delay(now()->addSeconds($this->quietFor($id)));
-        }
-    }
-
-    /**
-     * Seconds until the platform's work in it has been over for SOON_SECONDS (0 when it has).
-     */
-    public function quietFor(string $id): int
-    {
-        return max(0, (int) Cache::get("e2b-platform:{$id}", 0) + self::SOON_SECONDS - now()->getTimestamp());
-    }
-
-    /**
-     * The platform is done with it: pause it when people's use (last at $lastUsed) would have by now, or put the pause
-     * where that use left it; never sooner than an agent run or a file transfer needs. Unless $working (a snapshot or
-     * a move still under way), which ends in its own time. Returns whether it was paused now.
-     *
-     * @throws SandboxException
-     */
-    public function settle(string $id, ?CarbonInterface $lastUsed, bool $working = false): bool
-    {
-        Cache::forget("e2b-settle:{$id}");
-
-        if ($working) {
-            return false;
-        }
-
-        $left = $lastUsed === null ? 0 : max(0, $this->idleSeconds() - (int) $lastUsed->diffInSeconds(now(), true));
-        $seconds = $this->idleTimeout($id, $left);
-
-        if ($seconds > 0) {
-            $this->pauseAfter($id, $seconds);
+        if ($seconds <= 0) {
+            $this->suspend($id);
 
             return false;
         }
 
-        $this->suspend($id);
-
-        return true;
-    }
-
-    /**
-     * Set its pause $seconds from now. A paused sandbox (not found while it sleeps) is left as it is.
-     *
-     * @throws SandboxException
-     */
-    protected function pauseAfter(string $id, int $seconds): void
-    {
+        $seconds = min($seconds, self::MAX_SECONDS);
         $response = $this->request('post', "sandboxes/{$id}/timeout", ['timeout' => $seconds]);
 
-        if ($response->status() !== 404) {
+        if (! in_array($response->status(), [404, 409], true)) {
             $this->throwUnlessOk($response);
+
+            return false;
         }
+
+        $sandbox = $this->send('post', "v2/sandboxes/{$id}/connect", ['timeout' => $seconds]);
+        $this->tokens[$id] = ['envd' => (string) ($sandbox['envdAccessToken'] ?? ''), 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
+
+        return true;
     }
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
@@ -365,9 +220,6 @@ class E2bSandboxProvider implements SandboxProvider
         if ($command === []) {
             throw new SandboxException('No command to run.');
         }
-
-        // Work left running in the background (a snapshot's upload, a task copy) gets the long deadline it always had.
-        $this->platformWork($id, $detach ? self::COMMAND_SECONDS : self::EXEC_SECONDS);
 
         // Env goes in the body, never the command line. Commands run in the project with the sandbox user's home.
         $process = [
@@ -533,7 +385,7 @@ class E2bSandboxProvider implements SandboxProvider
         $local = tempnam(sys_get_temp_dir(), 'onedrop-copy-');
 
         try {
-            $this->transferring($id, fn () => $this->throwUnlessOk($this->files($id, 'root', self::TRANSFER_SECONDS)->sink($local)->get('files', ['path' => $archive, 'username' => 'root'])));
+            $this->throwUnlessOk($this->files($id, 'root', self::TRANSFER_SECONDS)->sink($local)->get('files', ['path' => $archive, 'username' => 'root']));
 
             $result = Process::forever()->run(['tar', '-xzf', $local, '-C', $directory]);
 
@@ -598,11 +450,6 @@ class E2bSandboxProvider implements SandboxProvider
     protected function privatePreviews(): bool
     {
         return (bool) ($this->config['private_previews'] ?? true);
-    }
-
-    protected function idleSeconds(): int
-    {
-        return max(60, (int) $this->config['idle_seconds']);
     }
 
     /**
@@ -677,8 +524,8 @@ class E2bSandboxProvider implements SandboxProvider
             $stream = fopen($local, 'r') ?: throw new SandboxException("Couldn't read {$local} to upload it to the sandbox.");
 
             try {
-                $this->transferring($id, fn () => $this->throwUnlessOk($this->files($id, 'root', self::TRANSFER_SECONDS)->withBody(Utils::streamFor($stream), 'application/octet-stream')
-                    ->post('files?'.http_build_query(['path' => $archive, 'username' => 'root']))));
+                $this->throwUnlessOk($this->files($id, 'root', self::TRANSFER_SECONDS)->withBody(Utils::streamFor($stream), 'application/octet-stream')
+                    ->post('files?'.http_build_query(['path' => $archive, 'username' => 'root'])));
             } finally {
                 if (is_resource($stream)) {
                     fclose($stream);
@@ -760,7 +607,8 @@ class E2bSandboxProvider implements SandboxProvider
     }
 
     /**
-     * The sandbox's access tokens. Connecting to it hands them out again (and wakes it if it's paused).
+     * The sandbox's access tokens. Connecting to it hands them out again; the shortest timeout leaves its deadline as
+     * it is (connecting only ever puts it off), since running a command isn't a reason to keep it awake.
      *
      * @return array{envd: string, traffic: string}
      *
@@ -769,7 +617,7 @@ class E2bSandboxProvider implements SandboxProvider
     protected function tokens(string $id): array
     {
         if (! isset($this->tokens[$id])) {
-            $sandbox = $this->send('post', "v2/sandboxes/{$id}/connect", ['timeout' => $this->timeout($id)]);
+            $sandbox = $this->send('post', "v2/sandboxes/{$id}/connect", ['timeout' => 1]);
             $this->tokens[$id] = ['envd' => (string) ($sandbox['envdAccessToken'] ?? ''), 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
         }
 

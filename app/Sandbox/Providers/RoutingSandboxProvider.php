@@ -8,6 +8,7 @@ use App\Sandbox\ExecResult;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use Carbon\CarbonInterface;
 use Closure;
 
 /**
@@ -62,41 +63,9 @@ class RoutingSandboxProvider implements SandboxProvider
         $this->for($id)->pause($id);
     }
 
-    public function suspend(string $id): void
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
-        $this->for($id)->suspend($id);
-    }
-
-    public function wake(string $id, bool $briefly = false): bool
-    {
-        return $this->for($id)->wake($id, $briefly);
-    }
-
-    /**
-     * Each provider asked about its own sandboxes; one that can't say leaves its sandboxes to the app's own record.
-     */
-    public function running(array $ids): ?array
-    {
-        $running = [];
-        $answered = false;
-
-        foreach (collect($ids)->groupBy(fn (string $id) => $this->owner($id)) as $name => $group) {
-            $answer = $this->provider($name)->running(array_values($group->all()));
-            $answered = $answered || $answer !== null;
-            array_push($running, ...($answer ?? $group->all()));
-        }
-
-        return $answered ? $running : null;
-    }
-
-    public function holdAwake(string $id): void
-    {
-        $this->for($id)->holdAwake($id);
-    }
-
-    public function releaseAwake(string $id, bool $soon): void
-    {
-        $this->for($id)->releaseAwake($id, $soon);
+        return $this->for($id)->keepAwakeUntil($id, $until);
     }
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult

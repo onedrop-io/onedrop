@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\DeleteProject;
-use App\Console\Commands\SuspendIdleSandboxes;
 use App\Enums\DeploymentStatus;
 use App\Enums\HostedServiceKind;
 use App\Enums\OrganizationRole;
@@ -483,13 +482,12 @@ test("the builder's log is added to the deploy through its signed link only", fu
     expect($deployment->fresh()->log)->toContain("Builder log:\nFetching crane.\nPushed.");
 })->group('HOST-001');
 
-test("a hosted app's sandbox can sleep and isn't touched by a sandbox update", function () {
+test("a hosted app's sandbox can sleep", function () {
     $this->project->update(['publish_target' => PublishTarget::Hosting, 'publish_status' => PublishStatus::Live, 'publish_visibility' => PublishVisibility::Public, 'published_url' => 'https://bake-sale.fly.dev']);
+    $this->project->sandbox->forceFill(['used_at' => null])->save();
 
-    $inUse = (new ReflectionMethod(SuspendIdleSandboxes::class, 'inUse'))->invoke(app(SuspendIdleSandboxes::class), $this->project->sandbox);
-
-    expect($inUse)->toBeFalse();
-})->group('HOST-001');
+    expect($this->project->sandbox->fresh()->awakeUntil())->toBeNull();
+})->group('HOST-001', 'SBX-007');
 
 test('a newer deploy replaces one still running', function () {
     $running = Deployment::factory()->for($this->project)->create();

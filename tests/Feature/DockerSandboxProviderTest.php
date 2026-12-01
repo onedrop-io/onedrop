@@ -414,20 +414,28 @@ test('waking a container whose mounts all work doesn\'t restart it', function ()
     Process::assertRanTimes(fn (PendingProcess $process) => $process->command[1] === 'restart', 0);
 })->group('SBX-007');
 
-test('a command in a suspended container wakes it first', function () {
+test('a command in a frozen container doesn\'t wake it: a read finds it asleep, and work holds it awake first', function () {
     Process::fake([
-        '*exec*' => Process::sequence()
-            ->push(Process::result(errorOutput: 'Error response from daemon: Container abc123 is paused, unpause the container before exec', exitCode: 1))
-            ->push(Process::result('hello')),
-        '*inspect*' => Process::result('paused'),
-        '*unpause*' => Process::result('abc123'),
+        '*exec*' => Process::result(errorOutput: 'Error response from daemon: Container abc123 is paused, unpause the container before exec', exitCode: 1),
     ]);
 
     $result = $this->docker->exec('abc123', ['echo', 'hello']);
 
-    expect($result->successful())->toBeTrue()->and(trim($result->output))->toBe('hello');
+    expect($result->successful())->toBeFalse();
+    Process::assertNotRan(fn (PendingProcess $process) => $process->command === ['docker', 'unpause', 'abc123']);
+})->group('SBX-007', 'SBX-014');
+
+test('keeping it awake wakes a frozen container; no deadline freezes it', function () {
+    Process::fake([
+        '*inspect*' => Process::result('paused'),
+        '*' => Process::result('abc123'),
+    ]);
+
+    expect($this->docker->keepAwakeUntil('abc123', now()->addMinutes(2)))->toBeTrue();
+    $this->docker->keepAwakeUntil('abc123', null);
+
     Process::assertRan(fn (PendingProcess $process) => $process->command === ['docker', 'unpause', 'abc123']);
-    Process::assertRanTimes(fn (PendingProcess $process) => $process->command[1] === 'exec', 2);
+    Process::assertRan(fn (PendingProcess $process) => $process->command === ['docker', 'pause', 'abc123']);
 })->group('SBX-007');
 
 test('starting a stopped container starts it, and a suspended one is woken, since docker won\'t start a paused one', function (string $state, string $action) {

@@ -30,6 +30,12 @@ class SyncTask implements ShouldQueue
 
     public function handle(TaskCopies $copies, AgentQueue $queue): void
     {
+        // Main and the copy stay awake from the merge to reading what it changed, then sleep unless used (SBX-014).
+        $copies->held(fn () => $this->sync($copies, $queue));
+    }
+
+    protected function sync(TaskCopies $copies, AgentQueue $queue): void
+    {
         $task = $this->task;
         $project = $task->project;
         $applying = $this->direction === TaskSyncStatus::Applying;

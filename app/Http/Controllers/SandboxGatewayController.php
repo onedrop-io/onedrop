@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Sandbox\DesktopTunnel;
 use App\Sandbox\Gateway;
 use App\Sandbox\Providers\DeviceSandboxProvider;
-use App\Sandbox\SandboxProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -160,7 +159,7 @@ class SandboxGatewayController extends Controller
     /**
      * Called by Caddy (forward_auth) or the Cloudflare Worker: may this browser open the preview or shell? If so, where does it live?
      */
-    public function authorize(Request $request, Gateway $gateway, SandboxProvider $provider, DesktopTunnel $tunnel): Response|RedirectResponse
+    public function authorize(Request $request, Gateway $gateway, DesktopTunnel $tunnel): Response|RedirectResponse
     {
         $host = (string) $gateway->requestedHost($request, $request->header('X-Forwarded-Host'));
         $target = $gateway->parse($host);
@@ -228,8 +227,8 @@ class SandboxGatewayController extends Controller
             }
         }
 
-        // Someone is using it: wake it if it was suspended for sitting idle (SBX-007).
-        $sandbox->wake($provider, viaGateway: true);
+        // Someone is using it: keep it awake a couple of minutes more, waking it if it slept (SBX-007).
+        $sandbox->used();
 
         // The Worker forwards to the provider's address with its token; Caddy to a published host:port.
         if ($gateway->viaWorker()) {

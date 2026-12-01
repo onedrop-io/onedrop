@@ -11,6 +11,7 @@ use App\Models\Task;
 use Illuminate\Http\File as LocalFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use LogicException;
 use Throwable;
 
 /**
@@ -47,6 +48,9 @@ class TaskCopies
     /** @var array<string, list<string>> the fork tool command to run in each sandbox, by its id */
     protected array $forkTools = [];
 
+    /** @var array{reason: string, sandboxes: array<int, Sandbox>}|null the work under way and the sandboxes it holds awake (held()) */
+    protected ?array $holding = null;
+
     public function __construct(
         protected SandboxProvider $provider,
         protected SandboxUpdater $updater,
@@ -66,70 +70,74 @@ class TaskCopies
      */
     public function fork(Task $task, ?Task $from = null): array
     {
-        $project = $task->project;
-        // Copied from the other task's copy, its files, uncommitted changes and data as they are now.
-        $main = $from !== null ? $this->sourceCopy($from) : $this->mainSandbox($project);
-        $local = storage_path('framework/task-copy-'.uniqid());
-        $copy = null;
-        // With signed links, the files go from Main to storage to the copy, never through the platform: a large app
-        // (gigabytes) crashed Laravel Cloud's queue worker on its way through.
-        $links = $this->snapshots->transport($main->provider) === 'links' && $this->snapshots->transport($project->sandboxProvider()) === 'links';
-        $stored = [];
+        return $this->held(function () use ($task, $from) {
+            $project = $task->project;
+            // Copied from the other task's copy, its files, uncommitted changes and data as they are now.
+            $main = $from !== null ? $this->sourceCopy($from) : $this->mainSandbox($project);
+            $local = storage_path('framework/task-copy-'.uniqid());
+            $copy = null;
+            // With signed links, the files go from Main to storage to the copy, never through the platform: a large app
+            // (gigabytes) crashed Laravel Cloud's queue worker on its way through.
+            $links = $this->snapshots->transport($main->provider) === 'links' && $this->snapshots->transport($project->sandboxProvider()) === 'links';
+            $stored = [];
 
-        try {
-            if ($links) {
-                $stored = $this->uploadSnapshot($task, $main);
-            } else {
-                $this->snapshot($main, $local);
-            }
+            try {
+                if ($links) {
+                    $stored = $this->uploadSnapshot($task, $main);
+                } else {
+                    $this->snapshot($main, $local);
+                }
 
-            CreateSandbox::dispatchSync($project, $task);
-            $copy = $task->sandbox()->firstOrFail();
+                CreateSandbox::dispatchSync($project, $task);
+                $copy = $task->sandbox()->firstOrFail();
 
-            if ($copy->status !== SandboxStatus::Running) {
-                throw new SandboxException($copy->error ?: "The task's copy didn't start.");
-            }
+                if ($copy->status !== SandboxStatus::Running) {
+                    throw new SandboxException($copy->error ?: "The task's copy didn't start.");
+                }
 
-            if ($links) {
-                $this->downloadSnapshot($copy, $stored);
-            } else {
-                foreach (SandboxUpdater::KEPT_PATHS as $index => $path) {
-                    $this->provider->copyIn($copy->external_id, "{$local}/{$index}", $path);
+                $this->awake($copy);
+
+                if ($links) {
+                    $this->downloadSnapshot($copy, $stored);
+                } else {
+                    foreach (SandboxUpdater::KEPT_PATHS as $index => $path) {
+                        $this->provider->copyIn($copy->external_id, "{$local}/{$index}", $path);
+                    }
+                }
+
+                $this->provider->exec($copy->external_id, ['bash', '-c', SandboxUpdater::USE_IMAGE_SHELL_SETUP]);
+                $this->carryImages($project, $main, $copy);
+                // A pull request's task works on the pull request's own branch, at its newest commit (GIT-014).
+                $branch = $task->isPullRequest()
+                    ? $this->checkOut($task, $copy)
+                    : $this->run($copy, ['/opt/onedrop/fork', 'branch', self::branch($task)]);
+                // The app's dev server (.onedrop/dev) and its services came with the files; start them.
+                $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
+
+                $task->update([
+                    'base_commit' => trim($branch) ?: null,
+                    'applied_at' => null,
+                    'branch' => $task->isPullRequest() ? $task->pull_request_branch : self::branch($task),
+                    ...($task->isPullRequest() ? ['pull_request_head_sha' => trim($branch) ?: null] : []),
+                ]);
+
+                return $this->externalServices($copy);
+            } catch (Throwable $e) {
+                if ($copy?->external_id) {
+                    $this->destroy($copy->external_id);
+                }
+
+                $copy?->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
+
+                throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
+            } finally {
+                File::deleteDirectory($local);
+
+                if ($stored !== []) {
+                    $this->snapshots->disk()->delete(array_values($stored));
                 }
             }
-
-            $this->provider->exec($copy->external_id, ['bash', '-c', SandboxUpdater::USE_IMAGE_SHELL_SETUP]);
-            $this->carryImages($project, $main, $copy);
-            // A pull request's task works on the pull request's own branch, at its newest commit (GIT-014).
-            $branch = $task->isPullRequest()
-                ? $this->checkOut($task, $copy)
-                : $this->run($copy, ['/opt/onedrop/fork', 'branch', self::branch($task)]);
-            // The app's dev server (.onedrop/dev) and its services came with the files; start them.
-            $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
-
-            $task->update([
-                'base_commit' => trim($branch) ?: null,
-                'applied_at' => null,
-                'branch' => $task->isPullRequest() ? $task->pull_request_branch : self::branch($task),
-                ...($task->isPullRequest() ? ['pull_request_head_sha' => trim($branch) ?: null] : []),
-            ]);
-
-            return $this->externalServices($copy);
-        } catch (Throwable $e) {
-            if ($copy?->external_id) {
-                $this->destroy($copy->external_id);
-            }
-
-            $copy?->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
-
-            throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
-        } finally {
-            File::deleteDirectory($local);
-
-            if ($stored !== []) {
-                $this->snapshots->disk()->delete(array_values($stored));
-            }
-        }
+        });
     }
 
     /**
@@ -144,40 +152,44 @@ class TaskCopies
      */
     public function checkOutFresh(Task $task): array
     {
-        $project = $task->project;
-        $copy = null;
+        return $this->held(function () use ($task) {
+            $project = $task->project;
+            $copy = null;
 
-        try {
-            CreateSandbox::dispatchSync($project, $task);
-            $copy = $task->sandbox()->firstOrFail();
+            try {
+                CreateSandbox::dispatchSync($project, $task);
+                $copy = $task->sandbox()->firstOrFail();
 
-            if ($copy->status !== SandboxStatus::Running) {
-                throw new SandboxException($copy->error ?: "The task's copy didn't start.");
+                if ($copy->status !== SandboxStatus::Running) {
+                    throw new SandboxException($copy->error ?: "The task's copy didn't start.");
+                }
+
+                $this->awake($copy);
+
+                // The sandbox fetches it itself from a GitHub App repository; otherwise the platform fetches just the pull
+                // request's commits and hands them over.
+                $sha = $this->remote->fetchesInSandbox($project)
+                    ? $this->remote->checkOutPullRequestInSandbox($project, $copy, (int) $task->pull_request_number, (string) $task->pull_request_branch, (string) $task->pull_request_base)
+                    : trim($this->checkOut($task, $copy));
+
+                // The remote as `origin`, now that there's a repository (GIT-021).
+                app(GitOrigin::class)->syncQuietly($copy);
+                // The app's dev server (.onedrop/dev) sets it up and starts it, in the background.
+                $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
+
+                $task->update(['base_commit' => $sha ?: null, 'applied_at' => null, 'pull_request_head_sha' => $sha ?: null]);
+
+                return $this->externalServices($copy);
+            } catch (Throwable $e) {
+                if ($copy?->external_id) {
+                    $this->destroy($copy->external_id);
+                }
+
+                $copy?->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
+
+                throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
             }
-
-            // The sandbox fetches it itself from a GitHub App repository; otherwise the platform fetches just the pull
-            // request's commits and hands them over.
-            $sha = $this->remote->fetchesInSandbox($project)
-                ? $this->remote->checkOutPullRequestInSandbox($project, $copy, (int) $task->pull_request_number, (string) $task->pull_request_branch, (string) $task->pull_request_base)
-                : trim($this->checkOut($task, $copy));
-
-            // The remote as `origin`, now that there's a repository (GIT-021).
-            app(GitOrigin::class)->syncQuietly($copy);
-            // The app's dev server (.onedrop/dev) sets it up and starts it, in the background.
-            $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
-
-            $task->update(['base_commit' => $sha ?: null, 'applied_at' => null, 'pull_request_head_sha' => $sha ?: null]);
-
-            return $this->externalServices($copy);
-        } catch (Throwable $e) {
-            if ($copy?->external_id) {
-                $this->destroy($copy->external_id);
-            }
-
-            $copy?->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
-
-            throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
-        }
+        });
     }
 
     /**
@@ -192,52 +204,56 @@ class TaskCopies
      */
     public function checkOutBranch(Task $task): array
     {
-        $project = $task->project;
-        $copy = null;
+        return $this->held(function () use ($task) {
+            $project = $task->project;
+            $copy = null;
 
-        try {
-            $heads = $this->remote->heads($project);
-            $from = $task->start_branch ?? $heads['default'] ?? throw new GitException(__('The repository has no branches yet. Start the task from Main instead.'));
+            try {
+                $heads = $this->remote->heads($project);
+                $from = $task->start_branch ?? $heads['default'] ?? throw new GitException(__('The repository has no branches yet. Start the task from Main instead.'));
 
-            if (! in_array($from, $heads['branches'], true)) {
-                throw new GitException(__('The repository has no branch called :branch any more.', ['branch' => $from]));
+                if (! in_array($from, $heads['branches'], true)) {
+                    throw new GitException(__('The repository has no branch called :branch any more.', ['branch' => $from]));
+                }
+
+                $branch = self::workBranch($task, $from, $heads['default']);
+
+                CreateSandbox::dispatchSync($project, $task);
+                $copy = $task->sandbox()->firstOrFail();
+
+                if ($copy->status !== SandboxStatus::Running) {
+                    throw new SandboxException($copy->error ?: "The task's copy didn't start.");
+                }
+
+                $this->awake($copy);
+
+                // The sandbox fetches it itself from a GitHub App repository; otherwise the platform fetches it and hands it
+                // over, as an import (the branch under its own name), then the copy's branch takes the task's name.
+                if ($this->remote->fetchesInSandbox($project)) {
+                    $sha = $this->remote->checkOutBranchInSandbox($project, $copy, $from, $branch);
+                } else {
+                    $this->remote->pull($project, $from, $copy);
+                    $sha = ($branch === $from ? $this->git->status($copy) : $this->git->renameBranch($copy, $branch))['head'];
+                }
+
+                // The remote as `origin`, now that there's a repository (GIT-021).
+                app(GitOrigin::class)->syncQuietly($copy);
+                // The app's dev server (.onedrop/dev) sets it up and starts it, in the background.
+                $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
+
+                $task->update(['base_commit' => $sha ?: null, 'applied_at' => null, 'start_branch' => $from, 'branch' => $branch]);
+
+                return $this->externalServices($copy);
+            } catch (Throwable $e) {
+                if ($copy?->external_id) {
+                    $this->destroy($copy->external_id);
+                }
+
+                $copy?->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
+
+                throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
             }
-
-            $branch = self::workBranch($task, $from, $heads['default']);
-
-            CreateSandbox::dispatchSync($project, $task);
-            $copy = $task->sandbox()->firstOrFail();
-
-            if ($copy->status !== SandboxStatus::Running) {
-                throw new SandboxException($copy->error ?: "The task's copy didn't start.");
-            }
-
-            // The sandbox fetches it itself from a GitHub App repository; otherwise the platform fetches it and hands it
-            // over, as an import (the branch under its own name), then the copy's branch takes the task's name.
-            if ($this->remote->fetchesInSandbox($project)) {
-                $sha = $this->remote->checkOutBranchInSandbox($project, $copy, $from, $branch);
-            } else {
-                $this->remote->pull($project, $from, $copy);
-                $sha = ($branch === $from ? $this->git->status($copy) : $this->git->renameBranch($copy, $branch))['head'];
-            }
-
-            // The remote as `origin`, now that there's a repository (GIT-021).
-            app(GitOrigin::class)->syncQuietly($copy);
-            // The app's dev server (.onedrop/dev) sets it up and starts it, in the background.
-            $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
-
-            $task->update(['base_commit' => $sha ?: null, 'applied_at' => null, 'start_branch' => $from, 'branch' => $branch]);
-
-            return $this->externalServices($copy);
-        } catch (Throwable $e) {
-            if ($copy?->external_id) {
-                $this->destroy($copy->external_id);
-            }
-
-            $copy?->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
-
-            throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
-        }
+        });
     }
 
     /**
@@ -340,7 +356,9 @@ class TaskCopies
      */
     public function apply(Task $task): array
     {
-        return $this->merge($this->copySandbox($task), $this->mainSandbox($task->project), "Task: {$task->title}", "Apply task: {$task->title}");
+        return $this->held(function () use ($task) {
+            return $this->merge($this->copySandbox($task), $this->mainSandbox($task->project), "Task: {$task->title}", "Apply task: {$task->title}");
+        });
     }
 
     /**
@@ -352,17 +370,19 @@ class TaskCopies
      */
     public function updateFromMain(Task $task): array
     {
-        $copy = $this->copySandbox($task);
-        $conflicts = $this->merge($this->mainSandbox($task->project), $copy, 'Checkpoint', 'Update from Main');
+        return $this->held(function () use ($task) {
+            $copy = $this->copySandbox($task);
+            $conflicts = $this->merge($this->mainSandbox($task->project), $copy, 'Checkpoint', 'Update from Main');
 
-        // The task's changes are now shown against Main as it brought it in, not Main's work as the task's (GIT-030).
-        $incoming = $this->provider->exec($copy->external_id, ['/opt/onedrop/fork', 'incoming']);
+            // The task's changes are now shown against Main as it brought it in, not Main's work as the task's (GIT-030).
+            $incoming = $this->provider->exec($copy->external_id, ['/opt/onedrop/fork', 'incoming']);
 
-        if ($incoming->successful() && preg_match('/^[0-9a-f]{40}$/', trim($incoming->output))) {
-            $task->update(['base_commit' => trim($incoming->output)]);
-        }
+            if ($incoming->successful() && preg_match('/^[0-9a-f]{40}$/', trim($incoming->output))) {
+                $task->update(['base_commit' => trim($incoming->output)]);
+            }
 
-        return $conflicts;
+            return $conflicts;
+        });
     }
 
     /**
@@ -373,11 +393,13 @@ class TaskCopies
      */
     public function pushPullRequest(Task $task): string
     {
-        if ($task->pull_request_fork) {
-            throw new GitException(__('This pull request comes from a fork, so OneDrop can\'t push to it.'));
-        }
+        return $this->held(function () use ($task) {
+            if ($task->pull_request_fork) {
+                throw new GitException(__('This pull request comes from a fork, so OneDrop can\'t push to it.'));
+            }
 
-        return $this->pushBranch($task, (string) $task->pull_request_branch, 'Checkpoint');
+            return $this->pushBranch($task, (string) $task->pull_request_branch, 'Checkpoint');
+        });
     }
 
     /**
@@ -388,20 +410,22 @@ class TaskCopies
      */
     public function pushBranch(Task $task, string $branch, string $message): string
     {
-        $copy = $this->copySandbox($task);
-        $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
-        $local = storage_path('framework/task-bundle-'.uniqid());
+        return $this->held(function () use ($task, $branch, $message) {
+            $copy = $this->copySandbox($task);
+            $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
+            $local = storage_path('framework/task-bundle-'.uniqid());
 
-        try {
-            $this->run($copy, ['bash', '-c', 'mkdir -p "$1" && /opt/onedrop/fork bundle "$1/branch.bundle" "$2"', 'bundle', $dir, $message]);
-            File::ensureDirectoryExists($local);
-            $this->provider->copyOut($copy->external_id, $dir, $local);
+            try {
+                $this->run($copy, ['bash', '-c', 'mkdir -p "$1" && /opt/onedrop/fork bundle "$1/branch.bundle" "$2"', 'bundle', $dir, $message]);
+                File::ensureDirectoryExists($local);
+                $this->provider->copyOut($copy->external_id, $dir, $local);
 
-            return $this->remote->pushBundle($task->project, "{$local}/branch.bundle", $branch);
-        } finally {
-            File::deleteDirectory($local);
-            $this->clearUp($copy, $dir);
-        }
+                return $this->remote->pushBundle($task->project, "{$local}/branch.bundle", $branch);
+            } finally {
+                File::deleteDirectory($local);
+                $this->clearUp($copy, $dir);
+            }
+        });
     }
 
     /**
@@ -413,17 +437,19 @@ class TaskCopies
      */
     public function remoteBranch(Task $task): string
     {
-        if ($task->pull_request_branch !== null) {
-            return $task->pull_request_branch;
-        }
+        return $this->held(function () use ($task) {
+            if ($task->pull_request_branch !== null) {
+                return $task->pull_request_branch;
+            }
 
-        $current = $this->git->status($this->copySandbox($task))['branch'];
+            $current = $this->git->status($this->copySandbox($task))['branch'];
 
-        return match ($current) {
-            null => throw new GitException(__('Switch the task\'s copy to a branch first.')),
-            self::branch($task) => OpenTaskPullRequest::branch($task),
-            default => $current,
-        };
+            return match ($current) {
+                null => throw new GitException(__('Switch the task\'s copy to a branch first.')),
+                self::branch($task) => OpenTaskPullRequest::branch($task),
+                default => $current,
+            };
+        });
     }
 
     /**
@@ -437,40 +463,42 @@ class TaskCopies
      */
     public function pushTaskBranch(Task $task): array
     {
-        $copy = $this->copySandbox($task);
-        $status = $this->git->status($copy);
+        return $this->held(function () use ($task) {
+            $copy = $this->copySandbox($task);
+            $status = $this->git->status($copy);
 
-        if ($status['head'] === null) {
-            throw new GitException(__('Commit something first.'));
-        }
+            if ($status['head'] === null) {
+                throw new GitException(__('Commit something first.'));
+            }
 
-        $branch = $this->remoteBranch($task);
+            $branch = $this->remoteBranch($task);
 
-        if (in_array($branch, ['main', 'master'], true) || $branch === $this->remote->remoteDefaultBranch($task->project)) {
-            throw new GitException(__('A task doesn\'t push to :branch, the repository\'s default branch. Switch its copy to another branch, or open a pull request.', ['branch' => $branch]));
-        }
+            if (in_array($branch, ['main', 'master'], true) || $branch === $this->remote->remoteDefaultBranch($task->project)) {
+                throw new GitException(__('A task doesn\'t push to :branch, the repository\'s default branch. Switch its copy to another branch, or open a pull request.', ['branch' => $branch]));
+            }
 
-        if ($status['branch'] !== $branch) {
-            $this->git->renameBranch($copy, $branch);
-            $task->update(['branch' => $branch]);
-        }
+            if ($status['branch'] !== $branch) {
+                $this->git->renameBranch($copy, $branch);
+                $task->update(['branch' => $branch]);
+            }
 
-        $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
-        $local = storage_path('framework/task-bundle-'.uniqid());
+            $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
+            $local = storage_path('framework/task-bundle-'.uniqid());
 
-        try {
-            $this->run($copy, ['bash', '-c', 'mkdir -p "$1" && cd "${ONEDROP_WORKSPACE:-/workspace}" && git -c safe.directory="*" bundle create -q "$1/branch.bundle" HEAD', 'bundle', $dir]);
-            File::ensureDirectoryExists($local);
-            $this->provider->copyOut($copy->external_id, $dir, $local);
-            $sha = $this->remote->pushBundle($task->project, "{$local}/branch.bundle", $branch);
-        } finally {
-            File::deleteDirectory($local);
-            $this->clearUp($copy, $dir);
-        }
+            try {
+                $this->run($copy, ['bash', '-c', 'mkdir -p "$1" && cd "${ONEDROP_WORKSPACE:-/workspace}" && git -c safe.directory="*" bundle create -q "$1/branch.bundle" HEAD', 'bundle', $dir]);
+                File::ensureDirectoryExists($local);
+                $this->provider->copyOut($copy->external_id, $dir, $local);
+                $sha = $this->remote->pushBundle($task->project, "{$local}/branch.bundle", $branch);
+            } finally {
+                File::deleteDirectory($local);
+                $this->clearUp($copy, $dir);
+            }
 
-        $this->git->pushed($copy, $branch, $sha);
+            $this->git->pushed($copy, $branch, $sha);
 
-        return ['branch' => $branch, 'sha' => $sha];
+            return ['branch' => $branch, 'sha' => $sha];
+        });
     }
 
     /**
@@ -480,10 +508,12 @@ class TaskCopies
      */
     public function pullTaskBranch(Task $task): string
     {
-        $branch = $this->remoteBranch($task);
-        $this->remote->pull($task->project, $branch, $this->copySandbox($task));
+        return $this->held(function () use ($task) {
+            $branch = $this->remoteBranch($task);
+            $this->remote->pull($task->project, $branch, $this->copySandbox($task));
 
-        return $branch;
+            return $branch;
+        });
     }
 
     /**
@@ -497,39 +527,41 @@ class TaskCopies
      */
     public function pullPullRequest(Task $task): array
     {
-        $copy = $this->copySandbox($task);
-        $message = "Merge #{$task->pull_request_number} from GitHub";
+        return $this->held(function () use ($task) {
+            $copy = $this->copySandbox($task);
+            $message = "Merge #{$task->pull_request_number} from GitHub";
 
-        if ($this->remote->fetchesInSandbox($task->project)) {
-            return $this->remote->fetchPullRequestInSandbox($task->project, $copy, (int) $task->pull_request_number, function (string $bundle, string $sha) use ($task, $copy, $message): array {
+            if ($this->remote->fetchesInSandbox($task->project)) {
+                return $this->remote->fetchPullRequestInSandbox($task->project, $copy, (int) $task->pull_request_number, function (string $bundle, string $sha) use ($task, $copy, $message): array {
+                    if ($sha === $task->pull_request_head_sha) {
+                        return ['sha' => $sha, 'merged' => false, 'conflicts' => [], 'files' => []];
+                    }
+
+                    $conflicts = $this->mergeIn($copy, $bundle, $message);
+
+                    return ['sha' => $sha, 'merged' => true, 'conflicts' => $conflicts, 'files' => $this->mergedFiles($copy)];
+                });
+            }
+
+            $local = storage_path('framework/task-bundle-'.uniqid());
+            $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
+
+            try {
+                $sha = $this->remote->fetchPullRequest($task->project, (int) $task->pull_request_number, $local);
+
                 if ($sha === $task->pull_request_head_sha) {
                     return ['sha' => $sha, 'merged' => false, 'conflicts' => [], 'files' => []];
                 }
 
-                $conflicts = $this->mergeIn($copy, $bundle, $message);
+                $this->provider->copyIn($copy->external_id, $local, $dir);
+                $conflicts = $this->mergeIn($copy, "{$dir}/pull.bundle", $message);
 
                 return ['sha' => $sha, 'merged' => true, 'conflicts' => $conflicts, 'files' => $this->mergedFiles($copy)];
-            });
-        }
-
-        $local = storage_path('framework/task-bundle-'.uniqid());
-        $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
-
-        try {
-            $sha = $this->remote->fetchPullRequest($task->project, (int) $task->pull_request_number, $local);
-
-            if ($sha === $task->pull_request_head_sha) {
-                return ['sha' => $sha, 'merged' => false, 'conflicts' => [], 'files' => []];
+            } finally {
+                File::deleteDirectory($local);
+                $this->clearUp($copy, $dir);
             }
-
-            $this->provider->copyIn($copy->external_id, $local, $dir);
-            $conflicts = $this->mergeIn($copy, "{$dir}/pull.bundle", $message);
-
-            return ['sha' => $sha, 'merged' => true, 'conflicts' => $conflicts, 'files' => $this->mergedFiles($copy)];
-        } finally {
-            File::deleteDirectory($local);
-            $this->clearUp($copy, $dir);
-        }
+        });
     }
 
     /**
@@ -629,6 +661,8 @@ class TaskCopies
     protected function waitFor(Sandbox $sandbox, string $dir, int $seconds, string $failure, string $tooLong): void
     {
         $deadline = now()->addSeconds($seconds);
+        // However long it may take, its sandbox stays awake for it.
+        $this->awake($sandbox, $seconds + 60);
 
         do {
             $check = $this->provider->exec($sandbox->external_id, ['bash', '-c', 'if [ -f "$1/.done" ]; then echo done; elif [ -f "$1/.failed" ]; then cat "$1/.failed"; exit 3; fi', 'check', $dir]);
@@ -829,11 +863,13 @@ class TaskCopies
      */
     public function mergedFilesFor(Task $task, bool $inMain): ?array
     {
-        try {
-            return $this->mergedFiles($inMain ? $this->mainSandbox($task->project) : $this->copySandbox($task));
-        } catch (SandboxException) {
-            return null;
-        }
+        return $this->held(function () use ($task, $inMain) {
+            try {
+                return $this->mergedFiles($inMain ? $this->mainSandbox($task->project) : $this->copySandbox($task));
+            } catch (SandboxException) {
+                return null;
+            }
+        });
     }
 
     /**
@@ -923,7 +959,9 @@ class TaskCopies
      */
     public function execInCopy(Task $task, array $command): ExecResult
     {
-        return $this->provider->exec($this->copySandbox($task)->external_id, $command);
+        return $this->held(function () use ($task, $command) {
+            return $this->provider->exec($this->copySandbox($task)->external_id, $command);
+        });
     }
 
     protected function copySandbox(Task $task): Sandbox
@@ -940,15 +978,59 @@ class TaskCopies
     }
 
     /**
-     * Wake a sandbox suspended or stopped for sitting idle (SBX-007) before running commands in it: Docker can't exec
-     * in a stopped container. Waking can't fail here; the command that follows says what's wrong. Not a person using
-     * it, so an E2B sandbox's pause isn't put off for it (SBX-014).
+     * Do $work with every sandbox it wakes (awake()) held awake until it's done, failure included (SBX-014). Calls
+     * inside it share it, so a job doing several things in a row doesn't let a sandbox sleep in between.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
      */
-    protected function awake(?Sandbox $sandbox): void
+    public function held(callable $work): mixed
     {
-        if ($sandbox?->status === SandboxStatus::Running && $sandbox->external_id !== null) {
-            $sandbox->wake($this->provider, byPlatform: true);
+        if ($this->holding !== null) {
+            return $work();
         }
+
+        $this->holding = ['reason' => 'task-copy:'.Str::random(8), 'sandboxes' => []];
+
+        try {
+            return $work();
+        } finally {
+            $this->releaseHeld();
+        }
+    }
+
+    /**
+     * The work under way (held()) is over: every sandbox it held may sleep, unless something else keeps it awake.
+     */
+    protected function releaseHeld(): void
+    {
+        ['reason' => $reason, 'sandboxes' => $sandboxes] = $this->holding ?? ['reason' => '', 'sandboxes' => []];
+        $this->holding = null;
+
+        foreach ($sandboxes as $sandbox) {
+            rescue(fn () => $sandbox->release($reason), report: true);
+        }
+    }
+
+    /**
+     * Hold a sandbox awake for the work under way (held()), for up to $seconds more, waking it if it slept: Docker
+     * can't exec in a frozen or stopped container, and E2B would wake it for a command only briefly. Holding can't
+     * fail here; the command that follows says what's wrong.
+     */
+    protected function awake(?Sandbox $sandbox, int $seconds = Sandbox::JOB_SECONDS): void
+    {
+        if ($sandbox?->external_id === null || $sandbox->status === SandboxStatus::Failed) {
+            return;
+        }
+
+        if ($this->holding === null) {
+            throw new LogicException('TaskCopies::awake() runs inside held().');
+        }
+
+        $sandbox->hold($this->holding['reason'], $seconds);
+        $this->holding['sandboxes'][$sandbox->id] = $sandbox;
     }
 
     /**

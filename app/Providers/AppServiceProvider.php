@@ -71,7 +71,6 @@ class AppServiceProvider extends ServiceProvider
                     'url' => config('sandbox.providers.e2b.url'),
                     'domain' => config('sandbox.providers.e2b.domain'),
                     'image' => config('sandbox.providers.e2b.image'),
-                    'idle_seconds' => config('sandbox.providers.e2b.idle_seconds'),
                     'nested_docker' => config('sandbox.providers.e2b.nested_docker'),
                     'source_image' => config('sandbox.providers.e2b.source_image'),
                     'vcpu' => config('sandbox.providers.e2b.vcpu'),

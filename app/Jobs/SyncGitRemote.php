@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\GitSyncStatus;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\GitException;
 use App\Sandbox\GitRemote;
@@ -44,7 +45,7 @@ class SyncGitRemote implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping("git-remote:{$this->project->id}"))->releaseAfter(10)->expireAfter($this->timeout)];
+        return [(new WithoutOverlapping("git-remote:{$this->project->id}"))->releaseAfter(10)->expireAfter($this->timeout), new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
     }
 
     /**

@@ -116,7 +116,7 @@ test('a Main stopped for sitting idle is woken before its copy is made, before a
 
     (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
-    expect($this->provider->woken[0] ?? null)->toBe('main-1')
+    expect($this->provider->woken()[0] ?? null)->toBe('main-1')
         ->and($this->main->fresh()->only('suspended_at', 'stopped_at'))->toBe(['suspended_at' => null, 'stopped_at' => null])
         ->and($task->sandbox()->first()->status)->toBe(SandboxStatus::Running);
 })->group('TASK-003', 'SBX-007');

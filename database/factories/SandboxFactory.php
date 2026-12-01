@@ -26,6 +26,16 @@ class SandboxFactory extends Factory
             'status' => SandboxStatus::Running,
             'preview_url' => 'http://sandbox.test',
             'error' => null,
+            // Someone just used it, so it's awake (SBX-007); asleep() for one nobody has.
+            'used_at' => now(),
         ];
+    }
+
+    /**
+     * Nobody has used it lately and nothing holds it, so it may sleep (SBX-007, SBX-014).
+     */
+    public function asleep(): static
+    {
+        return $this->state(fn () => ['used_at' => null]);
     }
 }

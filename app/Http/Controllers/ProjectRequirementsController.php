@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
 use App\Sandbox\SandboxException;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class ProjectRequirementsController extends Controller
 {
+    use ReachesSandbox;
+
     /** Where the agent keeps them: the platform's own folder, so the app's own REQ.md or SPEC.md is never touched. */
     public const PATH = '.onedrop/REQ.md';
 
@@ -31,6 +34,10 @@ class ProjectRequirementsController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

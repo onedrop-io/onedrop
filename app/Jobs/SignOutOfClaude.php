@@ -39,7 +39,9 @@ class SignOutOfClaude implements ShouldQueue
 
         foreach ($sandboxes as $sandbox) {
             try {
-                $provider->exec($sandbox->external_id, ['claude', 'auth', 'logout']);
+                // The sign-in mustn't outlive the sign-out in a sleeping one: each is woken for it, held only while it's
+                // done (SBX-014).
+                $sandbox->holding('claude-sign-out', fn () => $provider->exec($sandbox->external_id, ['claude', 'auth', 'logout']));
             } catch (SandboxException) {
                 // Unreachable: nothing to sign out of there right now, and the folder goes below.
             }

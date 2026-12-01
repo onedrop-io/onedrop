@@ -74,11 +74,11 @@ trait RendersWorkspace
             $task && Task::getsCopies() => $task->sandbox()->first(),
             default => $project->sandbox,
         };
-        // Only a page load, or a reload that shows the sandbox, counts as using it (SBX-007): the sidebar's reloads
-        // in a background tab would otherwise keep it from ever pausing. Nor does a reload from a tab nobody's looking
-        // at, such as the one when a run ends in a hidden tab (SBX-014).
-        if (self::showsSandbox($request) && ! $request->hasHeader('X-Onedrop-Unseen')) {
-            $sandbox?->wake(app(SandboxProvider::class));
+        // Only opening the page counts as someone using its sandbox (SBX-007): the page's own reloads (polling while
+        // the agent works, the sidebar's, one after a run ends) come with nobody's input, and would otherwise keep it
+        // from ever sleeping. Nor does a load from a tab nobody's looking at (SBX-014).
+        if (! $request->hasHeader('X-Inertia-Partial-Data') && ! $request->hasHeader('X-Onedrop-Unseen')) {
+            $sandbox?->used();
         }
         // The desktop app (DESK-001) has no session for that address to sign in with: it gets the sandbox address's own
         // sign-in, good for a minute, which every load of the workspace renews, for a partitioned cookie.
@@ -353,17 +353,5 @@ trait RendersWorkspace
             // Try again on the next visit.
             Cache::forget("sandbox-addresses:{$sandbox->id}");
         }
-    }
-
-    /**
-     * Whether the request shows the sandbox: a page load, or a partial reload that asks for it (not the sidebar's).
-     */
-    protected static function showsSandbox(Request $request): bool
-    {
-        if (! $request->hasHeader('X-Inertia-Partial-Data')) {
-            return true;
-        }
-
-        return in_array('sandbox', explode(',', (string) $request->header('X-Inertia-Partial-Data')), true);
     }
 }

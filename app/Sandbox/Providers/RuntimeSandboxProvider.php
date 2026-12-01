@@ -9,6 +9,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
 use App\Sandbox\SandboxWaitLimit;
 use App\Sandbox\TemporarySandboxException;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -174,33 +175,18 @@ class RuntimeSandboxProvider implements SandboxProvider
     }
 
     /**
-     * Runtime wakes a paused sandbox by itself on the next request (autoWake): nothing to do.
+     * Runtime pauses a sandbox by itself after a minute with no requests and nothing running, and wakes it on the next
+     * request (autoWake), with no deadline to set: work keeps it awake while it runs. So it's paused now when the
+     * deadline is gone (an agent run or a job ended with nobody using it), and otherwise left to wake by itself.
      */
-    public function wake(string $id, bool $briefly = false): bool
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
-        return false;
-    }
-
-    /**
-     * Runtime pauses idle sandboxes by itself: its list says which are running (one call per 100 sandboxes).
-     */
-    public function running(array $ids): ?array
-    {
-        if ($ids === []) {
-            return [];
+        if ($until === null || ! $until->isFuture()) {
+            $this->suspend($id);
         }
 
-        $running = collect($this->listAll('sandboxes'))
-            ->filter(fn (array $sandbox) => ($sandbox['state'] ?? null) === 'running')
-            ->pluck('id')
-            ->all();
-
-        return array_values(array_intersect($ids, $running));
+        return false;
     }
-
-    public function holdAwake(string $id): void {}
-
-    public function releaseAwake(string $id, bool $soon): void {}
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
     {

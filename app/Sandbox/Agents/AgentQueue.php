@@ -171,8 +171,8 @@ class AgentQueue
         if ($next) {
             $this->run($conversation, $next->content, fn (Message $message) => $message->attachments()->saveMany($attachments), $next->meta);
         } else {
-            // With nobody watching, it pauses within a minute (SBX-014).
-            $conversation->agentSandbox()?->releaseAwake();
+            // It sleeps now unless someone's using it (SBX-014).
+            $conversation->agentSandbox()?->release(RunAgentTask::hold($conversation));
         }
     }
 
@@ -248,7 +248,7 @@ class AgentQueue
         $this->settleSteps($conversation, 'stopped');
         $conversation->messages()->create(['role' => MessageRole::Activity, 'content' => 'Stopped']);
         $conversation->update(['status' => ProjectStatus::Idle]);
-        $conversation->agentSandbox()?->releaseAwake();
+        $conversation->agentSandbox()?->release(RunAgentTask::hold($conversation));
     }
 
     /**

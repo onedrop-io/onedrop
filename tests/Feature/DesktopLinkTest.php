@@ -308,18 +308,6 @@ test('the routing provider creates sandboxes for a computer on the device provid
     expect($routing->create(new SandboxSpec(name: 'onedrop-project-1-abc', deviceId: 4)))->toBe('4:onedrop-project-1-abc');
 })->group('DESK-010');
 
-test('the routing provider asks each provider about its own sandboxes; one that can\'t say leaves its own to the app\'s record', function () {
-    $e2b = new FakeSandboxProvider;
-    $e2b->running = ['e2b-1'];
-    Sandbox::factory()->create(['provider' => 'e2b', 'external_id' => 'e2b-1']);
-    Sandbox::factory()->create(['provider' => 'e2b', 'external_id' => 'e2b-2']);
-    Sandbox::factory()->create(['provider' => 'docker', 'external_id' => 'ctr-1']);
-    $routing = new RoutingSandboxProvider(['docker' => fn () => new FakeSandboxProvider, 'e2b' => fn () => $e2b], 'docker');
-
-    expect($routing->running(['e2b-1', 'e2b-2', 'ctr-1']))->toEqualCanonicalizing(['e2b-1', 'ctr-1'])
-        ->and($routing->running(['ctr-1']))->toBeNull();
-})->group('SBX-014');
-
 test('the device provider calls the computer through the relay', function () {
     config(['sandbox.gateway_domain' => 'onedrop.example.com', 'sandbox.gateway_secret' => 'the-secret']);
     Http::fake([

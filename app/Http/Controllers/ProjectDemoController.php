@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\PublishStatus;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class ProjectDemoController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * The storyboard, the latest video and the render going, if any.
      */
@@ -135,6 +138,10 @@ class ProjectDemoController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

@@ -8,7 +8,6 @@ use App\Models\ProjectSnapshot;
 use App\Models\SandboxMove;
 use App\Sandbox\ProjectSnapshots;
 use App\Sandbox\SandboxException;
-use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxWaitLimit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -16,7 +15,7 @@ use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 
 /**
  * A snapshot's sandbox says it's done packing and uploading it (SBX-009): mark it ready (or failed), and carry on
- * whatever waited on it, a move or a recovery (SBX-005, SBX-013), and suspend a sandbox that went unused. Nothing
+ * whatever waited on it, a move or a recovery (SBX-005, SBX-013). Its hold on the sandbox ends with it (SBX-014). Nothing
  * checks back on the sandbox: if its call never arrives, a safety check at 15 and 30 minutes finds out instead.
  */
 #[DeleteWhenMissingModels]
@@ -35,13 +34,13 @@ class FinishSnapshot implements ShouldQueue
 
     public function __construct(public ProjectSnapshot $snapshot, public int $check = self::LAST_CHECK) {}
 
-    public function handle(ProjectSnapshots $snapshots, SandboxWaitLimit $limit, SandboxProvider $provider): void
+    public function handle(ProjectSnapshots $snapshots, SandboxWaitLimit $limit): void
     {
         // Provider calls end in time for a Flex queue job, even one run inside a request or another job (a sync queue).
-        $limit->during(MoveProjectSandbox::WAIT_SECONDS, fn () => $this->run($snapshots, $provider));
+        $limit->during(MoveProjectSandbox::WAIT_SECONDS, fn () => $this->run($snapshots));
     }
 
-    protected function run(ProjectSnapshots $snapshots, SandboxProvider $provider): void
+    protected function run(ProjectSnapshots $snapshots): void
     {
         $snapshot = $this->snapshot->fresh();
 
@@ -74,32 +73,5 @@ class FinishSnapshot implements ShouldQueue
         // Files recovered from a sandbox that had stopped answering.
         SandboxMove::query()->where('old_status', OldSandboxStatus::Waiting)->where('work->recovering', $snapshot->id)
             ->each(fn (SandboxMove $move) => RecoverSandbox::dispatch($move));
-
-        // Failed or not, the work is over: an unused sandbox shouldn't sit awake until its deadline.
-        if ($snapshot->suspend_after && ! $snapshot->isPending()) {
-            $this->suspend($provider, $snapshot);
-        }
-    }
-
-    /**
-     * The project went unused: its sandbox stops using compute (memory kept) until the next visit, unless it's
-     * been used since.
-     */
-    protected function suspend(SandboxProvider $provider, ProjectSnapshot $snapshot): void
-    {
-        $sandbox = $snapshot->project?->sandbox()->first();
-
-        if ($sandbox?->external_id !== $snapshot->external_id || $sandbox->last_active_at?->gt($snapshot->created_at)) {
-            return;
-        }
-
-        try {
-            $provider->suspend((string) $sandbox->external_id);
-            // Stopped later like any suspended one (SBX-007).
-            $sandbox->forceFill(['suspended_at' => now(), 'stopped_at' => null])->saveQuietly();
-        } catch (SandboxException $e) {
-            // It pauses by itself once idle; this only makes it sooner.
-            report($e);
-        }
     }
 }

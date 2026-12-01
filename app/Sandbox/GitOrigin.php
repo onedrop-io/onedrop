@@ -90,7 +90,7 @@ class GitOrigin
 
     /**
      * After the project's remote changed or its repository came in, update its running sandboxes (task copies too).
-     * Sleeping ones aren't woken for it: they're brought up to date on their next use (Sandbox::wake()), and every
+     * Sleeping ones aren't woken for it: they're brought up to date when they next wake (AwakeReconciler), and every
      * agent run updates its own first.
      */
     public function syncProject(Project $project): void

@@ -45,8 +45,8 @@ class SandboxEventController extends Controller
             $events->apply($conversation, $event);
         }
 
-        // An agent at work counts as use, so the sandbox isn't suspended right after it finishes (SBX-007).
-        $sandbox->markActive(byPlatform: true);
+        // Its idle update and snapshot wait for the agent too (SBX-002); the run's hold keeps it awake (SBX-014).
+        $sandbox->markActive();
 
         return response()->json(['ok' => true]);
     }

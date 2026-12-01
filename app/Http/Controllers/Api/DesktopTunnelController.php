@@ -9,7 +9,6 @@ use App\Models\Sandbox;
 use App\Sandbox\DesktopTunnel;
 use App\Sandbox\Providers\DeviceSandboxProvider;
 use App\Sandbox\SandboxException;
-use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxUpdater;
 use App\Sandbox\WorkspaceSsh;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +22,7 @@ class DesktopTunnelController extends Controller
      * A ticket for the desktop app's tunnel into the project's sandbox (DESK-007..009): to forward one of its ports,
      * SSH (the owner only), or its network connection, with the hosts it may reach.
      */
-    public function store(Request $request, Project $project, DesktopTunnel $tunnel, SandboxProvider $provider, SandboxUpdater $updater, WorkspaceSsh $ssh): JsonResponse
+    public function store(Request $request, Project $project, DesktopTunnel $tunnel, SandboxUpdater $updater, WorkspaceSsh $ssh): JsonResponse
     {
         $validated = $request->validate([
             'purpose' => ['required', Rule::in(['forward', 'ssh', 'network'])],
@@ -53,7 +52,8 @@ class DesktopTunnelController extends Controller
         }
 
         try {
-            $sandbox->wake($provider);
+            // Someone connecting from their computer is using it (SBX-007).
+            $sandbox->used();
             $this->ensure($tunnel, $updater, $project, $sandbox->refresh());
 
             // The computer's own key (DESK-008) may have been added a moment ago; the keys go in before connecting.

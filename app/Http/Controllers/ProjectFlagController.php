@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
 use App\Models\Sandbox;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Gate;
 
 class ProjectFlagController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * The app's feature flags.
      */
@@ -79,6 +82,10 @@ class ProjectFlagController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

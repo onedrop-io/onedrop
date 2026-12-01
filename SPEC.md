@@ -200,14 +200,14 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to sign in in the Shell tab instead (a small link in the panel), e.g. when the sandbox's sign-in can't be started.
 - User should be taken back to the Preview tab once a Shell sign-in succeeds (e.g. after pasting the code in the Shell and seeing "Login successful").
 - User should see who they're signed in to Claude as above the chat box, once signed in.
-- While signed out, the chat should check the sign-in again every few seconds only while the workspace is in use: each check runs in the sandbox, so once the workspace has been left long enough for the sandbox to pause (SBX-014), checks stop until the user is back, when it checks at once.
+- While signed out, the chat should check the sign-in again every few seconds only while the workspace is in use, and a check should never wake a sleeping sandbox or keep it awake (SBX-007): asleep, the check says it doesn't know, and checks stop once the workspace has been left until the user is back, when it checks at once.
 - One sign-in should work in all of the user's sandboxes where the sandbox provider supports a shared login folder (Docker); elsewhere each sandbox signs in once. The folder is only mounted into sandboxes of projects the user owns.
 - User should be told to sign in to Claude, or sign in again, when a Claude Code run finds they aren't signed in or their sign-in expired.
 - User should see "Sign in to Claude" above the chat box whenever a message is waiting for them to sign in, even if the sign-in can't be checked right now (e.g. the sandbox is paused, or several chats are checking at once).
 - When Claude rejects the sign-in (e.g. a token revoked because the shared login was refreshed elsewhere), the message should run once more by itself; if it's rejected again, Claude Code should be signed out in that sandbox, so the chat box stops saying they're signed in and shows "Sign in to Claude" instead.
 - Once the user signs in (e.g. in the Shell tab), the chat should carry on by itself: the message that failed because they weren't signed in runs again, unless they've sent another since. This should also happen when the chat was reloaded or reopened while they signed in. If picking it back up fails (e.g. the sandbox or server was busy), the chat should keep trying while the message waits.
 - Pasting a Claude subscription token (`sk-ant-oat…`) should be refused with a pointer to "Use my Claude subscription"; tokens saved before this change are deleted.
-- Disconnecting the Claude subscription should sign Claude Code out in the user's running sandboxes and delete the shared login folder.
+- Disconnecting the Claude subscription should sign Claude Code out in all the user's sandboxes, sleeping ones woken for it, and delete the shared login folder.
 
 ## AI-004: Connect Gemini with a Google AI Studio key
 
@@ -410,7 +410,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - When the sandbox's tools change (guides, scripts, the proxy) or its image is rebuilt, existing sandboxes should get the change without anyone running a command, and without anyone waiting for it.
 - A sandbox should be updated once its project has gone unused for 10 minutes (no open workspace, no agent working, no visits to its preview or shell through the platform), never when the project is opened or while someone uses it. A sandbox nobody uses is never woken just to update it; it's updated after its next use.
-- A sandbox updated while idle should be suspended again afterwards (memory kept, woken by the next visit).
+- A sandbox updated while idle should go back to sleep afterwards unless someone's using it (memory kept, woken by the next visit; SBX-007).
 - Changed tool files (everything the image puts in `/opt/onedrop` except `start.sh`, `dockerd` and `shell-keys.js`) should be copied into the running sandbox, only the ones that changed, and the processes that use them restarted; no new sandbox, and nothing else in it changes. This works on Docker and Runtime, and doesn't need the image to be rebuilt first. On Blaxel, whose sandbox API can't write there, a rebuilt image gives a new sandbox instead.
 - Before the agent starts a run, and before a task's copy is made, changed tool files should be copied in first (a second or two), so the agent always has the current guides and tools. A run never waits for a new sandbox.
 - A task's copy should get changed tool files the same way before its agent's runs, and Source Control and the Changes tab should copy in the current Git tool and try again when the sandbox's is too old for what they ask, instead of failing.
@@ -422,7 +422,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - An update that fails or is cut off partway (a deploy, a queue timeout) should leave the project on its old sandbox with every file; the old sandbox is only removed once the new one has them all. A new sandbox is made the same way a provider move is (SBX-005): short queue jobs, the files carried by a fresh snapshot.
 - Two updates of the same sandbox should never run at once.
 - An admin should be able to update outdated sandboxes now with `php artisan sandbox:update` (all, or one project).
-- A sandbox updated by `php artisan sandbox:update` should be suspended once it's done (memory kept, woken by the next visit), so a batch of updates doesn't keep every new sandbox running at once.
+- A sandbox updated by `php artisan sandbox:update` should go back to sleep once it's done unless someone's using it (memory kept, woken by the next visit), so a batch of updates doesn't keep every new sandbox running at once.
 
 ## SBX-003: Sandboxes on Runtime Cloud
 
@@ -444,7 +444,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - With `SANDBOX_PROVIDER=blaxel`, each project's sandbox should run on Blaxel, from the sandbox image pushed there with `php artisan sandbox:build-image` (docker/sandbox plus Blaxel's sandbox API).
 - The user's AI credential should reach the sandbox as a secret setting, never in a command line.
 - User should see the preview and the Shell tab through private Blaxel preview links, handed out only to people allowed to see the project; the links should be renewed before their tokens expire.
-- An agent run should keep its sandbox awake until it ends, even with nobody watching; idle sandboxes should go to standby by themselves.
+- An agent run should keep its sandbox awake until it ends, even with nobody watching; idle sandboxes should go to standby by themselves (SBX-007).
 - Updating (files kept) and deleting a sandbox should work as they do with Docker, and a sandbox made from an older image build should be reported as outdated.
 - While an update copies a Blaxel sandbox's files, the app's processes should be frozen, so a database the agent set up is copied in a consistent state; if copying fails, or the update is cut off (e.g. by a deploy), they should carry on where they were.
 - Blaxel's errors (such as account limits) should reach the user in Blaxel's words.
@@ -485,15 +485,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Docker inside sandboxes should be on for E2B unless an admin turns it off; turning it on or off moves its sandboxes to new ones (SBX-002).
 - The sandbox's settings and the user's AI credential should reach it at start without appearing in any command line.
 - User should see the preview and the Shell tab (WebSockets included) through E2B links the app hands out only to people allowed to see the project. Behind the Cloudflare gateway they're private: a sandbox's ports answer only with its traffic token, which the gateway sends as E2B's header. Without it (a local install, or Caddy on a server) they're public, at the sandbox's long random address, since a browser can't send the header; a sandbox made the other way is moved to a new one (SBX-002).
-- A sandbox should pause with its memory kept about two minutes after a person's last use in the app (`E2B_IDLE_SECONDS`), and wake by itself, in about a second, on the next visit or command; an open workspace (its pings, its preview and Shell) should put the pause off.
-- A visit through the gateway with no workspace open (a pull request's preview link, a preview in its own tab) should keep the sandbox awake only about a minute past its last request, since nothing says when it's over.
-- Commands the platform runs in a sandbox (an update, a snapshot, a task's Git work) shouldn't count as anyone using it; they keep it awake only long enough to finish. About a minute after the last one, the sandbox should go back to the pause a person's use left it with (paused at once when nobody used it in the last two minutes), unless work it started in the background (a snapshot's upload, a task copy) or an agent run is still going.
-- Commands the platform runs in a sandbox (an update, a snapshot, a task's Git work) shouldn't count as anyone using it; they keep it awake only long enough to finish.
-- A change the platform sends to every running sandbox (the organization's secrets, a person's GitHub connection, the project's remote, a dev tunnel's address) should never wake one that E2B or Runtime paused by itself: it reaches that sandbox the next time someone uses it, or before its agent's next run. Signing in with GitHub shouldn't start any sandbox.
-- A sandbox should never pause while its agent works, however long a step goes without output (up to E2B's one-hour limit on a continuous run on its free plan).
-- When the workspace is hidden or closed, or left untouched for a minute, and no agent is working, the sandbox should pause within about a minute; coming back puts the usual pause back at once. When a run ends with nobody watching (no workspace open in the last minute; a visit through the gateway alone doesn't count), it should pause within about a minute too. A workspace left while its agent works counts as nobody watching when the run ends: neither its background reloads nor its preview reloading through the gateway count, until the workspace is back.
-- A workspace that has been hidden or left for 50 seconds should unload its preview and Shell frames, so their reconnecting doesn't wake the paused sandbox straight away; coming back loads them again (the Shell on the same session).
-- Keeping a sandbox awake should cost at most one E2B call every 20 seconds while someone uses it, plus one when a run starts, one when it ends and one when the workspace is left; the app never polls E2B.
+- A sandbox should pause with its memory kept as soon as nothing keeps it awake (SBX-007), and wake by itself, in about a second, on the next visit or command. The app sets E2B's deadline to when that is whenever it changes (someone's use, a run or job starting or ending), shortening it too, and pauses it at once when nothing's left.
+- Running a command in it or copying files in or out should never put its deadline off: work that needs it awake holds it (SBX-007), so an update, a move or a long upload is never paused halfway, and a read can't keep it up.
+- A change the platform sends to every running sandbox (the organization's secrets, a person's GitHub connection, the project's remote, a dev tunnel's address) should never wake one that's asleep: it reaches that sandbox when it next wakes, or before its agent's next run. Signing in with GitHub shouldn't start any sandbox.
+- A sandbox should never pause while its agent works, however long a step goes without output: the run holds it from before it starts until it ends, renewed every 15 minutes while it lasts.
+- A workspace that has been hidden or left untouched for 50 seconds more should unload its preview and Shell frames, so their reconnecting doesn't count as a visit and wake the paused sandbox; coming back loads them again (the Shell on the same session).
+- Keeping a sandbox awake should cost at most one E2B call every 30 seconds while someone uses it, plus one when a run or job starts or ends; the app never polls E2B.
 - Pausing, resuming, updating (files kept), snapshots, moves (SBX-005) and deleting a sandbox should work as they do on Runtime.
 - A provider that can't run Docker (Blaxel) should tell the agent so, and the agent should tell the user to have an admin put a provider that can first, not to turn on a setting that isn't there.
 
@@ -515,21 +512,24 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A sandbox that gets a fresh workspace (recreated without its files, or its old sandbox is gone) should get the project's code back from the backup, with its branches and checkpoints, its uncommitted changes as uncommitted changes, and start the app.
 - Deleting a project should delete its backup.
 
-## SBX-007: Idle Docker sandboxes are suspended
+## SBX-007: Sandboxes sleep unless someone uses them or work holds them
 
-- A Docker sandbox nobody has used for a minute (`SANDBOX_DOCKER_IDLE_SECONDS`, 60 by default; 0 turns it off) should be suspended: its processes frozen with their memory kept, so it stops using CPU, the way Runtime and Blaxel sandboxes pause by themselves.
-- An open workspace, the agent's events, gateway visits and the container's network traffic (such as its preview open in its own tab) should count as use, but the sidebar reloading the workspace's page in the background should not; a sandbox whose agent is working, or whose project is published, should never be suspended.
-- A suspended sandbox should wake by itself, carrying on where it was, when its project is opened, when its workspace is open, when the gateway sends someone to it, and before any command the platform runs in it.
+- A sandbox should be awake only while one of these holds, and sleep (memory kept) as soon as none does: a person used it in the last two minutes; an agent run is going in it; a platform job is working in it. Nothing else should keep it awake.
+- A person's use should be: input in its open workspace (clicks, typing, scrolling, mouse movement, coming back to the tab, in the page or reported from inside its preview or Shell), opening its page, or a visit through the gateway to its preview, its Shell or an app published from it through a domain.
+- The page's own reloads (the sidebar's, polling while the agent works, a reload after a run ends, any load from a tab nobody's looking at) and a panel polling for news should never count as use.
+- A visible workspace nobody touches for a minute should stop keeping its sandbox awake, even with its window focused; a preview or Shell that merely has focus doesn't count. The sandbox sleeps two minutes after the last use, and using the page again wakes it and reloads its preview.
+- Reading from a sleeping sandbox (a panel's request for data, a status check, a listing) should never wake it or put its sleep off: the panel says the sandbox is asleep and wakes as soon as the page is used. Doing something there (saving a file, a commit, running the tests) is someone using it, and wakes it.
+- A platform job working in a sandbox (an update, a move, a snapshot and its upload, making a task's copy, a task's Git work, a pull, a deploy's packing, the checks and backup after a turn) should hold it awake from start to end, failure included, and let it sleep when it's done unless someone's using it. A job that never says it's done lets go after its cap (15 minutes, or as long as the job may run). A job queued as an agent run ends holds the sandbox from then, so it doesn't sleep and wake in between.
+- A sleeping sandbox should wake, carrying on where it was, when its project is opened, when its workspace is used, when the gateway sends someone to it, and when an agent run or platform job starts in it.
 - When user comes back to the workspace's tab and its sandbox had been asleep, the preview should reload by itself, and the chat and sandbox status should catch up on anything missed, without the chat scrolling.
-- Using the workspace (clicking, typing, scrolling, or clicking into the preview or shell) should wake a sandbox that had fallen asleep and reload its preview the same way.
-- A sandbox that fell asleep while its workspace stayed open and visible (the computer slept) should be woken by the open workspace within about 20 seconds, and its preview should reload the same way.
-- A visible workspace nobody has touched for a minute (no clicks, typing, scrolling or mouse movement, in the page or inside its preview or Shell) should stop keeping its sandbox awake, even when its window is focused, so a window left open lets it sleep about two minutes after the last input; a preview or Shell that merely has focus doesn't count. Using the page again wakes it and reloads its preview.
-- A sandbox that stays suspended for a while (`SANDBOX_DOCKER_STOP_AFTER_MINUTES`, 5 by default; 0 turns it off) should be stopped, freeing its memory; it starts again by itself the same way, with its files, in a second or two, and should never be stopped while its agent is working or its project is published.
-- Task copies (TASK-003) should be suspended and woken the same way.
-- On Laravel Cloud, which has no Docker sandboxes, the idle check shouldn't be scheduled.
+- A sandbox that fell asleep while someone kept using its workspace (the computer slept) should be woken by the workspace's next ping, within about 20 seconds, and its preview should reload the same way.
+- Docker sandboxes should be frozen (no CPU, memory kept) within 15 seconds of having nothing to keep them awake, and stopped once asleep for a while (`SANDBOX_DOCKER_STOP_AFTER_MINUTES`, 5 by default; 0 never), freeing their memory; a stopped one starts again in a second or two, with its files. On Laravel Cloud, which has no Docker sandboxes, the check shouldn't be scheduled.
+- E2B sandboxes should sleep at the deadline the app sets (SBX-014). Runtime and Blaxel sandboxes pause by themselves after about a minute with no requests; a Runtime sandbox nothing keeps awake any more (a run or a job ended with nobody using it) should be paused at once. A project moved to a person's own computer (DESK-010) stays running there, since it costs the platform nothing.
+- An app published from the sandbox over Tailscale should keep it awake while it's live, since its visitors never pass the gateway that would wake it; one published through a domain wakes it on each visit; a hosted app (HOST-001) runs without it.
+- Task copies (TASK-003) should sleep and wake the same way.
 - A sandbox whose container was removed outside the app should be replaced when its project is opened (SBX-016).
-- A Docker sandbox stopped outside the app (Docker Desktop, a restart) should start again when its project is opened or its workspace is open, and its preview and shell links should keep working: each container keeps its host ports across restarts, and links are refreshed for containers made before that.
-- A Docker sandbox whose host folders (its App Storage, or its user's Claude sign-in) were deleted while it ran should mend itself the next time it's woken (its project opened, its workspace open): the folders are made again and the sandbox restarts so it can write to them, and its preview reloads. Otherwise a Claude sign-in there says "Login successful" but doesn't stick.
+- A Docker sandbox stopped outside the app (Docker Desktop, a restart) should start again when its project is opened or its workspace is used, and its preview and shell links should keep working: each container keeps its host ports across restarts, and links are refreshed for containers made before that.
+- A Docker sandbox whose host folders (its App Storage, or its user's Claude sign-in) were deleted while it ran should mend itself the next time it's woken (its project opened, its workspace used): the folders are made again and the sandbox restarts so it can write to them, and its preview reloads. Otherwise a Claude sign-in there says "Login successful" but doesn't stick.
 
 ## SBX-008: Run a project's own Docker Compose
 
@@ -560,7 +560,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Sandboxes made from older images should be snapshotted too: the snapshot tool only needs what every image has and is copied into them when missing (SBX-002).
 - Deleting a project should delete its snapshots.
 - A snapshot should leave out files and folders the sandbox user can't read (a container's own data folder in the project, such as a database's), instead of failing.
-- A project that went unused should have its sandbox suspended after its snapshot even when the snapshot fails, not left awake.
+- A snapshot should hold its sandbox awake until it's uploaded (SBX-007), and a project that went unused should have its sandbox sleep again after its snapshot, even when the snapshot fails, not left awake.
 
 ## SBX-010: Serverless apps run in the sandbox
 
@@ -1937,7 +1937,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Admin should see every sandbox provider (Docker, Blaxel, Runtime Cloud) in Settings → Sandboxes as a list, each with an on/off switch and how many sandboxes it holds, next to a details pane for the selected one.
 - Admin should be able to put the providers in order by dragging them (or with the arrow keys on a provider's handle); new projects run on the first provider that is turned on and has the settings it needs, marked Active. Existing projects move to it right away, their files kept (SBX-005), and the toast says how many are moving.
 - Admin should see the moves under way (project, from and to, what each is doing), ones that failed with why and a Try again button, and files recovered from a provider that had stopped answering, with a Restore button (SBX-013).
-- Admin should be able to change a provider's settings in the details pane (image, CPU and memory, idle timeouts, region, and its API key); keys are stored encrypted and never shown again, and leaving a key blank keeps the saved one.
+- Admin should be able to change a provider's settings in the details pane (image, CPU and memory, how long Docker sandboxes stay frozen before they're stopped, region, and its API key); keys are stored encrypted and never shown again, and leaving a key blank keeps the saved one.
 - Admin should see what a turned-on provider still needs (an API key, and a workspace for Blaxel) before new projects can run on it.
 - Admin should not be able to turn off the last provider that is on and set up.
 - Settings saved here should win over the ones in `.env`, and running queue workers should pick them up without a restart by hand.

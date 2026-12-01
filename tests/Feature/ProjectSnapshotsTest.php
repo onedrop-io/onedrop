@@ -314,32 +314,33 @@ test('the daily snapshot skips a sandbox unused since its latest snapshot, so it
     $this->travel(-1)->hours();
     $idle = app(ProjectSnapshots::class)->take($this->project, 'idle');
     $this->travelBack();
-    $this->provider->executed = [];
+    $this->provider->executed = $this->provider->deadlines = [];
 
     $this->artisan('sandbox:snapshot')->assertSuccessful();
 
     expect($this->project->snapshots()->sole()->is($idle))->toBeTrue()
         ->and($this->provider->executed)->toBeEmpty()
-        ->and($this->provider->suspended)->toBeEmpty();
+        ->and($this->provider->deadlines)->toBeEmpty();
 })->group('SBX-009', 'SBX-007');
 
-test('the daily snapshot puts a suspended sandbox back to sleep', function () {
-    $this->sandbox->forceFill(['last_active_at' => now()->subHours(3), 'suspended_at' => now()->subHours(2)])->save();
+test('the daily snapshot wakes a sleeping sandbox for it, then lets it sleep again', function () {
+    $this->sandbox->forceFill(['last_active_at' => now()->subHours(3), 'used_at' => now()->subHours(3), 'suspended_at' => now()->subHours(2)])->save();
 
     $this->artisan('sandbox:snapshot')->assertSuccessful();
 
     expect($this->project->snapshots()->sole()->reason)->toBe('daily')
-        ->and($this->provider->suspended)->toBe(['old-ctr'])
+        ->and($this->provider->woken())->toBe(['old-ctr'])
+        ->and($this->provider->deadline('old-ctr'))->toBeNull()
         ->and($this->sandbox->fresh()->suspended_at->gt(now()->subMinute()))->toBeTrue();
 })->group('SBX-009', 'SBX-007');
 
-test('the daily snapshot leaves a sandbox awake when it was awake', function () {
-    $this->sandbox->forceFill(['last_active_at' => now()->subHours(3)])->save();
+test('the daily snapshot leaves a sandbox someone\'s using awake', function () {
+    $this->sandbox->forceFill(['last_active_at' => now()->subHours(3), 'used_at' => now()])->save();
 
     $this->artisan('sandbox:snapshot')->assertSuccessful();
 
     expect($this->project->snapshots()->sole()->reason)->toBe('daily')
-        ->and($this->provider->suspended)->toBeEmpty();
+        ->and($this->provider->suspended())->toBeEmpty();
 })->group('SBX-009', 'SBX-007');
 
 test('deleting a project deletes its snapshots', function () {

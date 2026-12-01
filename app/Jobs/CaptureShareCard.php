@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\ShareCardStatus;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\ProjectShare;
 use App\Sandbox\SandboxException;
 use App\Sandbox\ShareCards;
@@ -25,6 +26,16 @@ class CaptureShareCard implements ShouldBeUnique, ShouldQueue
     public int $uniqueFor = 240;
 
     public function __construct(public ProjectShare $share) {}
+
+    /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->share->project?->sandbox()->first())];
+    }
 
     public function uniqueId(): string
     {

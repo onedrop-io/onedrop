@@ -127,7 +127,7 @@ class SyncPullRequestTask implements ShouldQueue
 
                 // Noticed in the background with nobody in the task: its agent sets the app up once someone opens the
                 // task or messages it, rather than running in a sandbox nobody's looking at.
-                if ($this->automatic && ! $task->sandbox()->first()?->isWatched()) {
+                if ($this->automatic && ! $task->sandbox()->first()?->usedRecently()) {
                     $queue->later($task, $handOff, meta: [CreditsFallback::AUTOMATIC => true]);
                     $task->messages()->create(['role' => MessageRole::Activity, 'content' => 'Its setup runs when this task is next opened']);
 

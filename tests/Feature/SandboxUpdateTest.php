@@ -23,6 +23,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
 use App\Sandbox\SandboxTools;
 use App\Sandbox\SandboxUpdater;
+use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -178,16 +179,17 @@ test('a new sandbox that fails to start leaves the project on the old one', func
         ->and($this->project->sandboxMoves()->sole()->error)->toBe('Blaxel: no capacity');
 })->group('SBX-002');
 
-test('a batch update suspends each sandbox it updated, so they don\'t all keep running', function () {
+test('a batch update lets each sandbox it updated sleep again, so they don\'t all keep running', function () {
     $this->provider->outdated = ['old-ctr'];
+    $this->sandbox->forceFill(['used_at' => null])->save();
 
     $this->artisan('sandbox:update')->assertSuccessful();
 
     $new = $this->sandbox->fresh()->external_id;
 
     expect($new)->not->toBe('old-ctr')
-        ->and($this->provider->suspended)->toBe([$new]);
-})->group('SBX-002');
+        ->and($this->provider->deadline($new))->toBeNull();
+})->group('SBX-002', 'SBX-014');
 
 test('an up-to-date or stopped sandbox is left alone', function () {
     expect(app(SandboxUpdater::class)->updateIfOutdated($this->project))->toBeFalse();
@@ -268,18 +270,20 @@ test('the update waits while the project is in use or its agent works', function
         ->and($this->provider->copied)->toBe([]);
 })->group('SBX-002');
 
-test('a sandbox nobody has used for a while is updated, then suspended again', function () {
+test('a sandbox nobody has used for a while is updated, then sleeps again', function () {
     $this->provider->outdated = ['old-ctr'];
-    $this->sandbox->forceFill(['last_active_at' => now()->subMinutes(11), 'stopped_at' => now()->subMinutes(5)])->save();
+    $this->sandbox->forceFill(['last_active_at' => now()->subMinutes(11), 'used_at' => now()->subMinutes(11), 'suspended_at' => now()->subMinutes(9), 'stopped_at' => now()->subMinutes(5)])->save();
 
+    // Through its middleware, which lets the sandbox go once it's done (SBX-014).
     $job = (new UpdateSandbox($this->project))->withFakeQueueInteractions();
-    app()->call([$job, 'handle']);
+    (new Pipeline(app()))->send($job)->through($job->middleware())->then(fn (UpdateSandbox $job) => app()->call([$job, 'handle']));
     $job->assertNotReleased();
 
     $sandbox = $this->sandbox->fresh();
 
     expect($sandbox->external_id)->not->toBe('old-ctr')
-        ->and($this->provider->suspended)->toBe([$sandbox->external_id])
+        ->and($this->provider->woken())->toContain('old-ctr')
+        ->and($this->provider->deadline($sandbox->external_id))->toBeNull()
         ->and($sandbox->suspended_at)->not->toBeNull()
         ->and($sandbox->stopped_at)->toBeNull()
         ->and(SandboxUpdater::isUpdating($this->project))->toBeFalse();
@@ -415,35 +419,36 @@ test('sandbox:update updates outdated sandboxes and skips ones the agent is work
         ->assertSuccessful();
 })->group('SBX-002');
 
-test('sandbox:update starts a sandbox that was stopped outside the app before reading its tools, and suspends it after', function () {
+test('sandbox:update starts a sandbox that was stopped outside the app before reading its tools, and lets it sleep after', function () {
     $this->provider->wakes = true;
+    $this->sandbox->forceFill(['used_at' => null])->save();
 
     $this->artisan('sandbox:update')
         ->expectsOutputToContain('Every sandbox is up to date.')
         ->assertSuccessful();
 
-    expect($this->provider->woken)->toBe(['old-ctr'])
-        ->and($this->provider->suspended)->toBe(['old-ctr']);
-})->group('SBX-002');
+    expect($this->provider->woken())->toBe(['old-ctr'])
+        ->and($this->provider->suspended())->toBe(['old-ctr']);
+})->group('SBX-002', 'SBX-014');
 
-test('sandbox:update marks a sandbox it started from idle as suspended, so the idle check stops it again', function () {
+test('sandbox:update marks a sandbox it woke from sleep as asleep again, so the idle check stops it later', function () {
     $this->provider->wakes = true;
-    $this->sandbox->forceFill(['suspended_at' => now()->subHour(), 'stopped_at' => now()->subMinutes(55)])->save();
+    $this->sandbox->forceFill(['used_at' => null, 'suspended_at' => now()->subHour(), 'stopped_at' => now()->subMinutes(55)])->save();
 
     $this->artisan('sandbox:update')->assertSuccessful();
 
     $sandbox = $this->sandbox->fresh();
-    expect($this->provider->suspended)->toBe(['old-ctr'])
+    expect($this->provider->suspended())->toBe(['old-ctr'])
         ->and($sandbox->suspended_at->gt(now()->subMinute()))->toBeTrue()
         ->and($sandbox->stopped_at)->toBeNull();
 })->group('SBX-002', 'SBX-007');
 
-test('sandbox:update leaves an up-to-date sandbox that was already running as it was', function () {
+test('sandbox:update leaves an up-to-date sandbox someone\'s using awake', function () {
     $this->artisan('sandbox:update')->assertSuccessful();
 
-    expect($this->provider->woken)->toBe(['old-ctr'])
-        ->and($this->provider->suspended)->toBe([]);
-})->group('SBX-002');
+    expect($this->provider->woken())->toBe(['old-ctr', 'old-ctr'])
+        ->and($this->provider->suspended())->toBe([]);
+})->group('SBX-002', 'SBX-014');
 
 test('sandbox:recreate --keep-files carries the files over', function () {
     $this->artisan('sandbox:recreate', ['project' => $this->project->id, '--keep-files' => true])

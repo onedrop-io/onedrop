@@ -34,7 +34,6 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\TaskCopies;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -539,7 +538,7 @@ test("a pull noticed in the background while someone's in the task sets the app 
     $this->remoteSha = str_repeat('c', 40);
     fakePullRequestRemote($this);
     $task = pullRequestTask($this->project);
-    Cache::put("sandbox-watched:{$task->sandbox()->first()->id}", true, 60);
+    $task->sandbox()->first()->forceFill(['used_at' => now()])->save();
 
     (new SyncPullRequestTask($task, TaskSyncStatus::Pulling, automatic: true))->handle(app(TaskCopies::class), app(AgentQueue::class));
 

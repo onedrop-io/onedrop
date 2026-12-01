@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
 use App\Sandbox\SandboxException;
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
 
 class ProjectMonitoringController extends Controller
 {
+    use ReachesSandbox;
+
     /**
      * Request and resource metrics for the project's sandbox.
      */
@@ -31,6 +34,10 @@ class ProjectMonitoringController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

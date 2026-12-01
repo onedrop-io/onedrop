@@ -138,6 +138,9 @@ class ClaudeLoginController extends Controller
 
         abort_unless($sandbox?->status === SandboxStatus::Running && $sandbox->external_id !== null, 409, __('Your project\'s sandbox isn\'t running yet. Try again in a moment.'));
 
+        // Signing in is someone using it (SBX-007).
+        $sandbox->used();
+
         return $sandbox;
     }
 
@@ -158,7 +161,8 @@ class ClaudeLoginController extends Controller
     {
         $sandbox = $conversation->agentSandbox();
 
-        if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
+        // Asleep, it isn't woken to ask: checking isn't anyone using it, and the chat asks again once it's back (SBX-014).
+        if ($sandbox === null || ! $sandbox->isAwake()) {
             return ['signed_in' => null, 'email' => null];
         }
 

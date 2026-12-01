@@ -17,6 +17,7 @@ use App\Models\Sandbox;
 use App\Models\User;
 use App\Sandbox\Agents\ClaudeCodeEvents;
 use App\Sandbox\Agents\HarnessRunner;
+use App\Sandbox\AwakeReconciler;
 use App\Sandbox\Drive\DriveSync;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxProvider;
@@ -220,9 +221,10 @@ test('turning computers off puts the running ones to sleep and keeps them', func
     $app = Project::factory()->for($this->user)->create();
     Sandbox::factory()->for($app)->create(['external_id' => 'app-1']);
 
-    (new SuspendComputers($this->organization))->handle($this->provider);
+    $this->organization->update(['computers_enabled' => false]);
+    (new SuspendComputers($this->organization))->handle(app(AwakeReconciler::class));
 
-    expect($this->provider->suspended)->toBe(['computer-1'])
+    expect($this->provider->suspended())->toBe(['computer-1'])
         ->and($computer->sandbox->fresh()->suspended_at)->not->toBeNull()
         ->and(Project::query()->find($computer->id))->not->toBeNull();
 })->group('CMP-003');

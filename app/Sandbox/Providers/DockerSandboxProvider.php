@@ -7,6 +7,7 @@ use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxGone;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -148,6 +149,10 @@ class DockerSandboxProvider implements SandboxProvider
     {
         $result = Process::timeout(60)->run(['docker', 'pause', $id]);
 
+        if ($result->failed() && Str::contains($result->errorOutput(), ['No such object', 'No such container'], ignoreCase: true)) {
+            throw new SandboxGone("The sandbox's container no longer exists in Docker.");
+        }
+
         // Already paused, or stopped: nothing is running to freeze.
         if ($result->failed() && ! str_contains($result->errorOutput(), 'already paused') && ! str_contains($result->errorOutput(), 'is not running')) {
             throw new SandboxException($this->explain($result));
@@ -155,28 +160,31 @@ class DockerSandboxProvider implements SandboxProvider
     }
 
     /**
+     * Docker sandboxes sleep on the platform's say: frozen now, or woken (AwakeReconciler::sweep() freezes the ones
+     * whose deadline passed, every 15 seconds).
+     */
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
+    {
+        if ($until === null || ! $until->isFuture()) {
+            $this->suspend($id);
+
+            return false;
+        }
+
+        return $this->wake($id);
+    }
+
+    /**
      * Let a suspended container's processes carry on where they were, or start one that was stopped (by pause(), or
      * outside the app: Docker Desktop, a restart). Docker won't start a paused container, nor exec in either.
      * A container whose host folders were deleted under it is mended too (repairMounts()).
      */
-    public function wake(string $id, bool $briefly = false): bool
+    public function wake(string $id): bool
     {
         $woke = $this->wakeContainer($id);
 
         return $this->repairMounts($id) || $woke;
     }
-
-    /**
-     * The app suspends Docker sandboxes itself (SBX-007), so its own record says.
-     */
-    public function running(array $ids): ?array
-    {
-        return null;
-    }
-
-    public function holdAwake(string $id): void {}
-
-    public function releaseAwake(string $id, bool $soon): void {}
 
     /**
      * Unpause or start the container, saying whether it had to.
@@ -209,14 +217,9 @@ class DockerSandboxProvider implements SandboxProvider
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
     {
+        // Docker won't exec in a paused or stopped container, and it isn't woken for it: a read finds it asleep, and work
+        // holds it awake first (Sandbox::holding()).
         $result = $this->run($id, $command, $env, $detach, $root);
-
-        // Docker won't exec in a paused container: wake it first, as managed providers do on the next request. One
-        // stopped outside the app stays stopped until its project is opened (Sandbox::wake()).
-        if ($result->failed() && str_contains($result->errorOutput(), 'is paused')) {
-            $this->wake($id);
-            $result = $this->run($id, $command, $env, $detach, $root);
-        }
 
         return new ExecResult($result->exitCode() ?? 1, $result->output(), $result->errorOutput());
     }

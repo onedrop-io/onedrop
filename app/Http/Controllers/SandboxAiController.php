@@ -25,7 +25,7 @@ class SandboxAiController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        // Asking counts as use, so the sandbox isn't suspended under the person asking (SBX-007).
+        // Its idle update and snapshot wait for the person asking (SBX-002); typing in the Shell keeps it awake (SBX-007).
         $sandbox->markActive();
 
         return response()->json([

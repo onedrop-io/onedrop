@@ -8,6 +8,7 @@ use App\Enums\PublishStatus;
 use App\Enums\PublishVisibility;
 use App\Enums\SandboxStatus;
 use App\Jobs\CheckForAbuse;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Jobs\PublishProject;
 use App\Models\AbuseReview;
 use App\Models\Organization;
@@ -95,6 +96,7 @@ class AbuseCheck
             return;
         }
 
+        HoldSandboxAwake::reserve($project->sandbox()->first(), CheckForAbuse::class);
         CheckForAbuse::dispatch($project, 'recheck')->delay(now()->addSeconds(self::RECHECK_DELAY_SECONDS));
     }
 

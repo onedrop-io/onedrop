@@ -1,6 +1,6 @@
 ---
 title: 'Sandboxes'
-description: 'Manual tests for sandbox lifecycle: create, suspend and wake, update, recreate, snapshots and providers.'
+description: 'Manual tests for sandbox lifecycle: create, sleep and wake, update, recreate, snapshots and providers.'
 noindex: true
 ---
 
@@ -30,17 +30,22 @@ Run these against the provider you changed. Locally that's Docker; for Runtime C
 - [ ] Signing out inside the preview signs out.
 - [ ] At the published URL, `curl -I` shows the app's `Set-Cookie` unchanged.
 
-## Suspend and wake
+## Sleep and wake (SBX-007)
 
-1. Leave a project's workspace closed for over a minute.
+A sandbox is awake only while someone used it in the last two minutes, an agent run is going, or OneDrop's own work holds it.
+
+1. Leave a project's workspace closed for over two minutes, with no agent working.
 
 - [ ] Docker: `docker ps` shows the container paused; after five more minutes, stopped.
 - [ ] Opening the project wakes it; the preview is back in under a second when paused, a few seconds when stopped.
-- [ ] A sandbox whose agent is working is never suspended.
-- [ ] A published URL wakes a suspended sandbox when someone opens it.
-- [ ] SBX-007: with the workspace open and visible, `docker stop` its container (as the idle check does): within about 20 seconds, without touching the page, the container is running again and the preview reloads to the app.
-- [ ] SBX-007: leave a workspace open, visible and focused without touching it for a minute (no mouse over it): its 20-second pings to `/projects/{id}/sandbox/activity` stop (browser network tab) and the sandbox is suspended once idle (E2B: paused about a minute later in its console). Click the page: the sandbox wakes and the preview reloads.
-- [ ] SBX-007: in the desktop app, click into the preview (then, separately, the Shell) and walk away with the window focused: the pings stop after about a minute and the sandbox sleeps. Typing or moving the mouse inside the preview or Shell keeps the pings going (once a new image with `shell-keys.js` is in use, for the Shell).
+- [ ] A sandbox whose agent is working never sleeps, however long it's been since anyone touched the page.
+- [ ] An app published over Tailscale keeps its sandbox awake; one published through a domain wakes a sleeping sandbox when someone opens it.
+- [ ] With the workspace open and used, `docker stop` its container (as the idle check does): at your next click (or within about 20 seconds while you keep using it), the container is running again and the preview reloads to the app.
+- [ ] Leave a workspace open, visible and focused without touching it for a minute (no mouse over it): its 20-second pings to `/projects/{id}/sandbox/activity` stop (browser network tab) and the sandbox sleeps two minutes after the last one (E2B: paused in its console). Click the page: the sandbox wakes and the preview reloads.
+- [ ] In the desktop app, click into the preview (then, separately, the Shell) and walk away with the window focused: the pings stop after about a minute and the sandbox sleeps. Typing or moving the mouse inside the preview or Shell keeps the pings going (once a new image with `shell-keys.js` is in use, for the Shell).
+- [ ] With the sandbox asleep, leave the Services (or Console, or Resources) panel open without touching the page: its polling answers **The sandbox is asleep** and the sandbox stays asleep (E2B events show no `resumed`; Docker stays paused). Click the page: the panel fills in again.
+- [ ] With a signed-out chat open and the sandbox asleep, nothing resumes it while you don't touch the page.
+- [ ] A move or an update that takes several minutes (a large project) finishes without the sandbox pausing halfway, and the new sandbox sleeps once it's done if nobody's using it.
 
 ## A container deleted outside the app (SBX-016)
 
@@ -150,15 +155,16 @@ With `E2B_API_KEY` set and the template built (`SANDBOX_PROVIDER=e2b php artisan
 - [ ] `docker info` in the Shell says `overlayfs`; importing Pixwel/platform, the agent starts its whole Compose stack (API, MongoDB, Redis, Elasticsearch, workers) and the preview shows the app.
 - [ ] Opening the preview's URL with its token removed (`https://<port>-<id>.e2b.app/`) is refused (403).
 - [ ] In a project whose owner connected GitHub with packages (GIT-016), the Shell's `echo $PATH` ends in `/opt/onedrop/lazy`, and asking the agent to `docker pull` a private `ghcr.io` image of theirs works.
-- [ ] Left alone (workspace open but untouched, then closed without its `left` request, e.g. the browser killed) for about 2 minutes, the sandbox shows as paused in the E2B dashboard; opening the project brings the preview back in about a second, with the Compose stack still up.
-- [ ] SBX-014: with no workspace open, open a pull request task's preview link (GIT-027) in a private window and click around for a minute, then close it: its E2B events show 60-second timeouts while you clicked, and the sandbox is paused about a minute after your last click. Opening the link again wakes it in about a second.
-- [ ] SBX-014: with the workspace open and visible, its E2B events show a 120-second timeout about every 20 seconds while you use it, and it never pauses while you click through the preview.
-- [ ] SBX-014: a task's Git work (Pull, Push, Update from main) with the workspace closed doesn't keep the copy running more than a few minutes past the work.
-- [ ] SBX-014: switch to another browser tab (or close the workspace) with no agent working: the sandbox shows as paused in the E2B dashboard within about a minute and a half. Come back within a minute: it stays running. Stay away 2 minutes with the Preview and a Shell open: it pauses and stays paused (its E2B events show no `resumed` until you return); coming back reloads the preview and the Shell is on the same session.
-- [ ] SBX-014: send the agent a message, switch to another browser tab within a few seconds, and wait: about a minute and a half after the run ends, the sandbox is paused (its E2B events show a 60-second timeout when the run ended, not 10 minutes).
-- [ ] SBX-014: ask the agent for something with a long, silent step (`sleep 900 && echo done` in the Shell tool, or a big install) and close the tab: the sandbox stays running until the run ends, then pauses within about a minute and a half.
-- [ ] A long agent turn with the workspace closed isn't paused mid-turn.
+- [ ] Left alone (workspace open but untouched, or closed) for about 2 minutes, the sandbox shows as paused in the E2B dashboard; opening the project brings the preview back in about a second, with the Compose stack still up.
+- [ ] SBX-014: with no workspace open, open a pull request task's preview link (GIT-027) in a private window and click around for a minute, then close it: its E2B events show 120-second timeouts at most every 30 seconds while you clicked, and the sandbox is paused about two minutes after your last click. Opening the link again wakes it in about a second.
+- [ ] SBX-014: with the workspace open and used, its E2B events show a 120-second timeout at most every 30 seconds, and it never pauses while you click through the preview.
+- [ ] SBX-014: a task's Git work (Pull, Push, Update from main) with the workspace closed pauses the copy as soon as the work is done (its E2B events show a pause right after it).
+- [ ] SBX-014: switch to another browser tab (or close the workspace) with no agent working: the sandbox shows as paused in the E2B dashboard about two minutes after your last click. Stay away 2 minutes with the Preview and a Shell open: it pauses and stays paused (its E2B events show no `resumed` until you return); coming back reloads the preview and the Shell is on the same session.
+- [ ] SBX-014: send the agent a message, switch to another browser tab within a few seconds, and wait: shortly after the run ends (once its backup and checks are done), the sandbox is paused, not 10 minutes later.
+- [ ] SBX-014: ask the agent for something with a long, silent step (`sleep 900 && echo done` in the Shell tool, or a big install) and close the tab: the sandbox stays running until the run ends, then pauses.
+- [ ] A long agent turn with the workspace closed isn't paused mid-turn, even past an hour (its hold is renewed every 15 minutes).
 - [ ] SBX-014: with every sandbox of your projects paused in the E2B dashboard, sign out and sign in with GitHub: no sandbox resumes. Change an organization secret: only the sandboxes that were running get it (`env | grep <NAME>` in their Shell). Open a paused project: within a few seconds its Shell has the new value too.
+- [ ] SBX-014: open a paused sandbox's project page in a tab, then a stray resume (opening its preview link once) and close it: two minutes later it's paused again, not five or ten.
 - [ ] The Files, Git and Services panels load without errors.
 - [ ] Turning E2B off (with another provider first) moves its projects off with their files, and turning it back on and first moves them back.
 - [ ] Changing E2B's vCPUs or memory in Settings shows **Building the sandbox image**, then **built** after about 2 minutes (reopen the page); the project moves to the new size once it sits unused for 10 minutes, and `nproc` in its Shell shows the new count.

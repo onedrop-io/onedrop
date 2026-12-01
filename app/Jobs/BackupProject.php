@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\Hosting\HostingChanges;
 use App\Sandbox\ProjectBackups;
@@ -41,7 +42,7 @@ class BackupProject implements ShouldBeUniqueUntilProcessing, ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping((string) $this->project->id))->releaseAfter(30)->expireAfter($this->timeout)];
+        return [(new WithoutOverlapping((string) $this->project->id))->releaseAfter(30)->expireAfter($this->timeout), new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
     }
 
     /**

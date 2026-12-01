@@ -3,24 +3,24 @@
 namespace App\Models;
 
 use App\Concerns\BroadcastsProjectChanges;
+use App\Enums\PublishStatus;
+use App\Enums\PublishTarget;
 use App\Enums\SandboxStatus;
-use App\Jobs\CreateSandbox;
 use App\Jobs\SyncGitOrigin;
 use App\Jobs\SyncOrganizationSecrets;
 use App\Jobs\UpdateSandbox;
+use App\Sandbox\AwakeReconciler;
 use App\Sandbox\Providers\DeviceSandboxProvider;
 use App\Sandbox\SandboxException;
-use App\Sandbox\SandboxGone;
-use App\Sandbox\SandboxMover;
-use App\Sandbox\SandboxProvider;
+use Carbon\CarbonImmutable;
 use Database\Factories\SandboxFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -37,6 +37,7 @@ use Illuminate\Support\Str;
  * @property string|null $error
  * @property string|null $events_token_hash
  * @property Carbon|null $last_active_at
+ * @property Carbon|null $used_at
  * @property Carbon|null $suspended_at
  * @property Carbon|null $stopped_at
  * @property Carbon|null $catch_up_at
@@ -63,6 +64,7 @@ class Sandbox extends Model
             'status' => SandboxStatus::class,
             'files_version' => 'integer',
             'last_active_at' => 'datetime',
+            'used_at' => 'datetime',
             'suspended_at' => 'datetime',
             'stopped_at' => 'datetime',
             'catch_up_at' => 'datetime',
@@ -101,30 +103,157 @@ class Sandbox extends Model
         return $this->belongsTo(Project::class);
     }
 
-    /** How long a person's use counts as someone watching the sandbox (the open workspace pings every 20 seconds). */
-    public const WATCHED_SECONDS = 60;
+    /** How long a person's use (SBX-007) keeps the sandbox awake after it: input in its workspace, a visit through the gateway. */
+    public const USE_SECONDS = 120;
+
+    /** How often a person's use is written down, and so how often it moves the sandbox's deadline (one provider call). */
+    public const USE_EVERY_SECONDS = 30;
+
+    /** Longest a platform job holds the sandbox awake if it never says it's done (a worker killed mid-job). */
+    public const JOB_SECONDS = 900;
+
+    /** How long an agent run holds it awake, renewed while the run goes on (WatchAgentRun): E2B's longest deadline. */
+    public const RUN_SECONDS = 3600;
 
     /**
-     * How often a person's use puts an E2B sandbox's pause off again (one E2B call): well inside the shortest pause
-     * it's given (E2bSandboxProvider::SOON_SECONDS), so a sandbox in use never reaches it (SBX-014).
+     * The work keeping it awake: agent runs and platform jobs (SBX-014).
+     *
+     * @return HasMany<SandboxHold, $this>
      */
-    public const TOUCH_SECONDS = 20;
-
-    /**
-     * Note that someone or something used the sandbox just now, so it isn't suspended for sitting idle (SBX-007).
-     * $byPlatform: the agent's own events or a command the platform runs, which put no E2B pause off: holdAwake()
-     * keeps it awake while the agent works, and the platform's commands set their own (SBX-014).
-     * $viaGateway: a request to its preview or shell. With the workspace open it's the person there; without it, a
-     * visit (a pull request's preview link, a preview in its own tab) that can't say when it's over, so its pause is
-     * put off only briefly. After the workspace was left it comes from that hidden page's own frames, so it doesn't
-     * count at all until the workspace is back.
-     */
-    public function markActive(bool $byPlatform = false, bool $viaGateway = false): void
+    public function holds(): HasMany
     {
-        if (! $byPlatform && ! ($viaGateway && $this->wasLeft())) {
-            $this->markWatched($viaGateway);
+        return $this->hasMany(SandboxHold::class);
+    }
+
+    /**
+     * Until when the sandbox stays awake; null when it may sleep now (SBX-007, SBX-014). The whole rule: awake while
+     * a person used it in the last USE_SECONDS (input in its workspace, a visit through the gateway), an agent run is
+     * going in it, or a platform job is (a hold, until it ends or its cap passes). Nothing else, so reading from it
+     * never keeps it up. AwakeReconciler hands this to the provider whenever one of them changes.
+     */
+    public function awakeUntil(): ?CarbonImmutable
+    {
+        // A computer its organization turned off sleeps until it's turned on again (CMP-003).
+        if ($this->project?->isComputer() && ! $this->project->organization->computersEnabled()) {
+            return null;
         }
 
+        // An app published from it over Tailscale is served straight from it, past the gateway, so its visitors could
+        // never wake it: it stays awake while that's live. Published through the gateway (a domain), a visit wakes it.
+        if ($this->task_id === null && $this->project?->publish_status === PublishStatus::Live && $this->project->publish_target === PublishTarget::Tailscale) {
+            return CarbonImmutable::now()->addSeconds(self::USE_SECONDS);
+        }
+
+        $until = collect([
+            $this->used_at?->toImmutable()->addSeconds(self::USE_SECONDS),
+            $this->holds()->max('expires_at'),
+        ])->filter()->map(fn ($time) => CarbonImmutable::parse($time))->max();
+
+        return $until?->isFuture() ? $until : null;
+    }
+
+    /**
+     * Whether it should be awake now. Reads (a status check, a listing, a change pushed into running sandboxes) run
+     * only when it is, so they never wake one; asleep, they say they don't know, or catch up on its next wake.
+     */
+    public function isAwake(): bool
+    {
+        // Put to sleep and not woken since (a frozen Docker container): asleep, whatever the deadline says.
+        return $this->external_id !== null && $this->status === SandboxStatus::Running && $this->suspended_at === null
+            && $this->awakeUntil() !== null;
+    }
+
+    /**
+     * Whether a person used it in the last USE_SECONDS: its workspace, or a visit through the gateway.
+     */
+    public function usedRecently(): bool
+    {
+        return $this->used_at?->gt(now()->subSeconds(self::USE_SECONDS)) ?? false;
+    }
+
+    /**
+     * A person used it just now: input in its open workspace (its ping, a page load) or a visit through the gateway
+     * (SBX-007). Keeps it awake USE_SECONDS from now, waking it if it slept, and says whether it had to, so a preview
+     * showing it can reload. Written at most every USE_EVERY_SECONDS; asleep, it's woken before the request goes on.
+     */
+    public function used(): bool
+    {
+        // Used moments ago, so awake: the gateway asks on every request a page makes.
+        if ($this->suspended_at === null && $this->catch_up_at === null && $this->used_at?->gt(now()->subSeconds(self::USE_EVERY_SECONDS))) {
+            $this->markActive();
+
+            return false;
+        }
+
+        $asleep = $this->suspended_at !== null || $this->awakeUntil() === null;
+
+        $this->forceFill(['used_at' => now()])->saveQuietly();
+        $this->markActive();
+
+        // Docker's is checked on the spot too: a container stopped outside the app (Docker restarted) starts again,
+        // on new ports, before the page shows it. One that missed a change catches up now.
+        if ($asleep || $this->provider === 'docker' || $this->catch_up_at !== null) {
+            return app(AwakeReconciler::class)->apply($this);
+        }
+
+        // Awake already: the page doesn't wait on moving its deadline.
+        $sandbox = $this;
+        defer(fn () => app(AwakeReconciler::class)->apply($sandbox));
+
+        return false;
+    }
+
+    /**
+     * Hold it awake for work under way (an agent run, a platform job) until release($reason), or until $seconds from
+     * now if that never comes. Wakes it if it slept. Holding it again under the same reason renews the hold.
+     */
+    public function hold(string $reason, int $seconds = self::JOB_SECONDS): void
+    {
+        // One that's no record of the project's (an old sandbox a move left, being recovered) has no deadline to set.
+        if (! $this->exists) {
+            return;
+        }
+
+        $this->holds()->updateOrCreate(['reason' => $reason], ['expires_at' => now()->addSeconds($seconds)]);
+        app(AwakeReconciler::class)->apply($this);
+    }
+
+    /**
+     * The work held under $reason is done: it sleeps now unless something else keeps it awake.
+     */
+    public function release(string $reason): void
+    {
+        if ($this->exists && $this->holds()->where('reason', $reason)->delete() > 0) {
+            app(AwakeReconciler::class)->apply($this);
+        }
+    }
+
+    /**
+     * Do platform work in it, held awake from start to end, failure included.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public function holding(string $reason, callable $work, int $seconds = self::JOB_SECONDS): mixed
+    {
+        $reason .= ':'.Str::random(8);
+        $this->hold($reason, $seconds);
+
+        try {
+            return $work();
+        } finally {
+            rescue(fn () => $this->release($reason));
+        }
+    }
+
+    /**
+     * Note that someone or something did something in the sandbox (a person, the agent's events), for what goes by
+     * how long it has gone unused: the idle update and snapshot (SBX-002, SBX-009). It doesn't keep it awake.
+     */
+    public function markActive(): void
+    {
         // The gateway asks on every request a page makes: every 15 seconds is plenty.
         if ($this->last_active_at?->gt(now()->subSeconds(15))) {
             return;
@@ -132,90 +261,6 @@ class Sandbox extends Model
 
         $this->forceFill(['last_active_at' => now()])->saveQuietly();
         $this->updateWhenIdle();
-    }
-
-    /**
-     * Note that a person is using an E2B sandbox (see isWatched()), and put its pause off: E2B pauses a sandbox by
-     * itself once its deadline passes. At most every TOUCH_SECONDS, and after the response, so a page never waits on
-     * it (SBX-014).
-     */
-    protected function markWatched(bool $viaGateway): void
-    {
-        if ($this->provider !== 'e2b' || $this->external_id === null) {
-            return;
-        }
-
-        $briefly = $viaGateway && ! $this->isWatched();
-
-        if (! Cache::add("sandbox-touch:{$this->id}:".($briefly ? 'visit' : 'workspace'), true, self::TOUCH_SECONDS)) {
-            return;
-        }
-
-        if (! $briefly) {
-            Cache::put("sandbox-watched:{$this->id}", true, self::WATCHED_SECONDS);
-        }
-
-        $id = $this->external_id;
-        defer(fn () => rescue(fn () => app(SandboxProvider::class)->wake($id, briefly: $briefly)));
-    }
-
-    /**
-     * Whether a person used the sandbox from the app in the last minute: its open workspace (or its preview and Shell
-     * while it's open). A visit through the gateway alone doesn't count, since nothing says when it's over.
-     */
-    public function isWatched(): bool
-    {
-        return Cache::has("sandbox-watched:{$this->id}");
-    }
-
-    /**
-     * The next use puts the pause off at once, not up to TOUCH_SECONDS later.
-     */
-    protected function forgetTouches(): void
-    {
-        Cache::forget("sandbox-touch:{$this->id}:workspace");
-        Cache::forget("sandbox-touch:{$this->id}:visit");
-    }
-
-    /**
-     * An agent run started in it: keep it awake however quiet the run, until releaseAwake() (SBX-014).
-     */
-    public function holdAwake(): void
-    {
-        if ($this->external_id !== null) {
-            rescue(fn () => app(SandboxProvider::class)->holdAwake($this->external_id));
-        }
-    }
-
-    /**
-     * The agent stopped, or the last person watching left: let it pause for sitting idle again, within a minute when
-     * nobody's watching. Never while an agent still works in it (another task's, without task copies).
-     */
-    public function releaseAwake(): void
-    {
-        if ($this->external_id !== null && ! $this->project->busyIn($this)) {
-            $this->forgetTouches();
-            rescue(fn () => app(SandboxProvider::class)->releaseAwake($this->external_id, soon: ! $this->isWatched()));
-        }
-    }
-
-    /**
-     * The workspace showing it was hidden or closed: nobody's watching from there any more, so it may pause soon.
-     */
-    public function left(): void
-    {
-        Cache::forget("sandbox-watched:{$this->id}");
-        Cache::put("sandbox-left:{$this->id}", true, now()->addDay());
-        $this->forgetTouches();
-        $this->releaseAwake();
-    }
-
-    /**
-     * Whether its workspace said it was left and hasn't come back since (its ping, or a load of the page).
-     */
-    protected function wasLeft(): bool
-    {
-        return Cache::has("sandbox-left:{$this->id}");
     }
 
     /**
@@ -253,74 +298,10 @@ class Sandbox extends Model
     }
 
     /**
-     * Wake the sandbox if it was suspended for sitting idle, and note that it's in use (SBX-007). A Docker container
-     * can also be stopped outside the app (Docker Desktop, a restart), so it's checked too, at most every 30 seconds.
-     * Returns whether it had been asleep, so a preview showing it can reload. $byPlatform: the platform is about to run
-     * commands in it, which isn't anyone using it (SBX-014).
-     */
-    public function wake(SandboxProvider $provider, bool $viaGateway = false, bool $byPlatform = false): bool
-    {
-        // The workspace (or another page of it) is back.
-        if (! $viaGateway && ! $byPlatform) {
-            Cache::forget("sandbox-left:{$this->id}");
-        }
-
-        $check = $this->suspended_at !== null
-            || ($this->provider === 'docker' && Cache::add("sandbox-awake-check:{$this->id}", true, 30));
-
-        if (! $check || $this->external_id === null || $this->status !== SandboxStatus::Running) {
-            if ($this->catch_up_at !== null && $this->external_id !== null && $this->status === SandboxStatus::Running) {
-                $this->catchUp();
-            }
-
-            $this->markActive(byPlatform: $byPlatform, viaGateway: $viaGateway);
-
-            return false;
-        }
-
-        $asleep = ['suspended_at' => $this->suspended_at, 'stopped_at' => $this->stopped_at];
-
-        // Marked awake before it's woken: a request cut off while Docker starts it (PHP's time limit, on a busy host)
-        // would otherwise leave it running but marked stopped, where the idle check never looks again.
-        $this->forceFill(['suspended_at' => null, 'stopped_at' => null, 'last_active_at' => now()])->save();
-
-        try {
-            // A container that had to start again may be on other ports than the saved addresses.
-            $started = $provider->wake($this->external_id);
-            $addresses = $started ? CreateSandbox::addresses($provider, $this->external_id) : [];
-        } catch (SandboxGone) {
-            // Removed outside the app: it can never wake, so it's replaced (SBX-016).
-            app(SandboxMover::class)->replaceLost($this);
-
-            return false;
-        } catch (SandboxException) {
-            // The workspace shows the sandbox as it is; the next visit tries again.
-            $this->forceFill($asleep)->save();
-
-            return false;
-        }
-
-        // Something else (a command the platform ran in it) may have woken a suspended one first.
-        $wasAsleep = $started || $asleep['suspended_at'] !== null;
-        $this->forceFill($addresses)->save();
-        $this->updateWhenIdle();
-
-        if (! $byPlatform && ! ($viaGateway && $this->wasLeft())) {
-            $this->markWatched($viaGateway);
-        }
-
-        if ($wasAsleep || $this->catch_up_at !== null) {
-            $this->catchUp();
-        }
-
-        return $wasAsleep;
-    }
-
-    /**
      * Bring it up to date with what may have changed while it slept: the organization's secrets (SECRET-003) and the
-     * project's remote (GIT-021). A sandbox its provider paused by itself was passed by and marked (AwakeSandboxes).
+     * project's remote (GIT-021). Changes sent while it slept passed it by and marked it (AwakeSandboxes).
      */
-    protected function catchUp(): void
+    public function catchUp(): void
     {
         $this->forceFill(['catch_up_at' => null])->saveQuietly();
         SyncOrganizationSecrets::dispatch($this->project->organization, $this);

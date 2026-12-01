@@ -6,15 +6,15 @@ use App\Enums\ProjectKind;
 use App\Enums\SandboxStatus;
 use App\Models\Organization;
 use App\Models\Sandbox;
-use App\Sandbox\SandboxException;
-use App\Sandbox\SandboxProvider;
+use App\Sandbox\AwakeReconciler;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 
 /**
- * Put an organization's running computers to sleep once its owners turned computers off (CMP-003). They're kept, so
- * turning computers on again gives everyone theirs back.
+ * Put an organization's running computers to sleep once its owners turned computers off (CMP-003): turned off, they
+ * have no deadline (Sandbox::awakeUntil()), and this applies it now. They're kept, so turning computers on again gives
+ * everyone theirs back.
  */
 #[DeleteWhenMissingModels]
 class SuspendComputers implements ShouldQueue
@@ -23,20 +23,13 @@ class SuspendComputers implements ShouldQueue
 
     public function __construct(public Organization $organization) {}
 
-    public function handle(SandboxProvider $provider): void
+    public function handle(AwakeReconciler $reconciler): void
     {
         Sandbox::query()
             ->whereHas('project', fn ($query) => $query->where('organization_id', $this->organization->id)->where('kind', ProjectKind::Computer))
             ->where('status', SandboxStatus::Running)
             ->whereNotNull('external_id')
             ->whereNull('suspended_at')
-            ->each(function (Sandbox $sandbox) use ($provider) {
-                try {
-                    $provider->suspend($sandbox->external_id);
-                    $sandbox->forceFill(['suspended_at' => now()])->saveQuietly();
-                } catch (SandboxException $e) {
-                    report($e);
-                }
-            });
+            ->each(fn (Sandbox $sandbox) => $reconciler->apply($sandbox));
     }
 }

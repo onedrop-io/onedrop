@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\Project;
 use App\Models\Sandbox;
@@ -18,6 +19,8 @@ use Symfony\Component\Mime\MimeTypes;
 
 class ProjectStorageController extends Controller
 {
+    use ReachesSandbox;
+
     /** Types shown in the browser when previewing; anything else (HTML, SVG, ...) is only downloaded. */
     protected const INLINE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
 
@@ -219,6 +222,10 @@ class ProjectStorageController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

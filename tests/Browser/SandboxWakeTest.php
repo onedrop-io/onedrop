@@ -7,6 +7,14 @@ use App\Models\User;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxProvider;
 
+/**
+ * Count the workspace's activity pings from now on, in window.__pings.
+ */
+function countPings(mixed $page): void
+{
+    $page->script("window.__pings = 0; const realFetch = window.fetch; window.fetch = (url, ...rest) => { if (String(url).includes('/sandbox/activity')) { window.__pings++; } return realFetch(url, ...rest); }");
+}
+
 test('the preview reloads when the open workspace wakes its sandbox', function () {
     // Waking a container may move its ports, so its addresses are read again.
     $provider = new class extends FakeSandboxProvider
@@ -37,7 +45,7 @@ test('the preview reloads when the open workspace wakes its sandbox', function (
     expect($sandbox->fresh()->suspended_at)->toBeNull();
 })->group('SBX-007');
 
-test('a visible workspace nobody touches for a minute lets its sandbox sleep, and using it wakes it', function () {
+test('a visible workspace nobody touches for a minute stops keeping its sandbox awake, and using it wakes it', function () {
     app()->instance(SandboxProvider::class, $provider = new FakeSandboxProvider);
     $user = User::factory()->has(AgentConnection::factory())->create();
     $project = Project::factory()->for($user)->create();
@@ -45,25 +53,24 @@ test('a visible workspace nobody touches for a minute lets its sandbox sleep, an
     $this->actingAs($user);
 
     $page = visit("/projects/{$project->id}")->assertPresent('@tab-preview');
+    countPings($page);
 
-    // Over a minute passes with the window left open.
+    // Over a minute passes with the window left open: no more pings, so it sleeps two minutes after the last (SBX-014).
     $page->script('const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000');
     $sandbox->forceFill(['suspended_at' => now()])->save();
     $provider->wakes = true;
 
     $page->wait(22);
 
-    expect($sandbox->fresh()->suspended_at)->not->toBeNull();
-
-    // It said it was left, so an E2B sandbox can pause within a minute (SBX-014).
-    expect($provider->released)->toBe([['ctr', true]]);
+    expect($page->script('window.__pings'))->toBe(0)
+        ->and($sandbox->fresh()->suspended_at)->not->toBeNull();
 
     $page->click('@tab-preview')->wait(2);
 
     expect($sandbox->fresh()->suspended_at)->toBeNull();
 })->group('SBX-007', 'SBX-014');
 
-test('hiding the workspace says nobody is watching, so an E2B sandbox can pause soon', function () {
+test('hiding or closing the workspace stops its pings and tells the server nothing: the sandbox sleeps two minutes after the last use', function (string $leave) {
     app()->instance(SandboxProvider::class, $provider = new FakeSandboxProvider);
     $user = User::factory()->has(AgentConnection::factory())->create();
     $project = Project::factory()->for($user)->create();
@@ -71,12 +78,18 @@ test('hiding the workspace says nobody is watching, so an E2B sandbox can pause 
     $this->actingAs($user);
 
     $page = visit("/projects/{$project->id}")->assertPresent('@tab-preview');
+    countPings($page);
+    $provider->deadlines = [];
 
-    $page->script("Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))");
+    $page->script($leave);
     $page->wait(1);
 
-    expect($provider->released)->toBe([['e2b-1', true]]);
-})->group('SBX-014');
+    expect($page->script('window.__pings'))->toBe(0)
+        ->and($provider->deadlines)->toBe([]);
+})->with([
+    'hidden' => "Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))",
+    'closed' => "window.dispatchEvent(new PageTransitionEvent('pagehide'))",
+])->group('SBX-014');
 
 test('a workspace away long enough for its sandbox to pause unloads the preview, and brings it back on return', function () {
     $provider = new class extends FakeSandboxProvider
@@ -104,20 +117,6 @@ test('a workspace away long enough for its sandbox to pause unloads the preview,
 
     $page->script("Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))");
     $page->assertPresent('@preview-frame');
-})->group('SBX-014');
-
-test('closing the workspace says nobody is watching', function () {
-    app()->instance(SandboxProvider::class, $provider = new FakeSandboxProvider);
-    $user = User::factory()->has(AgentConnection::factory())->create();
-    $project = Project::factory()->for($user)->create();
-    Sandbox::factory()->for($project)->create(['provider' => 'e2b', 'external_id' => 'e2b-1']);
-    $this->actingAs($user);
-
-    $page = visit("/projects/{$project->id}")->assertPresent('@tab-preview');
-    $page->script("window.dispatchEvent(new PageTransitionEvent('pagehide'))");
-    $page->wait(1);
-
-    expect($provider->released)->toBe([['e2b-1', true]]);
 })->group('SBX-014');
 
 test('a workspace away long enough for its sandbox to pause unloads its Shell, and brings the same session back', function () {
@@ -188,17 +187,20 @@ test('a focused preview with no input lets its sandbox sleep, and input reported
         ->click('@tab-preview')
         ->assertPresent('@preview-frame');
 
-    // Someone typing in the preview: the frame reports it, so the minute starts over.
+    countPings($page);
+
+    // Someone typing in the preview: the frame reports it, so it pings and the minute starts over.
     $page->script('const realNow = Date.now; window.__skew = 0; Date.now = () => realNow() + window.__skew');
     $page->script("document.querySelector('[data-test=preview-frame]').focus()");
     $page->script("window.__skew = 2 * 60_000; window.dispatchEvent(new MessageEvent('message', { data: { onedrop: 'activity' }, source: document.querySelector('[data-test=preview-frame]').contentWindow }))");
     $page->wait(22);
 
-    expect($provider->released)->toBe([]);
+    $pings = $page->script('window.__pings');
+    expect($pings)->toBeGreaterThan(0);
 
-    // Then the frame stays focused but nobody touches anything: the sandbox is let go.
+    // Then the frame stays focused but nobody touches anything: the pings stop, so the sandbox sleeps.
     $page->script('window.__skew = 4 * 60_000');
     $page->wait(22);
 
-    expect($provider->released)->toBe([['ctr', true]]);
+    expect($page->script('window.__pings'))->toBe($pings);
 })->group('SBX-007', 'SBX-014');

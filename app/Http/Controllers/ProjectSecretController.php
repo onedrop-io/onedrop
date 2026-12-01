@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ReachesSandbox;
 use App\Enums\SandboxStatus;
 use App\Models\OrganizationSecret;
 use App\Models\Project;
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\Gate;
 
 class ProjectSecretController extends Controller
 {
+    use ReachesSandbox;
+
     /** Env var names: letters, digits and underscores, not starting with a digit. */
     protected const NAME_RULES = ['required', 'string', 'max:100', 'regex:/^[A-Za-z_][A-Za-z0-9_]*$/'];
 
@@ -110,6 +113,10 @@ class ProjectSecretController extends Controller
 
         if ($sandbox?->status !== SandboxStatus::Running || $sandbox->external_id === null) {
             return response()->json(['message' => __("The project's sandbox isn't running.")], 409);
+        }
+
+        if ($asleep = $this->asleep($sandbox)) {
+            return $asleep;
         }
 
         try {

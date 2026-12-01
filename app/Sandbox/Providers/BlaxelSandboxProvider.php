@@ -9,6 +9,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
 use App\Sandbox\SandboxWaitLimit;
 use App\Sandbox\TemporarySandboxException;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -143,29 +144,13 @@ class BlaxelSandboxProvider implements SandboxProvider
     }
 
     /**
-     * Blaxel puts idle sandboxes on standby by itself within seconds: nothing to do.
+     * Blaxel puts idle sandboxes on standby by itself within seconds of the last request, and wakes them on the next,
+     * with no deadline or pause the platform can set: nothing to do. Work keeps one out of standby while it runs.
      */
-    public function suspend(string $id): void {}
-
-    /**
-     * Blaxel wakes a sandbox on standby by itself on the next request: nothing to do.
-     */
-    public function wake(string $id, bool $briefly = false): bool
+    public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
         return false;
     }
-
-    /**
-     * Blaxel's API says a sandbox is deployed, not whether it's on standby.
-     */
-    public function running(array $ids): ?array
-    {
-        return null;
-    }
-
-    public function holdAwake(string $id): void {}
-
-    public function releaseAwake(string $id, bool $soon): void {}
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
     {

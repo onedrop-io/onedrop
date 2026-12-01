@@ -96,7 +96,7 @@ test('a sign-in that wasn\'t granted package access keeps no token, and drops an
 test('signing in again with GitHub runs nothing in any sandbox: each gets the new token on its next use', function () {
     Queue::fake();
     SocialAccount::factory()->for($this->owner)->withPackages()->create(['provider_id' => '42']);
-    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
+    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1', 'used_at' => now()->subSeconds(40)]);
     $elsewhere = Sandbox::factory()->create(['external_id' => 'ctr-other']);
 
     $this->actingAs($this->owner);
@@ -107,7 +107,7 @@ test('signing in again with GitHub runs nothing in any sandbox: each gets the ne
         ->and($elsewhere->fresh()->catch_up_at)->toBeNull();
     Queue::assertNotPushed(SyncOrganizationSecrets::class);
 
-    $sandbox->fresh()->wake($this->provider);
+    $sandbox->fresh()->used();
 
     Queue::assertPushed(SyncOrganizationSecrets::class, fn (SyncOrganizationSecrets $job) => $job->sandbox?->is($sandbox));
 })->group('GIT-016', 'SBX-014');

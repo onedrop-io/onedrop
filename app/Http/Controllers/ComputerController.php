@@ -75,7 +75,7 @@ class ComputerController extends Controller
         }
 
         try {
-            $sandbox->wake($provider);
+            $sandbox->used();
             $provider->exec($sandbox->external_id, self::RESTART, detach: true);
         } catch (SandboxException $e) {
             return back()->withErrors(['computer' => $e->getMessage()]);

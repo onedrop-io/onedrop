@@ -53,8 +53,9 @@ class ProjectComputerController extends Controller
             'owner_name' => $project->user->name,
             'host_alias' => WorkspaceSsh::hostAlias($project),
             'running' => $running,
-            // Not while it moves: the move's own commands come first, and the panel asks every few seconds then.
-            'ports' => $running && ! $moving ? $this->ports($inspector, $project) : [],
+            // Not while it moves: the move's own commands come first, and the panel asks every few seconds then. Nor
+            // while it sleeps: the panel asking isn't anyone using it (SBX-014).
+            'ports' => $running && ! $moving && $sandbox->isAwake() ? $this->ports($inspector, $project) : [],
             'network_hosts' => $project->network_hosts ?? [],
             'device' => $project->device_id ? [
                 'id' => $project->device_id,

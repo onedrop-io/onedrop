@@ -16,6 +16,7 @@ use App\Jobs\CheckPreviewErrors;
 use App\Jobs\CheckRequirementsKept;
 use App\Jobs\CheckTurnOutcome;
 use App\Jobs\ExplainAgentFailure;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Jobs\SyncPullRequestTask;
 use App\Jobs\UpdateProjectIcon;
 use App\Models\Message;
@@ -321,6 +322,10 @@ abstract class AgentEvents
         if ($code === 0 && $conversation instanceof Task && $conversation->isPullRequest() && $conversation->pull_request_push && ! $conversation->pull_request_fork && $conversation->pull_request_state === null) {
             SyncPullRequestTask::start($conversation, TaskSyncStatus::Pushing);
         }
+
+        // The backup and the icon work in the sandbox: it stays awake from the run into them (SBX-014).
+        HoldSandboxAwake::reserve($project->sandbox()->first(), BackupProject::class);
+        HoldSandboxAwake::reserve($project->sandbox()->first(), UpdateProjectIcon::class);
 
         app(AgentQueue::class)->finished($conversation, succeeded: $code === 0);
 

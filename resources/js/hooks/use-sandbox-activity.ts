@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import SandboxActivityController from '@/actions/App/Http/Controllers/SandboxActivityController';
 import { jsonRequest } from '@/lib/json-request';
 
-// Well within the minute an unused sandbox is allowed.
+// Well within the two minutes a person's use keeps the sandbox awake (Sandbox::USE_SECONDS).
 const EVERY_MS = 20_000;
 
 // Clicking, typing or scrolling pings at most this often.
@@ -12,18 +12,19 @@ const ACTIVITY_MS = 5_000;
 // awake. Waking takes about a second, so only real input (or an agent run, held awake by the server) counts.
 const UNUSED_MS = 60_000;
 
-// A little under the minute a sandbox nobody's watching has before it pauses (SBX-014).
+// Once the page is hidden or left untouched: well before the sandbox sleeps (two minutes after the last ping), so the
+// preview and Shell frames are gone before their reconnecting could count as someone visiting (SBX-014).
 const AWAY_MS = 50_000;
 
 // Using the page. Input inside the preview or Shell frame never reaches it: those frames post `activity` instead.
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
 
 /**
- * While the workspace is visible and used, tell the app its sandbox is in use, so it isn't suspended for sitting
- * idle, and wake it straight away when the tab comes back or the page is used (SBX-007). A visible page left
- * untouched for a minute stops counting, even when focused: a focused preview or Shell frame counts only while it
- * reports input. When the page is hidden, closed or left untouched, it says so, so the
- * sandbox can pause within a minute (SBX-014). `task` is a task whose own copy of the app is shown.
+ * While the workspace is visible and used, tell the app its sandbox is in use, so it stays awake, and wake it straight
+ * away when the tab comes back or the page is used (SBX-007). Only real input counts: a visible page left untouched
+ * for a minute stops pinging, even when focused, and a focused preview or Shell frame counts only while it reports
+ * input. The sandbox then sleeps two minutes after the last ping, unless an agent run or the platform's work holds it
+ * (SBX-014). `task` is a task whose own copy of the app is shown.
  *
  * Returns whether the page has been away long enough for the sandbox to pause: frames connected to it (the preview,
  * the Shell) should be unloaded until it's back, or reconnecting would wake it straight away.
@@ -65,19 +66,13 @@ export function useSandboxActivity(
             return woke;
         };
 
-        // Nobody's watching from here any more (once, until the next ping).
+        // Nobody's using it from here any more (once, until the next ping): the pings stop, and the frames go soon.
         const leave = () => {
             if (gone) {
                 return;
             }
 
             gone = true;
-            void jsonRequest(
-                SandboxActivityController.store.url(projectId),
-                { ...(task ? { task } : {}), left: true },
-                'POST',
-                { keepalive: true },
-            ).catch(() => {});
             awayTimer = window.setTimeout(() => setAway(true), AWAY_MS);
         };
 

@@ -189,7 +189,7 @@ beforeEach(function () {
 
     $this->user = User::factory()->has(AgentConnection::factory())->create();
     $this->project = Project::factory()->for($this->user)->create(['agent_session_id' => 'ses_1']);
-    $this->sandbox = Sandbox::factory()->for($this->project)->create(['provider' => 'runtime', 'external_id' => 'rt-1', 'last_active_at' => now()->subHour()]);
+    $this->sandbox = Sandbox::factory()->for($this->project)->create(['provider' => 'runtime', 'external_id' => 'rt-1', 'last_active_at' => now()->subHour(), 'used_at' => now()->subHour()]);
     $this->runtime->created['rt-1'] = new SandboxSpec('old');
 });
 
@@ -217,8 +217,9 @@ test('a sandbox on a provider that is no longer where its project runs moves at 
         ->and(collect($this->blaxel->executed)->pluck('command')->all())->toContain(['/opt/onedrop/restart'])
         ->and($move->snapshot->status)->toBe(ProjectSnapshot::READY)
         ->and($this->project->fresh()->agent_session_id)->toBe('ses_1')
-        // Nobody was using it, so it doesn't keep running.
-        ->and($this->blaxel->suspended)->toBe([$sandbox->external_id]);
+        // Nobody was using it, so it sleeps once the move lets go of it (SBX-014).
+        ->and($this->blaxel->deadline($sandbox->external_id))->toBeNull()
+        ->and($sandbox->holds()->count())->toBe(0);
 })->group('SBX-005');
 
 test('turning a provider off in Settings moves its sandboxes, without a command', function () {
@@ -574,21 +575,21 @@ test('a project going unused gets a snapshot, so work done only in the Shell is 
 
     app()->call([(new UpdateSandbox($this->project))->withFakeQueueInteractions(), 'handle']);
 
-    Queue::assertPushed(TakeSnapshot::class, fn (TakeSnapshot $job) => $job->reason === 'idle' && $job->suspendAfter);
+    Queue::assertPushed(TakeSnapshot::class, fn (TakeSnapshot $job) => $job->reason === 'idle');
 })->group('SBX-009');
 
-test('a snapshot job only starts it: the sandbox says when it\'s done, and the sandbox is suspended then', function () {
+test('a snapshot job only starts it: the sandbox stays awake until it says it\'s done, and sleeps then', function () {
     config(['sandbox.provider' => 'runtime']);
     $this->runtime->stuck = true;
-    $job = (new TakeSnapshot($this->project, 'idle', suspendAfter: true))->withFakeQueueInteractions();
+    $job = (new TakeSnapshot($this->project, 'idle'))->withFakeQueueInteractions();
 
     app()->call([$job, 'handle']);
 
     $job->assertNotReleased();
     $pending = $this->project->snapshots()->sole();
     expect($pending->status)->toBe(ProjectSnapshot::PENDING)
-        ->and($pending->suspend_after)->toBeTrue()
-        ->and($this->runtime->suspended)->toBe([]);
+        ->and($this->runtime->suspended())->toBe([])
+        ->and($this->sandbox->fresh()->isAwake())->toBeTrue();
 
     $this->runtime->stuck = false;
     $this->runtime->work = array_map(fn () => "done\nworkspace zst 5\n::error::\n", $this->runtime->work);
@@ -597,26 +598,26 @@ test('a snapshot job only starts it: the sandbox says when it\'s done, and the s
 
     expect($pending->fresh()->status)->toBe(ProjectSnapshot::READY)
         ->and($this->project->snapshots()->count())->toBe(1)
-        ->and($this->runtime->suspended)->toBe(['rt-1']);
+        ->and($this->runtime->deadline('rt-1'))->toBeNull();
 })->group('SBX-009');
 
-test('a project going unused whose snapshot can\'t be taken is still suspended, not left awake', function () {
+test('a project going unused whose snapshot can\'t be taken sleeps again, not left awake', function () {
     config(['sandbox.provider' => 'runtime']);
     // The sandbox can't read some of its files.
     $this->runtime->fingerprints['workspace'] = '';
 
-    app()->call([(new TakeSnapshot($this->project, 'idle', suspendAfter: true))->withFakeQueueInteractions(), 'handle']);
+    app()->call([(new TakeSnapshot($this->project, 'idle'))->withFakeQueueInteractions(), 'handle']);
 
     expect($this->project->snapshots()->count())->toBe(0)
-        ->and($this->runtime->suspended)->toBe(['rt-1'])
+        ->and($this->runtime->deadline('rt-1'))->toBeNull()
         ->and($this->sandbox->fresh()->suspended_at)->not->toBeNull();
 })->group('SBX-009');
 
-test('a project going unused whose snapshot fails in the sandbox is suspended once it says so', function () {
+test('a project going unused whose snapshot fails in the sandbox sleeps once it says so', function () {
     config(['sandbox.provider' => 'runtime']);
     $this->runtime->stuck = true;
 
-    app()->call([(new TakeSnapshot($this->project, 'idle', suspendAfter: true))->withFakeQueueInteractions(), 'handle']);
+    app()->call([(new TakeSnapshot($this->project, 'idle'))->withFakeQueueInteractions(), 'handle']);
 
     $this->runtime->stuck = false;
     $this->runtime->work = array_map(fn () => "failed\n::error::\ntar: Exiting with failure status\n", $this->runtime->work);
@@ -624,7 +625,7 @@ test('a project going unused whose snapshot fails in the sandbox is suspended on
     sandboxesCallBack($this->runtime);
 
     expect($this->project->snapshots()->sole()->status)->toBe(ProjectSnapshot::FAILED)
-        ->and($this->runtime->suspended)->toBe(['rt-1']);
+        ->and($this->runtime->deadline('rt-1'))->toBeNull();
 })->group('SBX-009');
 
 test('a sandbox whose call never comes is found out by the safety checks', function () {
@@ -705,7 +706,7 @@ test('a sandbox deleted outside the app is replaced from its latest snapshot whe
     $this->sandbox->forceFill(['suspended_at' => now()->subHour()])->save();
     $this->runtime->gone = ['rt-1'];
 
-    expect($this->sandbox->fresh()->wake(app(SandboxProvider::class)))->toBeFalse();
+    expect($this->sandbox->fresh()->used())->toBeFalse();
     sandboxesCallBack($this->runtime, $this->blaxel);
 
     $move = $this->project->sandboxMoves()->sole();
@@ -732,7 +733,7 @@ test('a deleted sandbox with no snapshot or backup shows as failed, saying why',
     $this->sandbox->forceFill(['suspended_at' => now()->subHour()])->save();
     $this->runtime->gone = ['rt-1'];
 
-    $this->sandbox->fresh()->wake(app(SandboxProvider::class));
+    $this->sandbox->fresh()->used();
 
     $sandbox = $this->sandbox->fresh();
 
@@ -749,7 +750,7 @@ test('a pull request task whose copy was deleted checks its branch out again in 
     $copy = Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'provider' => 'runtime', 'external_id' => 'rt-copy', 'suspended_at' => now()]);
     $this->runtime->gone = ['rt-copy'];
 
-    $copy->wake(app(SandboxProvider::class));
+    $copy->used();
 
     expect($copy->fresh()->status)->toBe(SandboxStatus::Creating)
         ->and($copy->fresh()->external_id)->toBeNull()
@@ -764,7 +765,7 @@ test('any other task whose copy was deleted shows it as failed, with Try again',
     $copy = Sandbox::factory()->for($this->project)->create(['task_id' => $task->id, 'provider' => 'runtime', 'external_id' => 'rt-copy', 'suspended_at' => now()]);
     $this->runtime->gone = ['rt-copy'];
 
-    $copy->wake(app(SandboxProvider::class));
+    $copy->used();
 
     expect($copy->fresh()->status)->toBe(SandboxStatus::Failed)
         ->and($copy->fresh()->external_id)->toBeNull()
@@ -793,10 +794,12 @@ function withComputer(): int
 
 test('moving a project to a computer takes its tasks\' copies along once Main is there, asleep ones included', function () {
     $computer = withComputer();
+    // Its owner is using it as they move it.
+    $this->sandbox->forceFill(['used_at' => now()])->save();
     $busy = Task::factory()->for($this->project)->create();
     $asleep = Task::factory()->for($this->project)->create();
     $copy = Sandbox::factory()->for($this->project)->create(['task_id' => $busy->id, 'provider' => 'runtime', 'external_id' => 'rt-copy', 'last_active_at' => now()]);
-    $sleeping = Sandbox::factory()->for($this->project)->create(['task_id' => $asleep->id, 'provider' => 'runtime', 'external_id' => 'rt-asleep', 'last_active_at' => now()->subHour(), 'suspended_at' => now()->subHour()]);
+    $sleeping = Sandbox::factory()->for($this->project)->asleep()->create(['task_id' => $asleep->id, 'provider' => 'runtime', 'external_id' => 'rt-asleep', 'last_active_at' => now()->subHour(), 'suspended_at' => now()->subHour()]);
     $this->runtime->created += ['rt-copy' => new SandboxSpec('copy'), 'rt-asleep' => new SandboxSpec('asleep')];
 
     $this->project->update(['device_id' => $computer]);
@@ -823,7 +826,8 @@ test('moving a project to a computer takes its tasks\' copies along once Main is
     expect($this->runtime->taken)->toContain(['rt-copy', ProjectSnapshots::LAYERS], ['rt-asleep', ProjectSnapshots::LAYERS])
         ->and($this->runtime->destroyed)->toContain('rt-1', 'rt-copy', 'rt-asleep')
         // Main stays awake for the owner who moved it; an unused copy goes back to sleep.
-        ->and($this->device->suspended)->toBe([$sleeping->fresh()->external_id]);
+        ->and($this->device->deadline($this->sandbox->fresh()->external_id))->not->toBeNull()
+        ->and($this->device->deadline($sleeping->fresh()->external_id))->toBeNull();
 })->group('DESK-010');
 
 test('a task\'s copy that can\'t move stays where it was and keeps working, and Main stays on the computer', function () {

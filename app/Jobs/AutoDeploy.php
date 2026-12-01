@@ -9,6 +9,7 @@ use App\Enums\PublishStatus;
 use App\Enums\PublishTarget;
 use App\Enums\SandboxStatus;
 use App\Enums\TurnOutcome;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\Hosting\HostingChanges;
 use App\Sandbox\PreviewErrors;
@@ -37,6 +38,16 @@ class AutoDeploy implements ShouldQueue
     public function __construct(public Project $project, public int $since, public ?int $turn) {}
 
     /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
+
+    /**
      * Check once the turn has settled, when the project is hosted with auto-deploy on.
      */
     public static function afterTurn(Project $project): void
@@ -45,6 +56,8 @@ class AutoDeploy implements ShouldQueue
             return;
         }
 
+        // Its sandbox stays awake until the deploy has looked, rather than sleeping and waking for it (SBX-014).
+        HoldSandboxAwake::reserve($project->sandbox()->first(), self::class);
         self::dispatch($project, now()->getTimestampMs(), self::latestTurn($project))->delay(now()->addSeconds(self::DELAY_SECONDS));
     }
 

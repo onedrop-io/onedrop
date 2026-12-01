@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\MessageRole;
 use App\Enums\SandboxStatus;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Models\Sandbox;
 use App\Sandbox\Agents\Jev;
@@ -48,6 +49,16 @@ class TriageFailingTests implements ShouldQueue
      * @param  list<array{id: string, file: string, line: int, title: string, result: array<string, mixed>}>  $tests  failing tests with no verdict yet
      */
     public function __construct(public Project $project, public array $tests) {}
+
+    /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
 
     /**
      * Add each failing test's verdict (null when there's none, or Jev wasn't sure) to the tests' status, and

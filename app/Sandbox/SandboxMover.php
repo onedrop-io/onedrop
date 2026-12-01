@@ -120,8 +120,8 @@ class SandboxMover
      * Start moving a sandbox (or return the move already under way), queued unless $queue is false (a command runs it
      * with run()). With $from, the new sandbox gets that snapshot's files instead of the old sandbox's.
      *
-     * @param  array<string, mixed>  $options  suspend: suspend the new sandbox afterwards; revert_device_id: the computer
-     *                                         to go back to if a move to another fails (DESK-010)
+     * @param  array<string, mixed>  $options  revert_device_id: the computer to go back to if a move to another fails
+     *                                         (DESK-010)
      */
     public function start(Sandbox $sandbox, string $reason, bool $keepFiles = true, ?ProjectSnapshot $from = null, array $options = [], bool $queue = true): SandboxMove
     {
@@ -240,9 +240,19 @@ class SandboxMover
             // What the other one did meanwhile (a sandbox it made, a phase it finished).
             $move->refresh();
 
+            // Both sandboxes stay awake from step to step until it's over (SBX-014): AwakeReconciler gives the new one
+            // the old one's deadline, so neither sleeps halfway through a copy.
+            if ($move->phase->isActive()) {
+                $move->sandbox?->hold(self::hold($move));
+            }
+
             $wait = $this->advance($move);
         } finally {
             $lock->release();
+
+            if (! $move->phase->isActive()) {
+                rescue(fn () => $move->sandbox?->release(self::hold($move)));
+            }
         }
 
         // Main got where its project runs, or a task's copy is through: the next copies follow (DESK-010).
@@ -251,6 +261,14 @@ class SandboxMover
         }
 
         return $wait;
+    }
+
+    /**
+     * What a move holds its sandbox awake under, from its first step to its last.
+     */
+    public static function hold(SandboxMove $move): string
+    {
+        return "move:{$move->id}";
     }
 
     /**
@@ -654,6 +672,8 @@ class SandboxMover
             $sandbox = $move->sandbox;
             $id = $this->provider->create((new CreateSandbox($move->project, $sandbox->task))->spec($sandbox));
             $move->update(['to_external_id' => $id, 'to_provider' => $move->project->sandboxProvider()]);
+            // The new sandbox gets the move's deadline now, not the one it was made with.
+            app(AwakeReconciler::class)->apply($move->sandbox);
             $move->note(__('Made a new sandbox on :provider.', ['provider' => $this->label($move->to_provider)]));
 
             try {
@@ -799,7 +819,6 @@ class SandboxMover
             $this->snapshots->forget($move->snapshot);
         }
 
-        $this->suspendIfUnused($move, $sandbox->fresh());
         $move->update(['phase' => SandboxMovePhase::Done, 'work' => null, 'finished_at' => now()]);
         $move->note(__('Moved to the new sandbox.'));
         $this->runDeferredMessages($move);
@@ -914,29 +933,6 @@ class SandboxMover
 
         if ($conversation->status === ProjectStatus::Working) {
             app(AgentQueue::class)->finished($conversation);
-        }
-    }
-
-    /**
-     * Let the new sandbox stop using compute when nobody's using the project (memory kept, woken by the next visit),
-     * as the update it replaces would have been; or always, when asked (sandbox:update).
-     */
-    protected function suspendIfUnused(SandboxMove $move, Sandbox $sandbox): void
-    {
-        $unused = ($sandbox->last_active_at ?? $sandbox->updated_at)->lt(now()->subMinutes(2)) && ! $move->project->busyIn($sandbox);
-
-        // Main moved to or from a computer for its owner, who is using it; a task's copy is left awake only if in use.
-        if (($move->reason === 'computer' && $sandbox->task_id === null) || ! (($move->options['suspend'] ?? false) || $unused)) {
-            return;
-        }
-
-        try {
-            $this->provider->suspend((string) $sandbox->external_id);
-            // Stopped later like any suspended one (SBX-007).
-            $sandbox->forceFill(['suspended_at' => now(), 'stopped_at' => null])->saveQuietly();
-        } catch (SandboxException $e) {
-            // It pauses by itself once idle; this only makes it sooner.
-            report($e);
         }
     }
 

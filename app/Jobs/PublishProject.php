@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\PublishStatus;
 use App\Enums\PublishVisibility;
+use App\Jobs\Middleware\HoldSandboxAwake;
 use App\Models\Project;
 use App\Sandbox\AbuseCheck;
 use App\Sandbox\Publishing\Publishers;
@@ -22,6 +23,16 @@ class PublishProject implements ShouldQueue
      * Create a new job instance.
      */
     public function __construct(public Project $project) {}
+
+    /**
+     * Its sandbox stays awake while it works in it (SBX-014).
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [new HoldSandboxAwake(fn () => $this->project->sandbox()->first())];
+    }
 
     /**
      * On the hosted install, check a public app for abuse first (PUB-003): one that looks like it waits for a
