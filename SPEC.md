@@ -200,6 +200,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to sign in in the Shell tab instead (a small link in the panel), e.g. when the sandbox's sign-in can't be started.
 - User should be taken back to the Preview tab once a Shell sign-in succeeds (e.g. after pasting the code in the Shell and seeing "Login successful").
 - User should see who they're signed in to Claude as above the chat box, once signed in.
+- While signed out, the chat should check the sign-in again every few seconds only while the workspace is in use: each check runs in the sandbox, so once the workspace has been left long enough for the sandbox to pause (SBX-014), checks stop until the user is back, when it checks at once.
 - One sign-in should work in all of the user's sandboxes where the sandbox provider supports a shared login folder (Docker); elsewhere each sandbox signs in once. The folder is only mounted into sandboxes of projects the user owns.
 - User should be told to sign in to Claude, or sign in again, when a Claude Code run finds they aren't signed in or their sign-in expired.
 - User should see "Sign in to Claude" above the chat box whenever a message is waiting for them to sign in, even if the sign-in can't be checked right now (e.g. the sandbox is paused, or several chats are checking at once).

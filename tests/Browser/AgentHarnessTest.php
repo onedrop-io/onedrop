@@ -270,3 +270,34 @@ test('the composer controls fit a narrow chat without running under the send but
 
     expect($layout)->toBe(['overlaps' => false, 'overflows' => false, 'agentLabelShown' => false]);
 })->group('AGT-002');
+
+test('a workspace left signed out stops checking the sign-in, which runs in the sandbox, and checks again on return', function () {
+    $provider = new FakeSandboxProvider;
+    $provider->execUsing = fn (array $command) => new ExecResult(1, json_encode(['loggedIn' => false, 'authMethod' => 'none']));
+    app()->instance(SandboxProvider::class, $provider);
+    $user = User::factory()->create();
+    AgentConnection::factory()->for($user)->claudeLogin()->create();
+    $project = Project::factory()->for($user)->create(['agent_harness' => AgentHarness::ClaudeCode]);
+    Sandbox::factory()->for($project)->create(['status' => SandboxStatus::Running, 'preview_url' => null]);
+    $this->actingAs($user);
+    $checks = fn (): int => collect($provider->executed)->where('command', ['claude', 'auth', 'status', '--json'])->count();
+
+    $page = visit("/projects/{$project->id}")->assertPresent('@claude-sign-in');
+    $page->wait(6);
+    expect($checks())->toBeGreaterThanOrEqual(2);
+
+    // Left untouched past the cutoff, then away long enough for the sandbox to pause, all at once.
+    $page->script('const realTimeout = window.setTimeout; window.setTimeout = (run, ms, ...args) => realTimeout(run, ms === 50_000 ? 50 : ms, ...args)');
+    $page->script('const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000');
+    $page->wait(23);
+    $before = $checks();
+    $page->wait(12);
+
+    expect($checks())->toBe($before);
+
+    // Back: it checks at once.
+    $page->script("document.dispatchEvent(new PointerEvent('pointermove'))");
+    $page->wait(2);
+
+    expect($checks())->toBeGreaterThan($before);
+})->group('AI-005', 'SBX-014');

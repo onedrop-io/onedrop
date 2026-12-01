@@ -539,6 +539,7 @@ export default function ShowProject({
                     }
                     onClaudeSignedIn={claudeSignedIn}
                     openFile={openFile}
+                    away={away}
                 />
                 {chatOpen && (
                     <ResizeHandle
@@ -596,6 +597,7 @@ function ChatPanel({
     claudeSignIn,
     onClaudeSignedIn,
     openFile,
+    away,
 }: {
     project: Project;
     task: TaskDetail | null;
@@ -619,6 +621,8 @@ function ChatPanel({
     onClaudeSignedIn: () => void;
     /** The file open in the editor (AGT-015). */
     openFile: ContextFile | null;
+    /** The workspace has been left long enough for the sandbox to pause (SBX-014): nothing should wake it. */
+    away: boolean;
 }) {
     const { simple } = useBuildMode();
     // In Simple mode a step repeated in a row ("Building the app" three times) shows once (PRJ-013).
@@ -910,6 +914,7 @@ function ChatPanel({
                         }
                         onShellSignIn={claudeSignIn}
                         onSignedIn={onClaudeSignedIn}
+                        away={away}
                     />
                 )}
                 <PromptComposer

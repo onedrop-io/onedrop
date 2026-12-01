@@ -27,6 +27,7 @@ export default function ClaudeLoginStatus({
     waitingForSignIn,
     onShellSignIn,
     onSignedIn,
+    away,
 }: {
     projectId: number;
     /** The task whose chat this is (it may have its own copy of the app, with its own sign-in). */
@@ -37,6 +38,12 @@ export default function ClaudeLoginStatus({
     waitingForSignIn: boolean;
     onShellSignIn: () => void;
     onSignedIn: () => void;
+    /**
+     * The workspace has been left (hidden, closed or untouched) long enough for the sandbox to pause (SBX-014). Each
+     * check runs in the sandbox, so none run then: a page left signed out once kept its sandbox awake for good.
+     * Coming back checks again.
+     */
+    away: boolean;
 }) {
     const [status, setStatus] = useState<Status | null>(null);
     const [panelOpen, setPanelOpen] = useState(false);
@@ -56,7 +63,7 @@ export default function ClaudeLoginStatus({
     }, [status, waitingForSignIn, onSignedIn]);
 
     useEffect(() => {
-        if (working) {
+        if (working || away) {
             return;
         }
 
@@ -143,7 +150,7 @@ export default function ClaudeLoginStatus({
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [projectId, taskId, working, waitingForSignIn, signIns]);
+    }, [projectId, taskId, working, waitingForSignIn, signIns, away]);
 
     if (status?.signed_in === true) {
         return (
