@@ -162,7 +162,16 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         : [accountSection, people];
 
     const close = () => {
-        router.visit(settingsReturnUrl() ?? dashboard().url);
+        router.visit(settingsReturnUrl() ?? dashboard().url, {
+            // The page you came from may be gone (a deleted project or task) or no longer yours: go to the dashboard.
+            onHttpException: (response) => {
+                if (response.status === 403 || response.status === 404) {
+                    router.visit(dashboard().url);
+
+                    return false;
+                }
+            },
+        });
     };
 
     return (

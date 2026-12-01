@@ -992,7 +992,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should find Documentation and Repository links under Help.
 - User should see settings open in a modal with a left-hand list of sections: Account (Profile, Security, AI, Appearance, Notifications), People (Groups, Invite people), and, for admins only, Admin (Users, General, Sandboxes, Monitoring, Server, Backups; see ADMIN-001 to ADMIN-005).
 - User should be able to move between sections without the modal closing, and link straight to any section.
-- User should be able to close the modal with the close button or Escape and land back on the page they opened it from (the dashboard if they arrived by a direct link).
+- User should be able to close the modal with the close button or Escape and land back on the page they opened it from (the dashboard if they arrived by a direct link, or if that page is gone or no longer theirs, like a project deleted since).
 - Groups, Invite people, and Users should no longer be in the sidebar.
 
 ## SET-002: Color themes

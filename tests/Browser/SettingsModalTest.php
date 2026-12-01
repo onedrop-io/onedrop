@@ -33,6 +33,21 @@ test('the dev user opens settings from the user menu, moves between sections, an
         ->assertNoJavaScriptErrors();
 })->group('SET-001');
 
+test('closing settings goes to the dashboard when the page it was opened from is gone', function () {
+    $this->actingAs(User::where('email', 'dev@example.com')->sole());
+
+    $page = visit('/settings/profile')->assertVisible('@settings-modal');
+
+    // Settings was opened from a project that has since been deleted.
+    $page->script('sessionStorage.setItem("settings.returnTo", "'.orgPath('/projects/999999').'")');
+
+    $page->keys('@settings-modal', 'Escape')
+        ->assertPathIs(orgPath())
+        ->assertMissing('@settings-modal')
+        ->assertDontSee('404')
+        ->assertNoJavaScriptErrors();
+})->group('SET-001');
+
 test('a member does not see the admin section', function () {
     $this->actingAs(User::where('email', 'sam@example.com')->sole());
 
