@@ -26,11 +26,10 @@ class DockerSandboxProvider implements SandboxProvider
     public const STORAGE_MOUNT = '/data/storage';
 
     /**
-     * Claude Code's config folder (CLAUDE_CONFIG_DIR), backed by one host folder per user when storage_path
-     * is set, so signing in to Claude once works in all of their sandboxes (AI-005). Only Claude Code
-     * reads or writes it; the platform never does.
+     * Where Claude Code's sign-in was shared from one host folder per user until each person's home folder followed them
+     * instead (DRIVE-005); a container that still mounts it is recreated, files kept.
      */
-    public const CLAUDE_MOUNT = '/data/claude';
+    public const LEGACY_CLAUDE_MOUNT = '/data/claude';
 
     /** Where the sandbox's own Docker keeps its data (SBX-008): a volume of its own, deleted with the container. */
     public const DOCKER_MOUNT = '/var/lib/docker';
@@ -93,14 +92,9 @@ class DockerSandboxProvider implements SandboxProvider
         }
 
         $storage = $this->hostFolder($spec->storageKey, 'storage', 'App Storage');
-        $claude = $this->hostFolder($spec->claudeLoginKey, 'claude', 'Claude login');
 
         if ($storage !== null) {
             array_push($command, '--mount', "type=bind,source={$storage},target=".self::STORAGE_MOUNT);
-        }
-
-        if ($claude !== null) {
-            array_push($command, '--mount', "type=bind,source={$claude},target=".self::CLAUDE_MOUNT, '--env', 'CLAUDE_CONFIG_DIR='.self::CLAUDE_MOUNT);
         }
 
         // Pass names only; docker reads the values from its own environment so
@@ -120,9 +114,9 @@ class DockerSandboxProvider implements SandboxProvider
         $id = trim($result->output());
 
         // A new host folder is owned by the platform's user; let the sandbox user write to it. Best effort:
-        // if this fails the sandbox still runs, and App Storage (or Claude's sign-in) reports that it can't write.
-        foreach (array_filter([$storage ? self::STORAGE_MOUNT : null, $claude ? self::CLAUDE_MOUNT : null]) as $mount) {
-            Process::timeout(30)->run(['docker', 'exec', '-u', 'root', $id, 'chown', 'sandbox:sandbox', $mount]);
+        // if this fails the sandbox still runs, and App Storage reports that it can't write.
+        if ($storage !== null) {
+            Process::timeout(30)->run(['docker', 'exec', '-u', 'root', $id, 'chown', 'sandbox:sandbox', self::STORAGE_MOUNT]);
         }
 
         return $id;
@@ -311,11 +305,13 @@ class DockerSandboxProvider implements SandboxProvider
             return false;
         }
 
-        // Made before App Storage (or Claude's sign-in) moved to a host folder: recreate it to move them there.
+        // Made before App Storage moved to a host folder, or while Claude's sign-in was shared from one (until DRIVE-005):
+        // recreate it, files kept.
         // Docker inside sandboxes turned on or off (SBX-008): recreate it with (or without) its own Docker.
         return $this->mounts($id, self::DOCKER_MOUNT) !== $this->runsDocker()
             || ($this->runsDocker() && $this->isPrivileged($id) !== (($this->config['nested_docker'] ?? null) === 'privileged'))
-            || (filled($this->config['storage_path'] ?? null) && (! $this->mounts($id, self::STORAGE_MOUNT) || ! $this->mounts($id, self::CLAUDE_MOUNT)));
+            || (filled($this->config['storage_path'] ?? null) && ! $this->mounts($id, self::STORAGE_MOUNT))
+            || $this->mounts($id, self::LEGACY_CLAUDE_MOUNT);
     }
 
     public function copyOut(string $id, string $path, string $directory): void

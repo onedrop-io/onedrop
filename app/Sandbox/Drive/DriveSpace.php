@@ -6,7 +6,8 @@ use App\Enums\DriveSpaceKind;
 
 /**
  * One of Drive's places (DRIVE-001): a person's My Drive, an organization's shared drive, or a group's drive. Named by
- * a key in addresses and the sync API: `personal`, `organization` or `group-<id>` (My Drive is always the viewer's own).
+ * a key in addresses and the sync API: `personal`, `organization`, `group-<id>` or `home` (My Drive and Home are always the
+ * viewer's or the project owner's own).
  */
 final readonly class DriveSpace
 {
@@ -27,6 +28,7 @@ final readonly class DriveSpace
             DriveSpaceKind::Personal => 'personal',
             DriveSpaceKind::Organization => 'organization',
             DriveSpaceKind::Group => "group-{$this->groupId}",
+            DriveSpaceKind::Home => 'home',
         };
     }
 

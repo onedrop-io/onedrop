@@ -292,24 +292,23 @@ test('with a storage path, a container on the current image without the storage 
     expect($docker->isOutdated('abc123'))->toBe($outdated);
 })->with([
     'no mount' => ["\n", true],
-    'no Claude sign-in mount (made before AI-005)' => ["/data/storage\n", true],
-    'mounted' => ["/data/storage\n/data/claude\n", false],
-])->group('STORE-001', 'AI-005');
+    'mounted' => ["/data/storage\n", false],
+    'still mounting the old shared Claude folder (before DRIVE-005)' => ["/data/storage\n/data/claude\n", true],
+])->group('STORE-001', 'AI-005', 'DRIVE-005');
 
-test('each user\'s Claude sign-in is one host folder mounted into all their sandboxes', function () {
+test('no shared Claude sign-in folder is mounted: the home folder carries the sign-in instead', function () {
     $root = storageRoot();
     $docker = new DockerSandboxProvider([...$this->dockerConfig, 'storage_path' => $root]);
     Process::fake(['*' => Process::result("abc123\n")]);
 
-    $docker->create(new SandboxSpec('onedrop-project-7-x', storageKey: 'project-7', claudeLoginKey: 'user-3'));
-    $docker->create(new SandboxSpec('onedrop-project-8-x', storageKey: 'project-8', claudeLoginKey: 'user-3'));
+    $docker->create(new SandboxSpec('onedrop-project-7-x', storageKey: 'project-7'));
 
-    expect(is_dir("{$root}/user-3/claude"))->toBeTrue();
-    Process::assertRanTimes(fn (PendingProcess $process) => $process->command[1] === 'run'
-        && in_array("type=bind,source={$root}/user-3/claude,target=/data/claude", $process->command)
-        && in_array('CLAUDE_CONFIG_DIR=/data/claude', $process->command), 2);
-    Process::assertRan(fn (PendingProcess $process) => $process->command === ['docker', 'exec', '-u', 'root', 'abc123', 'chown', 'sandbox:sandbox', '/data/claude']);
-})->group('AI-005');
+    Process::assertRan(fn (PendingProcess $process) => $process->command[1] === 'run'
+        && in_array("type=bind,source={$root}/project-7/storage,target=/data/storage", $process->command)
+        && ! str_contains(implode(' ', $process->command), '/data/claude')
+        && ! str_contains(implode(' ', $process->command), 'CLAUDE_CONFIG_DIR'));
+    expect(is_dir("{$root}/user-3/claude"))->toBeFalse();
+})->group('AI-005', 'DRIVE-005');
 
 test('each container port gets its own host port, kept when the container restarts', function () {
     Process::fake(['*' => Process::result('abc123')]);

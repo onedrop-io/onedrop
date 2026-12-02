@@ -201,13 +201,13 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be taken back to the Preview tab once a Shell sign-in succeeds (e.g. after pasting the code in the Shell and seeing "Login successful").
 - User should see who they're signed in to Claude as above the chat box, once signed in.
 - While signed out, the chat should check the sign-in again every few seconds only while the workspace is in use, and a check should never wake a sleeping sandbox or keep it awake (SBX-007): asleep, the check says it doesn't know, and checks stop once the workspace has been left until the user is back, when it checks at once.
-- One sign-in should work in all of the user's sandboxes where the sandbox provider supports a shared login folder (Docker); elsewhere each sandbox signs in once. The folder is only mounted into sandboxes of projects the user owns.
+- One sign-in should work in all of the user's projects and tasks, on any sandbox provider, through their home folder (DRIVE-005), unless they turned the home folder off for a project.
 - User should be told to sign in to Claude, or sign in again, when a Claude Code run finds they aren't signed in or their sign-in expired.
 - User should see "Sign in to Claude" above the chat box whenever a message is waiting for them to sign in, even if the sign-in can't be checked right now (e.g. the sandbox is paused, or several chats are checking at once).
 - When Claude rejects the sign-in (e.g. a token revoked because the shared login was refreshed elsewhere), the message should run once more by itself; if it's rejected again, Claude Code should be signed out in that sandbox, so the chat box stops saying they're signed in and shows "Sign in to Claude" instead.
 - Once the user signs in (e.g. in the Shell tab), the chat should carry on by itself: the message that failed because they weren't signed in runs again, unless they've sent another since. This should also happen when the chat was reloaded or reopened while they signed in. If picking it back up fails (e.g. the sandbox or server was busy), the chat should keep trying while the message waits.
 - Pasting a Claude subscription token (`sk-ant-oat…`) should be refused with a pointer to "Use my Claude subscription"; tokens saved before this change are deleted.
-- Disconnecting the Claude subscription should sign Claude Code out in all the user's sandboxes, sleeping ones woken for it, and delete the shared login folder.
+- Disconnecting the Claude subscription should sign Claude Code out in all the user's sandboxes, sleeping ones woken for it, and delete the sign-in from their home folder.
 
 ## AI-004: Connect Gemini with a Google AI Studio key
 
@@ -2381,6 +2381,17 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A project's agent and Shell should find the organization's drive and those of the project owner's groups at `/drive` (`/drive/<organization name>`, `/drive/Groups/<group name>`), read and write. The owner's My Drive should not be there.
 - Changes made there should reach Drive, and Drive's changes should reach the project's sandbox, as in a computer.
 - A project's files (`/workspace`) should never include Drive, so it's never committed, backed up with the code, or published.
+
+## DRIVE-005: Your home folder follows you
+
+- User's home folder (`~` in a sandbox) should be kept once per organization and synced, both ways, into the sandbox of every project they own and every task's copy, on any sandbox provider, like Drive (DRIVE-004): within seconds while the sandbox is in use, and as soon as a sleeping one wakes.
+- User should only have to sign in to Claude (AI-005) once: a sign-in in one project or task works in all their others, along with Claude Code's settings, MCP servers, skills and commands, other agents' settings, and their own dotfiles.
+- What's rebuilt or belongs to one sandbox should stay out of it: caches and package stores (`~/.cache`, `~/.npm`, `node_modules`…), Claude Code's per-project chat history (`~/.claude/projects`), `~/drive`, the platform's own files (`~/.onedrop`, `~/.ssh/authorized_keys`, Codex's ChatGPT sign-in, skills the project installs), and files over 100 MB.
+- When the same file changed in two sandboxes, the newest change should win, with no conflicted copies; a file's permissions (e.g. a private key's) should be kept.
+- User should be able to choose, per project, what of their home folder it gets: all of it (the default), only some top-level items they pick, or none, under Tools → Setup → Home folder. Only the project's owner can change it. Turning it off, or leaving an item out, removes those files from the project's sandboxes.
+- User should see a warning there naming anyone else who can open the project (the organization's owners and admins), because they could read what's in their home folder from its Shell or code.
+- User should be able to see what's in their home folder, with sizes, in Settings → Home folder, and delete items from it (gone from every sandbox).
+- Home counts toward the organization's Drive limit, and isn't shown in Drive or synced to computers.
 
 ## APPS-001: An Apps page for the organization's apps
 

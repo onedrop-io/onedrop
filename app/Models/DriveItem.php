@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property int $size
  * @property string|null $mime_type
  * @property string|null $sha256
+ * @property int|null $mode Its permission bits, kept for Home (DRIVE-005)
  * @property string|null $blob Where its contents are on Drive's disk
  * @property int $revision The Drive revision of its latest change, which sandboxes follow (DRIVE-003)
  * @property int|null $created_by
@@ -35,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['organization_id', 'space', 'user_id', 'group_id', 'parent_id', 'name', 'is_folder', 'size', 'mime_type', 'sha256', 'blob', 'revision', 'created_by', 'updated_by', 'trashed_at', 'trashed_by'])]
+#[Fillable(['organization_id', 'space', 'user_id', 'group_id', 'parent_id', 'name', 'is_folder', 'size', 'mime_type', 'sha256', 'mode', 'blob', 'revision', 'created_by', 'updated_by', 'trashed_at', 'trashed_by'])]
 class DriveItem extends Model
 {
     /**
@@ -50,6 +51,7 @@ class DriveItem extends Model
             'is_folder' => 'boolean',
             'size' => 'integer',
             'revision' => 'integer',
+            'mode' => 'integer',
             'trashed_at' => 'datetime',
         ];
     }

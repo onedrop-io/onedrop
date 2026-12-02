@@ -1,0 +1,48 @@
+---
+title: 'Home folder'
+description: 'Your home folder (~) follows you into every project and task you own, so you sign in to Claude once and bring your settings and dotfiles along.'
+---
+
+Every project and every task runs in its own sandbox. Your **home folder** (`~` in the Shell) goes with you into all of them: a Claude sign-in, Claude Code's settings, MCP servers, skills and commands, other agents' settings, `~/.gitconfig` and your own dotfiles are the same in every project and task you own.
+
+Sign in to Claude in one project, then start a task: the task is already signed in.
+
+## How it stays in step
+
+Your home folder is kept once per organization, and each sandbox syncs it both ways, like [Drive](/guides/drive):
+
+- A change in one sandbox reaches your other projects and tasks within seconds while they're in use, and as soon as a sleeping one wakes.
+- When the same file changed in two sandboxes, the newest change wins. There are no conflicted copies.
+- Files keep their permissions, so a private key stays private (`0600`) and a script stays executable.
+- Deleting a file in one sandbox deletes it in the others.
+
+Some things stay in each sandbox and never sync:
+
+- Caches and package stores: `~/.cache`, `~/.npm`, `node_modules`, `~/.cargo/registry`, `~/.rustup`, Go and Gradle caches and similar.
+- Chat history: Claude Code's `~/.claude/projects` and Codex's sessions, since each sandbox picks up its own conversations.
+- OneDrop's own files: `~/drive`, `~/.onedrop`, `~/.ssh/authorized_keys`, Codex's ChatGPT sign-in and the skills a project installs.
+- Files over 100 MB.
+
+Your home folder counts toward your organization's [Drive](/guides/drive) space. It isn't shown in Drive, and your [computer](/guides/computer) keeps its own home.
+
+## Choose what a project gets
+
+Open **Tools → Home folder** in a project:
+
+| Choice        | What the project's sandboxes get                                                              |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| **All of it** | Your whole home folder. This is the default.                                                  |
+| **Only some** | Only the top-level items you tick, such as `.claude` for the Claude sign-in or `.gitconfig`.  |
+| **None**      | A fresh home folder. You sign in to Claude in this project separately.                        |
+
+Switching to **Only some** or **None** removes the files your home folder put in the project's sandboxes. Files you changed there since, and everything else in `~`, stay. Only the project's owner can change this.
+
+<Warning>
+  Your organization's owners and admins can open any project, its Shell included, so they could read what a project gets of your home folder, like your Claude sign-in. **Tools → Home folder** names them. Choose **None** or **Only some** for a project if that matters.
+</Warning>
+
+## See and clean up your home folder
+
+**Settings → Home folder** lists what's at the top of your home folder, with sizes. **Delete** removes an item from your home folder and from every sandbox.
+
+Disconnecting Claude in **Settings → AI** deletes the Claude sign-in from your home folder and signs Claude Code out in your running sandboxes.

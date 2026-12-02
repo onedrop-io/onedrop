@@ -13,6 +13,7 @@ use Aws\S3\S3Client;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -323,11 +324,14 @@ class Drive
     /**
      * Finish an upload as the file $name in a folder (or at the top): a new file, or a new version of $replacing. When
      * the name is taken by another file, the upload replaces it unless $keepBoth; a version based on an older revision
-     * than the file's (changed somewhere else meanwhile) is kept beside it as a conflicted copy (DRIVE-003).
+     * than the file's (changed somewhere else meanwhile) is kept beside it as a conflicted copy (DRIVE-003), except in Home,
+     * where the newest wins (DRIVE-005): $modifiedMs (when the sandbox's copy last changed) is kept as the file's time,
+     * and a version older than the one there is turned down, which is returned unchanged. $mode keeps a file's
+     * permissions (Home).
      *
      * @throws DriveException
      */
-    public function finishUpload(string $token, DriveSpace $space, ?DriveItem $parent, string $name, ?User $actor, ?DriveItem $replacing = null, ?int $baseRevision = null, ?string $sha256 = null, bool $keepBoth = false): DriveItem
+    public function finishUpload(string $token, DriveSpace $space, ?DriveItem $parent, string $name, ?User $actor, ?DriveItem $replacing = null, ?int $baseRevision = null, ?string $sha256 = null, bool $keepBoth = false, ?int $mode = null, ?int $modifiedMs = null): DriveItem
     {
         $upload = $this->upload($token);
         $name = $this->cleanName($name);
@@ -343,14 +347,28 @@ class Drive
 
         $old = null;
 
-        $item = DB::transaction(function () use ($upload, $space, $parent, $name, $actor, $replacing, $baseRevision, $sha256, $keepBoth, &$old) {
+        $mode = $mode !== null && $mode >= 0 && $mode <= 0o7777 ? $mode : null;
+
+        $home = $space->kind === DriveSpaceKind::Home;
+        $modifiedAt = $home && $modifiedMs !== null ? Carbon::createFromTimestampMs(min($modifiedMs, now()->getTimestampMs())) : null;
+        $stale = false;
+
+        $item = DB::transaction(function () use ($upload, $space, $parent, $name, $actor, $replacing, $baseRevision, $sha256, $keepBoth, $mode, $home, $modifiedAt, &$old, &$stale) {
             $target = $replacing ?? $this->sibling($space, $parent, $name);
+
+            // In Home, a version older than one saved meanwhile from another sandbox loses (DRIVE-005).
+            if ($home && $modifiedAt && $target && ! $target->is_folder && $target->trashed_at === null
+                && $baseRevision !== null && $target->revision !== $baseRevision && $target->updated_at?->gt($modifiedAt)) {
+                $stale = true;
+
+                return $target;
+            }
 
             if ($target?->is_folder || ($target && $keepBoth) || ($target && $target->trashed_at !== null)) {
                 $target = null;
                 $name = $this->freeName($space, $parent, $name);
-            } elseif ($target && $baseRevision !== null && $target->revision !== $baseRevision) {
-                // Changed somewhere else since this version was based on it: keep both.
+            } elseif ($target && $baseRevision !== null && $target->revision !== $baseRevision && $space->kind !== DriveSpaceKind::Home) {
+                // Changed somewhere else since this version was based on it: keep both. In Home the newest wins (DRIVE-005).
                 $target = null;
                 $name = $this->freeName($space, $parent, $this->conflictName($name));
             }
@@ -361,6 +379,7 @@ class Drive
                 'size' => $upload['size'],
                 'mime_type' => $this->mimeType($name),
                 'sha256' => $sha256,
+                'mode' => $mode,
                 'blob' => $upload['blob'],
                 'revision' => $this->nextRevision(),
                 'updated_by' => $actor?->id,
@@ -368,20 +387,33 @@ class Drive
 
             if ($target) {
                 $old = $target->blob;
-                $target->update($columns);
-
-                return $target;
+                $target->fill($columns);
+            } else {
+                $target = new DriveItem([
+                    ...$this->placeColumns($space),
+                    ...$columns,
+                    'is_folder' => false,
+                    'parent_id' => $parent?->id,
+                    'name' => $name,
+                    'created_by' => $actor?->id,
+                ]);
             }
 
-            return DriveItem::create([
-                ...$this->placeColumns($space),
-                ...$columns,
-                'is_folder' => false,
-                'parent_id' => $parent?->id,
-                'name' => $name,
-                'created_by' => $actor?->id,
-            ]);
+            // Home keeps when the sandbox's copy changed, for the newest to win (DRIVE-005).
+            if ($modifiedAt) {
+                $target->forceFill(['updated_at' => $modifiedAt]);
+            }
+
+            $target->save();
+
+            return $target;
         });
+
+        if ($stale) {
+            $this->disk()->delete($upload['blob']);
+
+            return $item;
+        }
 
         if ($old !== null && $old !== $item->blob) {
             $this->disk()->delete($old);

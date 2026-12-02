@@ -87,7 +87,11 @@
                     },
                     {
                         "group": "Computer and Drive",
-                        "pages": ["guides/computer", "guides/drive"]
+                        "pages": [
+                            "guides/computer",
+                            "guides/drive",
+                            "guides/home-folder"
+                        ]
                     },
                     {
                         "group": "Your team",

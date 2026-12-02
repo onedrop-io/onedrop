@@ -7,9 +7,15 @@
 // an unused sandbox can go to sleep (SBX-007); it asks once on waking. Changes made here are sent at once. A file
 // changed in both places is kept twice: the local one as "<name> (conflict <date>)".
 //
+// It also starts a second copy of itself in home mode (ONEDROP_DRIVE_MODE=home), which keeps the sandbox user's home
+// folder in step with its project owner's Home (DRIVE-005) over the same API at /home-sync/: the place is the home
+// itself, minus caches and what belongs to this sandbox (HOME_SKIPPED), limited to the top-level items the project gets
+// (the place's `only`). There the newest change wins, with no conflicted copies, and files keep their permissions.
+//
 // Env: ONEDROP_DRIVE_URL (the sandbox's sync address), ONEDROP_DRIVE_TOKEN, ONEDROP_DRIVE_DIR.
 import { createHash } from 'node:crypto';
 import {
+    chmodSync,
     closeSync,
     createReadStream,
     existsSync,
@@ -20,19 +26,31 @@ import {
     readFileSync,
     readSync,
     renameSync,
+    rmdirSync,
     rmSync,
     statSync,
     writeFileSync,
 } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { basename, dirname, join, sep } from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const BASE = String(process.env.ONEDROP_DRIVE_URL || '').replace(/\/+$/, '');
+const HOME_MODE = process.env.ONEDROP_DRIVE_MODE === 'home';
+const DRIVE_BASE = String(process.env.ONEDROP_DRIVE_URL || '').replace(
+    /\/+$/,
+    '',
+);
+const BASE = HOME_MODE
+    ? DRIVE_BASE.replace('/drive-sync/', '/home-sync/')
+    : DRIVE_BASE;
 const TOKEN = process.env.ONEDROP_DRIVE_TOKEN || '';
-const ROOT = process.env.ONEDROP_DRIVE_DIR || '/home/sandbox/drive';
 const HOME = process.env.HOME || '/home/sandbox';
-const STATE_FILE = `${HOME}/.onedrop/drive-${createHash('sha256').update(BASE).digest('hex').slice(0, 12)}.json`;
+const DRIVE_ROOT = process.env.ONEDROP_DRIVE_DIR || '/home/sandbox/drive';
+const ROOT = HOME_MODE ? HOME : DRIVE_ROOT;
+const STATE_FILE = `${HOME}/.onedrop/${HOME_MODE ? 'home' : 'drive'}-${createHash('sha256').update(BASE).digest('hex').slice(0, 12)}.json`;
+const HOME_PID_FILE = '/tmp/onedrop-home-sync.pid';
+const HOME_LOG = '/tmp/onedrop-home.log';
 const ACTIVE_FILE = '/tmp/onedrop-active';
 // A cloud sandbox reaching a local install goes through its dev tunnel, whose address changes when it restarts; the
 // platform writes the current one to this file (SBX-015), and it replaces the address's origin.
@@ -64,6 +82,48 @@ const IGNORED = [
     /^\.DS_Store$/,
     /^Thumbs\.db$/,
 ];
+// Home's files over this size stay in their sandbox.
+const HOME_MAX_BYTES = 100 * 1024 * 1024;
+// What Home leaves out (DRIVE-005), by path from the home folder: what's rebuilt (caches, package stores), what belongs
+// to this sandbox (Claude Code's and Codex's chat history, the platform's own files), and Drive's own folder.
+const HOME_SKIPPED = [
+    'drive',
+    '.onedrop',
+    '.onedrop-env',
+    '.cache',
+    '.npm',
+    '.pnpm-store',
+    '.bun/install/cache',
+    '.yarn/berry/cache',
+    '.cargo/registry',
+    '.cargo/git',
+    '.rustup',
+    'go/pkg',
+    '.gradle/caches',
+    '.m2/repository',
+    '.composer/cache',
+    '.local/share/pnpm',
+    '.local/share/Trash',
+    '.local/share/opencode/storage',
+    '.local/share/opencode/log',
+    '.local/share/opencode/snapshot',
+    '.vscode-server',
+    '.cursor-server',
+    '.ssh/authorized_keys',
+    '.claude/projects',
+    '.claude/shell-snapshots',
+    '.claude/debug',
+    '.claude/todos',
+    '.claude/statsig',
+    '.claude/ide',
+    '.codex/auth.json',
+    '.codex/sessions',
+    '.codex/log',
+];
+// Skipped wherever they are.
+const HOME_SKIPPED_NAMES = new Set(['node_modules', '__pycache__']);
+// The skills the project installs into the agent's folders (SKILL-004) are listed here; they're the project's, not Home's.
+const SKILLS_MANIFEST = `${HOME}/.onedrop/skills/installed.json`;
 
 if (!BASE || !TOKEN) {
     console.error(
@@ -226,8 +286,14 @@ async function updatePlaces(places) {
 
     for (const gone of before.values()) {
         log('no longer kept here:', gone.dir);
-        rmSync(join(ROOT, gone.dir), { recursive: true, force: true });
-        forget(gone.dir);
+
+        if (HOME_MODE) {
+            // The place is the home folder itself: only what Home put there goes.
+            removeSynced();
+        } else {
+            rmSync(join(ROOT, gone.dir), { recursive: true, force: true });
+            forget(gone.dir);
+        }
 
         for (const [id, item] of Object.entries(state.items)) {
             if (item.space === gone.key) {
@@ -274,7 +340,7 @@ function desired() {
     for (const item of Object.values(state.items)) {
         const path = pathOf(item);
 
-        if (path) {
+        if (path && homeKeeps(path)) {
             paths.set(path, item);
         }
     }
@@ -308,8 +374,20 @@ function scan() {
 
             const path = join(dir, entry.name);
 
+            if (!homeKeeps(path)) {
+                continue;
+            }
+
             try {
                 const stats = lstatSync(join(ROOT, path));
+
+                // Sockets, pipes and devices aren't files to keep; nor are Home's very large files.
+                if (
+                    (!stats.isDirectory() && !stats.isFile()) ||
+                    (HOME_MODE && stats.isFile() && stats.size > HOME_MAX_BYTES)
+                ) {
+                    continue;
+                }
 
                 found.set(path, {
                     folder: stats.isDirectory(),
@@ -326,6 +404,10 @@ function scan() {
             }
         }
     };
+
+    if (HOME_MODE) {
+        loadProjectSkills();
+    }
 
     for (const place of state.places) {
         mkdirSync(join(ROOT, place.dir), { recursive: true });
@@ -375,6 +457,82 @@ function rebase(from, to) {
     }
 }
 
+/** The skills the project installed (SKILLS_MANIFEST), as paths from the home folder. */
+let projectSkills = new Set();
+
+function loadProjectSkills() {
+    try {
+        projectSkills = new Set(
+            Object.keys(JSON.parse(readFileSync(SKILLS_MANIFEST, 'utf8')))
+                .filter((path) => path.startsWith(`${HOME}${sep}`))
+                .map((path) => path.slice(HOME.length + 1)),
+        );
+    } catch {
+        projectSkills = new Set();
+    }
+}
+
+function within(path, prefix) {
+    return path === prefix || path.startsWith(`${prefix}${sep}`);
+}
+
+/** Whether a path (from the home folder) is Home's: not skipped, and in the top-level items the project gets. */
+function homeKeeps(path) {
+    if (!HOME_MODE) {
+        return true;
+    }
+
+    const parts = path.split(sep);
+    const only = state.places[0]?.only;
+
+    return (
+        !(Array.isArray(only) && !only.includes(parts[0])) &&
+        !parts.some((part) => HOME_SKIPPED_NAMES.has(part)) &&
+        !HOME_SKIPPED.some((skipped) => within(path, skipped)) &&
+        ![...projectSkills].some((skill) => within(path, skill))
+    );
+}
+
+/**
+ * Home only: take away what was synced at a path and under it (everything with no path), deepest first, but only
+ * files unchanged since and folders left empty; never anything else in the home folder.
+ */
+function removeSynced(prefix = null) {
+    const entries = Object.entries(state.synced)
+        .filter(([path]) => prefix === null || within(path, prefix))
+        .sort(([a], [b]) => b.length - a.length);
+
+    for (const [path, known] of entries) {
+        const full = join(ROOT, path);
+
+        try {
+            const stats = lstatSync(full);
+
+            if (known.folder) {
+                if (stats.isDirectory()) {
+                    rmdirSync(full);
+                }
+            } else if (
+                stats.isFile() &&
+                unchanged(
+                    { folder: false, size: stats.size, mtimeMs: stats.mtimeMs },
+                    known,
+                )
+            ) {
+                rmSync(full, { force: true });
+            }
+        } catch {
+            // Gone already, or a folder with something else in it: left as it is.
+        }
+
+        delete state.synced[path];
+    }
+
+    if (entries.length > 0) {
+        log('removed', prefix ?? 'the home folder');
+    }
+}
+
 /** The place and folder a path is in: {space, parent_id, name}, or null when its folder isn't in Drive (yet). */
 function locate(path, remote) {
     const parentPath = dirname(path);
@@ -386,7 +544,7 @@ function locate(path, remote) {
         return {
             space: place.key,
             parent_id: null,
-            name: path.slice(parentPath.length + 1),
+            name: basename(path),
         };
     }
 
@@ -396,7 +554,7 @@ function locate(path, remote) {
         ? {
               space: parent.space,
               parent_id: parent.id,
-              name: path.slice(parentPath.length + 1),
+              name: basename(path),
           }
         : null;
 }
@@ -439,7 +597,15 @@ async function download(path, item) {
 
     mkdirSync(dirname(target), { recursive: true });
     const response = await api('GET', `/items/${item.id}/content`);
-    writeFileSync(temp, Buffer.from(await response.arrayBuffer()));
+    // Home's files keep their permissions (a key's 0600), and are never readable by others meanwhile.
+    writeFileSync(temp, Buffer.from(await response.arrayBuffer()), {
+        mode: HOME_MODE ? 0o600 : 0o666,
+    });
+
+    if (HOME_MODE && item.mode !== null && item.mode !== undefined) {
+        chmodSync(temp, item.mode);
+    }
+
     renameSync(temp, target);
     record(path, item);
     log('got', path);
@@ -478,6 +644,12 @@ async function upload(path, here, place, existing) {
                 upload: token,
                 ...place,
                 sha256: hash,
+                ...(HOME_MODE
+                    ? {
+                          mode: statSync(join(ROOT, path)).mode & 0o7777,
+                          modified: Math.floor(here.mtimeMs),
+                      }
+                    : {}),
                 ...(existing
                     ? { item_id: existing.id, base_revision: existing.revision }
                     : {}),
@@ -486,6 +658,14 @@ async function upload(path, here, place, existing) {
     ).json();
 
     remember(item);
+
+    // Home turned it down: another sandbox saved a newer version meanwhile, which replaces this one (DRIVE-005).
+    if (HOME_MODE && item.sha256 && item.sha256 !== hash) {
+        log('newer in Home:', path);
+        await download(path, item);
+
+        return;
+    }
 
     const saved = join(dirname(path), item.name);
 
@@ -497,6 +677,23 @@ async function upload(path, here, place, existing) {
 
     record(saved, item);
     log('sent', saved);
+}
+
+/** Home only: when this sandbox's copy is newer than Home's, send it over Home's and say so (the newest wins). */
+async function keptHere(path, current, item, remote) {
+    const place = locate(path, remote);
+
+    if (!place || current.mtimeMs <= (item.modified ?? 0)) {
+        return false;
+    }
+
+    await upload(path, current, place, {
+        id: item.id,
+        revision: item.revision,
+    });
+    lastChangeHere = Date.now();
+
+    return true;
 }
 
 /** One pass: Drive's changes reach here, then this sandbox's changes reach Drive. */
@@ -544,6 +741,24 @@ async function reconcile() {
         }
 
         const current = here.get(path);
+
+        if (HOME_MODE) {
+            // Deleted in Home, or no longer Home's here: only what Home put there and nobody changed since goes.
+            if (!homeKeeps(path) || !current || unchanged(current, known)) {
+                removeSynced(path);
+
+                for (const other of here.keys()) {
+                    if (within(other, path) && !existsSync(join(ROOT, other))) {
+                        here.delete(other);
+                    }
+                }
+            } else {
+                // Changed here: sent again below as a new file.
+                delete state.synced[path];
+            }
+
+            continue;
+        }
 
         if (current && unchanged(current, known)) {
             if (known.folder) {
@@ -631,11 +846,18 @@ async function reconcile() {
                     }
 
                     if (!unchanged(current, known)) {
-                        // Changed in both places: keep this one beside Drive's.
-                        renameSync(
-                            join(ROOT, path),
-                            join(ROOT, conflictPath(path)),
-                        );
+                        if (HOME_MODE) {
+                            // Changed in both places: in Home the newest wins.
+                            if (await keptHere(path, current, item, remote)) {
+                                continue;
+                            }
+                        } else {
+                            // Changed in both places: keep this one beside Drive's.
+                            renameSync(
+                                join(ROOT, path),
+                                join(ROOT, conflictPath(path)),
+                            );
+                        }
                     }
 
                     await download(path, item);
@@ -652,6 +874,14 @@ async function reconcile() {
                     (await sha256(path)) === item.sha256
                 ) {
                     record(path, item);
+                } else if (HOME_MODE) {
+                    // In Home, the one there wins, unless this one was changed since the daemon started and later.
+                    if (
+                        current.mtimeMs <= STARTED ||
+                        !(await keptHere(path, current, item, remote))
+                    ) {
+                        await download(path, item);
+                    }
                 } else {
                     renameSync(
                         join(ROOT, path),
@@ -781,6 +1011,12 @@ async function reconcile() {
             continue;
         }
 
+        // In Home, something still there but no longer kept (skipped, too large, left out) isn't deleted: Home keeps it.
+        if (HOME_MODE && (!homeKeeps(path) || existsSync(join(ROOT, path)))) {
+            forget(path);
+            continue;
+        }
+
         try {
             if (byId.get(known.id) === path) {
                 await api('DELETE', `/items/${known.id}`);
@@ -840,10 +1076,62 @@ function inUse() {
     }
 }
 
+const STARTED = Date.now();
+const PARENT = process.ppid;
+
+/** Drive mode starts the home daemon (DRIVE-005) and starts it again if it stops; not on a computer (CMP-001). */
+function startHomeSync() {
+    if (
+        HOME_MODE ||
+        !DRIVE_BASE.includes('/drive-sync/') ||
+        process.env.ONEDROP_DESKTOP === '1'
+    ) {
+        return;
+    }
+
+    try {
+        // One left by an earlier Drive daemon.
+        const old = Number(readFileSync(HOME_PID_FILE, 'utf8'));
+
+        if (old > 0 && old !== process.pid) {
+            process.kill(old, 'SIGTERM');
+        }
+    } catch {
+        // None.
+    }
+
+    const run = () => {
+        const out = openSync(HOME_LOG, 'a');
+        const child = spawn(
+            process.execPath,
+            [fileURLToPath(import.meta.url)],
+            {
+                env: { ...process.env, ONEDROP_DRIVE_MODE: 'home' },
+                stdio: ['ignore', out, out],
+            },
+        );
+
+        closeSync(out);
+        child.on('exit', () => setTimeout(run, 5000));
+    };
+
+    run();
+}
+
+if (HOME_MODE) {
+    writeFileSync(HOME_PID_FILE, String(process.pid));
+}
+
 mkdirSync(ROOT, { recursive: true });
-log('keeping Drive in', ROOT);
+log(HOME_MODE ? 'keeping Home in' : 'keeping Drive in', ROOT);
+startHomeSync();
 
 for (;;) {
+    // The Drive daemon that started this one has stopped (start.sh starts a new one, which starts its own).
+    if (HOME_MODE && process.ppid !== PARENT) {
+        process.exit(0);
+    }
+
     const now = Date.now();
     // A long gap means the sandbox slept: look once on waking.
     const woke = now - lastLoop > 30_000;

@@ -25,6 +25,7 @@ use App\Http\Controllers\GitHubWebhookController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupMemberController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\HomeSyncController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\JoinOrganizationController;
@@ -50,6 +51,7 @@ use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\ProjectFlagController;
 use App\Http\Controllers\ProjectGitController;
 use App\Http\Controllers\ProjectGrowthController;
+use App\Http\Controllers\ProjectHomeFolderController;
 use App\Http\Controllers\ProjectHostingController;
 use App\Http\Controllers\ProjectIconController;
 use App\Http\Controllers\ProjectLogController;
@@ -73,9 +75,9 @@ use App\Http\Controllers\SandboxEventController;
 use App\Http\Controllers\SandboxGatewayController;
 use App\Http\Controllers\SandboxGitController;
 use App\Http\Controllers\SandboxKeepAwakeController;
+use App\Http\Controllers\SandboxRetryController;
 use App\Http\Controllers\SandboxWorkController;
 use App\Http\Controllers\ShareController;
-use App\Http\Controllers\SandboxRetryController;
 use App\Http\Controllers\SkillController;
 use App\Http\Controllers\SocialLoginController;
 use App\Http\Controllers\SshKeyController;
@@ -193,6 +195,22 @@ Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, Pr
         Route::get('items/{item}/content', [DriveSyncController::class, 'content'])->whereNumber('item')->name('drive-sync.items.content');
     });
 
+// The same API for the second Drive daemon, which keeps the sandbox's home folder in step with its owner's Home
+// (DRIVE-005); its own rate limit, since a first sync sends a whole home folder.
+Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class, HandleInertiaRequests::class])
+    ->middleware('throttle:1200,1,home-sync')
+    ->prefix('home-sync/{sandbox}')
+    ->group(function () {
+        Route::get('/', [HomeSyncController::class, 'state'])->name('home-sync.state');
+        Route::post('folders', [HomeSyncController::class, 'folder'])->name('home-sync.folders');
+        Route::post('uploads', [HomeSyncController::class, 'startUpload'])->name('home-sync.uploads');
+        Route::put('uploads/parts/{part}', [HomeSyncController::class, 'uploadPart'])->whereNumber('part')->name('home-sync.uploads.part');
+        Route::post('files', [HomeSyncController::class, 'file'])->name('home-sync.files');
+        Route::patch('items/{item}', [HomeSyncController::class, 'update'])->whereNumber('item')->name('home-sync.items.update');
+        Route::delete('items/{item}', [HomeSyncController::class, 'destroy'])->whereNumber('item')->name('home-sync.items.destroy');
+        Route::get('items/{item}/content', [HomeSyncController::class, 'content'])->whereNumber('item')->name('home-sync.items.content');
+    });
+
 // Called by `ask` in a sandbox's shell (SBX-012); the sandbox gets this signed address when it's created.
 Route::get('sandbox-ai/{sandbox}', [SandboxAiController::class, 'show'])
     ->middleware(['signed:relative', 'throttle:30,1'])
@@ -265,6 +283,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('projects/{project}/services/{name}/logs', [ProjectServiceController::class, 'logs'])->name('projects.services.logs');
         Route::put('projects/{project}/services/{name}', [ProjectServiceController::class, 'update'])->name('projects.services.update');
         Route::post('projects/{project}/sandbox/retry', [SandboxRetryController::class, 'store'])->name('projects.sandbox.retry');
+        Route::get('projects/{project}/home-folder', [ProjectHomeFolderController::class, 'show'])->name('projects.home-folder.show');
+        Route::patch('projects/{project}/home-folder', [ProjectHomeFolderController::class, 'update'])->name('projects.home-folder.update');
         Route::get('projects/{project}/requirements', [ProjectRequirementsController::class, 'show'])->name('projects.requirements.show');
         Route::patch('projects/{project}/requirements', [ProjectRequirementsController::class, 'update'])->name('projects.requirements.update');
         Route::get('projects/{project}/tests', [ProjectTestController::class, 'index'])->name('projects.tests.index');

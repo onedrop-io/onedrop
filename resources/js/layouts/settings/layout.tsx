@@ -8,6 +8,7 @@ import {
     CloudUpload,
     DatabaseBackup,
     Globe,
+    House,
     KeyRound,
     Monitor,
     Palette,
@@ -44,6 +45,7 @@ import { index as aiSettings } from '@/routes/agent-connections';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as desktopDevices } from '@/routes/desktop-devices';
 import { index as groupsIndex } from '@/routes/groups';
+import { index as homeFolder } from '@/routes/home-folder';
 import { edit as editOrganization } from '@/routes/organizations';
 import { index as organizationHosting } from '@/routes/organizations/hosting';
 import { index as organizationMembers } from '@/routes/organizations/members';
@@ -69,6 +71,7 @@ const accountSection: NavSection = {
         { title: 'AI', href: aiSettings(), icon: Sparkles },
         { title: 'Appearance', href: editAppearance(), icon: Palette },
         { title: 'Notifications', href: editNotifications(), icon: Bell },
+        { title: 'Home folder', href: homeFolder(), icon: House },
         { title: 'Desktop app', href: desktopDevices(), icon: Monitor },
     ],
 };

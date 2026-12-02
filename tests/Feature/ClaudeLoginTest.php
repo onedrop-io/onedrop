@@ -11,12 +11,15 @@ use App\Models\AgentConnection;
 use App\Models\Project;
 use App\Models\Sandbox;
 use App\Models\User;
+use App\Sandbox\Drive\Drive;
+use App\Sandbox\Drive\HomeSync;
 use App\Sandbox\ExecResult;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxProvider;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     $this->provider = new FakeSandboxProvider;
@@ -123,13 +126,16 @@ test('only the owner can pick the chat back up', function () {
         ->assertForbidden();
 })->group('AI-005');
 
-test('every sandbox of the user gets the same Claude sign-in folder', function () {
+test('every sandbox of the user syncs their home folder, which carries the Claude sign-in', function () {
     $other = Project::factory()->for($this->user)->create();
 
     CreateSandbox::dispatchSync($other);
 
-    expect(collect($this->provider->created)->last()->claudeLoginKey)->toBe("user-{$this->user->id}");
-})->group('AI-005');
+    $sandbox = $other->fresh()->sandbox;
+
+    expect(collect($this->provider->created)->last()->env)->toHaveKey('ONEDROP_DRIVE_URL')
+        ->and(app(HomeSync::class)->placeFor($sandbox)['space']->userId)->toBe($this->user->id);
+})->group('AI-005', 'DRIVE-005');
 
 test('the workspace offers Claude Code\'s own sign-in in the Shell tab', function (string $shellUrl, string $loginUrl) {
     $this->sandbox->update(['shell_url' => $shellUrl]);
@@ -153,21 +159,27 @@ test('the workspace tells the chat when a message is waiting for a Claude sign-i
         ->assertInertia(fn ($page) => $page->where('project.waiting_for_sign_in', $waiting));
 })->with(['waiting' => true, 'not waiting' => false])->group('AI-005');
 
-test('signing out logs Claude Code out in the user\'s running sandboxes and empties their sign-in folder', function () {
-    $root = storageRoot();
-    config(['sandbox.providers.docker.storage_path' => $root]);
-    mkdir("{$root}/user-{$this->user->id}/claude/backups", 0755, true);
-    file_put_contents("{$root}/user-{$this->user->id}/claude/.credentials.json", '{}');
+test('signing out logs Claude Code out in the user\'s running sandboxes and deletes the sign-in from their home folder', function () {
+    Storage::fake('local');
+    $home = app(HomeSync::class);
+    $space = $home->space($this->user, $this->user->currentOrganization());
+    $drive = app(Drive::class);
+    $claude = $drive->createFolder($space, null, '.claude', null);
+    $upload = $drive->startUpload($this->user->currentOrganization(), 2);
+    $drive->receivePart($upload, 0, '{}');
+    $credentials = $drive->finishUpload($upload, $space, $claude, '.credentials.json', null);
+    $upload = $drive->startUpload($this->user->currentOrganization(), 2);
+    $drive->receivePart($upload, 0, '{}');
+    $settings = $drive->finishUpload($upload, $space, $claude, 'settings.json', null);
     Sandbox::factory()->for(Project::factory())->create(['external_id' => 'someone-else']);
     Sandbox::factory()->for(Project::factory()->for($this->user))->create(['external_id' => 'paused', 'status' => SandboxStatus::Paused]);
 
-    (new SignOutOfClaude($this->user->id))->handle($this->provider);
+    (new SignOutOfClaude($this->user->id))->handle($this->provider, $home);
 
     expect($this->provider->executed)->toBe([['id' => 'ctr-1', 'command' => ['claude', 'auth', 'logout'], 'env' => [], 'detach' => false, 'root' => false]])
-        // Kept, so the sandboxes that have it mounted can still save the next sign-in.
-        ->and(is_dir("{$root}/user-{$this->user->id}/claude"))->toBeTrue()
-        ->and(glob("{$root}/user-{$this->user->id}/claude/{,.}[!.]*", GLOB_BRACE))->toBe([]);
-})->group('AI-005');
+        ->and($credentials->fresh()->trashed_at)->not->toBeNull()
+        ->and($settings->fresh()->trashed_at)->toBeNull();
+})->group('AI-005', 'DRIVE-005');
 
 test('tests never sign the developer out of their real Claude login', function () {
     expect(config('sandbox.providers.docker.storage_path'))

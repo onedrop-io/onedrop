@@ -50,6 +50,8 @@ class SandboxTools
         'inspector.js' => 'node /opt/onedrop/host-proxy.mjs',
         'preview-frame.mjs' => 'node /opt/onedrop/host-proxy.mjs',
         'file-watcher.mjs' => 'node /opt/onedrop/file-watcher.mjs',
+        // The Drive daemon and the home one it starts (DRIVE-005).
+        'drive.mjs' => 'node /opt/onedrop/drive.mjs',
         'sshd_config' => 'sshd -D -e -f /opt/onedrop/sshd_config',
     ];
 

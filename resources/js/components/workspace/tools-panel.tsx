@@ -9,6 +9,7 @@ import {
     GitBranch,
     GitPullRequest,
     HardDrive,
+    House,
     Image as ImageIcon,
     KeyRound,
     Laptop,
@@ -27,6 +28,7 @@ import ComputerPanel from '@/components/workspace/computer-panel';
 import DatabasePanel from '@/components/workspace/database-panel';
 import DemoPanel from '@/components/workspace/demo-panel';
 import DomainsPanel from '@/components/workspace/domains-panel';
+import HomeFolderPanel from '@/components/workspace/home-folder-panel';
 import HostingManager from '@/components/workspace/hosting-details';
 import DeveloperPanel from '@/components/workspace/developer-panel';
 import FlagsPanel from '@/components/workspace/flags-panel';
@@ -139,6 +141,13 @@ const GROUPS: { label: string; sections: Section[] }[] = [
                 icon: KeyRound,
                 description:
                     'API keys and passwords your app uses, kept out of the code.',
+            },
+            {
+                id: 'home',
+                label: 'Home folder',
+                icon: House,
+                description:
+                    'What of your home folder (~), sign-ins and dotfiles included, this project gets.',
             },
             {
                 id: 'integrations',
@@ -351,6 +360,8 @@ export default function ToolsPanel({
                         />
                     ) : section.id === 'pulls' ? (
                         <PullRequestsPanel projectId={projectId} />
+                    ) : section.id === 'home' ? (
+                        <HomeFolderPanel projectId={projectId} />
                     ) : section.id === 'icon' ? (
                         <IconPanel projectId={projectId} running={running} />
                     ) : section.id === 'developer' ? (

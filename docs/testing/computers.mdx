@@ -73,3 +73,42 @@ Test with each agent (OpenCode, Claude Code, Codex).
 1. Close every tab on a project and on the computer.
 
 - [ ] Both sandboxes are asleep about two minutes after their last use (Settings → Sandboxes, or `docker ps --filter status=paused`), even though Drive is synced.
+
+## Home folder (DRIVE-005)
+
+Test on Docker and on a cloud provider (E2B or Runtime), with a Claude subscription connected. Existing sandboxes pick up the new `drive.mjs` once their project sits unused for 10 minutes, or right away with `php artisan sandbox:update`; a Docker sandbox that still mounts the old shared Claude folder is recreated (files kept) and signs in again once.
+
+### One sign-in everywhere
+
+1. In a project, sign in to Claude (**Sign in to Claude** above the chat box).
+2. Start a task that makes a fresh clone of a branch, and send it a message.
+
+- [ ] The task's agent runs on Claude without asking to sign in.
+- [ ] In the task's Shell, `ls -la ~/.claude/.credentials.json` shows `-rw-------`.
+- [ ] **Settings → Home folder** lists `.claude` (and `.claude.json`) with sizes; `.cache`, `drive` and `.onedrop` aren't listed.
+- [ ] `ls ~/.claude/projects` in the task shows only the task's own conversations, not Main's.
+
+### Changes travel; the newest wins
+
+1. In Main's Shell: `echo 'alias ll="ls -la"' >> ~/.bashrc`.
+2. Within a few seconds, open a new Shell in the task.
+
+- [ ] `ll` works in the task.
+- [ ] Edit `~/.bashrc` in both Shells within a second or two: both end up with the later edit, and there's no `(conflict …)` file in `~`.
+- [ ] `/tmp/onedrop-home.log` in either sandbox shows `sent`/`got` lines and no errors.
+
+### Choose per project
+
+1. In **Tools → Home folder**, choose **Only some** and tick `.claude`.
+
+- [ ] Within a few seconds `~/.bashrc`'s alias is gone from the project's Shell (back to the image's), while `~/.claude/.credentials.json` stays, and `~/.claude/projects` and `~/.cache` are untouched.
+- [ ] Choose **None**: the Claude sign-in is gone in the project (the chat offers **Sign in to Claude**); your other projects are still signed in.
+- [ ] Choose **All of it**: everything comes back.
+- [ ] As Sam (an admin), open the project's **Tools → Home folder**: the choices are read-only, and as the dev user the warning names Sam.
+
+### Sign out and delete
+
+- [ ] **Settings → Home folder → Delete** on `.claude`: within a few seconds the sign-in is gone in every awake sandbox; chat history (`~/.claude/projects`) stays.
+- [ ] Sign in again, then disconnect Claude in **Settings → AI**: `.credentials.json` is gone from **Settings → Home folder** and the running sandboxes are signed out.
+- [ ] A computer (CMP-001) has no home sync: no `/tmp/onedrop-home.log` there.
+

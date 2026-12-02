@@ -10,6 +10,7 @@ use App\Sandbox\Drive\DriveSpace;
 use App\Sandbox\Drive\DriveSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -29,6 +30,8 @@ class DriveSyncController extends Controller
     {
         $places = $this->authorizeSandbox($request, $sandbox);
         $spaces = $places->pluck('space');
+        // A place's `only` (Home's top-level items) is left out when it keeps everything.
+        $kept = $places->map(fn (array $place) => Arr::except($place, ($place['only'] ?? null) === null ? ['space', 'only'] : ['space']))->values();
 
         if ($request->filled('space')) {
             $space = $this->drive->pick($spaces, (string) $request->query('space')) ?? abort(404);
@@ -36,7 +39,7 @@ class DriveSyncController extends Controller
             $items = $this->drive->listing($space, (int) $request->query('after_id', 0));
 
             return response()->json([
-                'places' => $places->map(fn (array $place) => ['key' => $place['key'], 'dir' => $place['dir']]),
+                'places' => $kept,
                 'items' => $items->map(fn (DriveItem $item) => $this->item($item, $spaces)),
                 'cursor' => $cursor,
                 'more' => $items->count() === 1000,
@@ -46,7 +49,7 @@ class DriveSyncController extends Controller
         $changes = $this->drive->changes($spaces, (int) $request->query('after', 0));
 
         return response()->json([
-            'places' => $places->map(fn (array $place) => ['key' => $place['key'], 'dir' => $place['dir']]),
+            'places' => $kept,
             'items' => $changes['items']->map(fn (DriveItem $item) => $this->item($item, $spaces)),
             'cursor' => $changes['cursor'],
             'more' => $changes['more'],
@@ -104,6 +107,8 @@ class DriveSyncController extends Controller
             'item_id' => ['nullable', 'integer'],
             'base_revision' => ['nullable', 'integer'],
             'sha256' => ['nullable', 'string'],
+            'mode' => ['nullable', 'integer', 'min:0', 'max:4095'],
+            'modified' => ['nullable', 'integer', 'min:0'],
         ]);
         [$space, $parent] = $this->placeOf($spaces, $data);
         $replacing = isset($data['item_id']) ? $this->itemIn($spaces, (int) $data['item_id']) : null;
@@ -114,6 +119,8 @@ class DriveSyncController extends Controller
             // A new file whose name is taken was made at the same time somewhere else: keep both.
             baseRevision: $replacing ? ($data['base_revision'] ?? null) : -1,
             sha256: $data['sha256'] ?? null,
+            mode: isset($data['mode']) ? (int) $data['mode'] : null,
+            modifiedMs: isset($data['modified']) ? (int) $data['modified'] : null,
         ), $spaces));
     }
 
@@ -158,13 +165,23 @@ class DriveSyncController extends Controller
     /**
      * The sandbox's places, when the request has its token.
      *
-     * @return Collection<int, array{key: string, dir: string, space: DriveSpace}>
+     * @return Collection<int, array{key: string, dir: string, only?: list<string>|null, space: DriveSpace}>
      */
     protected function authorizeSandbox(Request $request, Sandbox $sandbox): Collection
     {
         abort_unless(DriveSync::accepts($sandbox, $request->bearerToken()) && $sandbox->project !== null, 403);
 
-        return $this->sync->places($sandbox);
+        return collect($this->places($sandbox));
+    }
+
+    /**
+     * The places the sandbox keeps, each with the folder it goes in (and, for Home, the top-level items it's limited to).
+     *
+     * @return list<array{key: string, dir: string, only?: list<string>|null, space: DriveSpace}>
+     */
+    protected function places(Sandbox $sandbox): array
+    {
+        return array_values($this->sync->places($sandbox)->all());
     }
 
     /**
@@ -215,6 +232,9 @@ class DriveSyncController extends Controller
             'folder' => $item->is_folder,
             'size' => $item->size,
             'sha256' => $item->sha256,
+            'mode' => $item->mode,
+            // When it last changed, in milliseconds, for Home's newest-wins (DRIVE-005).
+            'modified' => $item->updated_at?->getTimestampMs(),
             'revision' => $item->revision,
             'trashed' => $item->trashed_at !== null,
         ];

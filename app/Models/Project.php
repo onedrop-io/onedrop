@@ -7,6 +7,7 @@ use App\Concerns\BroadcastsProjectChanges;
 use App\Enums\AgentHarness;
 use App\Enums\AgentProvider;
 use App\Enums\GitSyncStatus;
+use App\Enums\HomeFolder;
 use App\Enums\ProjectKind;
 use App\Enums\ProjectSort;
 use App\Enums\ProjectStatus;
@@ -83,6 +84,8 @@ use Laravel\Sanctum\PersonalAccessToken;
  * @property-read string|null $last_reply_at When the agent last replied (loaded with withMax, for the sidebar).
  * @property-read bool|null $task_working Whether any of its tasks' agents is running (loaded with withExists, for the sidebar).
  * @property array{count: int, commits: list<array{sha: string, message: string}>}|null $hosting_changes What the sandbox has that the hosted app doesn't yet (HOST-004)
+ * @property HomeFolder $home_folder What of its owner's home folder its sandboxes get (DRIVE-005)
+ * @property list<string>|null $home_items The top-level items of it they get, when only some
  * @property bool $auto_deploy Update the hosted app by itself after a turn that went well (HOST-006)
  * @property bool $commit_turns Whether the agent commits each turn to the branch, or leaves its changes for the user to commit (SCM-003)
  * @property bool $preview_pull_requests Check out every pull request from the repository's own branches as a task, with a preview (GIT-026)
@@ -98,7 +101,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  * @property bool $apps_listed Whether the organization's Apps page lists it once it's published (APPS-003)
  * @property Carbon|null $apps_featured_at When an organization admin featured it on the Apps page (APPS-003)
  */
-#[Fillable(['organization_id', 'kind', 'name', 'prompt', 'status', 'agent_session_id', 'sign_in_retry_message_id', 'agent_harness', 'agent_provider', 'agent_model', 'agent_variant', 'agent_auto', 'publish_status', 'publish_visibility', 'publish_target', 'published_url', 'published_at', 'published_by', 'publish_error', 'publish_login_url', 'publish_waiting_for', 'onedrop_enabled', 'onedrop_client_id', 'onedrop_client_secret', 'onedrop_callback_path', 'onedrop_group_ids', 'pinned_at', 'read_at', 'archived_at', 'sidebar_position', 'backup_commit', 'backed_up_at', 'icon_path', 'icon_mime', 'icon_hash', 'git_remote_url', 'git_remote_username', 'git_remote_token', 'git_sync_status', 'git_sync_error', 'git_synced_at', 'github_installation_id', 'autofix', 'track_requirements', 'turn_outcome', 'hosting_changes', 'auto_deploy', 'commit_turns', 'hosting_sqlite_import', 'hosting_size', 'hosting_platform', 'published_default_url', 'device_id', 'network_hosts', 'agent_commands', 'apps_listed', 'apps_featured_at', 'preview_pull_requests', 'preview_pull_requests_since', 'address_review_comments', 'post_review_replies'])]
+#[Fillable(['organization_id', 'kind', 'name', 'prompt', 'status', 'agent_session_id', 'sign_in_retry_message_id', 'agent_harness', 'agent_provider', 'agent_model', 'agent_variant', 'agent_auto', 'publish_status', 'publish_visibility', 'publish_target', 'published_url', 'published_at', 'published_by', 'publish_error', 'publish_login_url', 'publish_waiting_for', 'onedrop_enabled', 'onedrop_client_id', 'onedrop_client_secret', 'onedrop_callback_path', 'onedrop_group_ids', 'pinned_at', 'read_at', 'archived_at', 'sidebar_position', 'backup_commit', 'backed_up_at', 'icon_path', 'icon_mime', 'icon_hash', 'git_remote_url', 'git_remote_username', 'git_remote_token', 'git_sync_status', 'git_sync_error', 'git_synced_at', 'github_installation_id', 'autofix', 'track_requirements', 'home_folder', 'home_items', 'turn_outcome', 'hosting_changes', 'auto_deploy', 'commit_turns', 'hosting_sqlite_import', 'hosting_size', 'hosting_platform', 'published_default_url', 'device_id', 'network_hosts', 'agent_commands', 'apps_listed', 'apps_featured_at', 'preview_pull_requests', 'preview_pull_requests_since', 'address_review_comments', 'post_review_replies'])]
 #[Hidden(['onedrop_client_secret', 'git_remote_token'])]
 class Project extends Model implements Conversation
 {
@@ -114,7 +117,7 @@ class Project extends Model implements Conversation
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['kind' => 'app', 'autofix' => true, 'track_requirements' => false, 'auto_deploy' => false, 'commit_turns' => true, 'apps_listed' => true, 'preview_pull_requests' => false, 'address_review_comments' => 'off', 'post_review_replies' => false];
+    protected $attributes = ['kind' => 'app', 'autofix' => true, 'track_requirements' => false, 'home_folder' => 'all', 'auto_deploy' => false, 'commit_turns' => true, 'apps_listed' => true, 'preview_pull_requests' => false, 'address_review_comments' => 'off', 'post_review_replies' => false];
 
     /**
      * Connecting a repository (or importing one) stops the agent committing each turn (SCM-003): the user's
@@ -171,6 +174,8 @@ class Project extends Model implements Conversation
             'preview_pull_requests_since' => 'datetime',
             'post_review_replies' => 'boolean',
             'track_requirements' => 'boolean',
+            'home_folder' => HomeFolder::class,
+            'home_items' => 'array',
             'agent_auto' => 'boolean',
             'agent_harness' => AgentHarness::class,
             'agent_provider' => AgentProvider::class,
