@@ -34,7 +34,11 @@ const DEVICE_UPSTREAM = /^device:(\d+)\/([A-Za-z0-9_.-]+):(\d+)$/;
 const DEVICE_PATH = /^\/__onedrop\/devices\/(\d+)\//;
 const COOKIE = 'onedrop_gateway';
 
-/** How long an authorization answer is reused for the same cookie on the same address. */
+/**
+ * The longest an authorization answer is reused for the same cookie on the same address. The app may ask for less
+ * (X-OneDrop-Reuse-Seconds): only while the sandbox is sure to stay awake, since a request forwarded to a sleeping
+ * sandbox wakes it, and often enough that a visit keeps counting as use (SBX-007).
+ */
 const AUTH_CACHE_SECONDS = 60;
 
 /** Text answers whose links to the provider's address are pointed at the gateway address. */
@@ -206,7 +210,7 @@ export function starting() {
 }
 
 /**
- * The app's answer for this browser on this address, reused for a minute so assets don't each cost a request.
+ * The app's answer for this browser on this address, reused a few seconds so assets don't each cost a request.
  * Without a cookie only a public app is let through, so that answer is shared by everyone on the address.
  */
 async function authorize(request, env, ctx, url) {
@@ -232,13 +236,30 @@ async function authorize(request, env, ctx, url) {
         url.pathname + url.search,
     );
 
-    if (answer.status === 200 && !tunnel) {
-        const keep = new Response(null, {
-            status: 200,
+    const asked = Number.parseInt(
+        answer.headers.get('X-OneDrop-Reuse-Seconds') ?? '',
+        10,
+    );
+    const reuse = Number.isNaN(asked)
+        ? AUTH_CACHE_SECONDS
+        : Math.min(asked, AUTH_CACHE_SECONDS);
+
+    // A sleeping sandbox's answer to the workspace's own frame (its dev server retrying its connection about every
+    // second) is kept for a moment too, so those retries don't each reach the app.
+    const asleep = answer.headers.get('X-OneDrop-Gateway') === 'asleep';
+
+    if ((answer.status === 200 || asleep) && !tunnel && reuse > 0) {
+        const body = asleep ? await answer.text() : null;
+        const keep = new Response(body, {
+            status: answer.status,
             headers: answer.headers,
         });
-        keep.headers.set('Cache-Control', `max-age=${AUTH_CACHE_SECONDS}`);
-        ctx.waitUntil(caches.default.put(key, keep));
+        keep.headers.set('Cache-Control', `max-age=${reuse}`);
+        ctx.waitUntil(caches.default.put(key, keep.clone()));
+
+        if (asleep) {
+            return keep;
+        }
     }
 
     return answer;

@@ -2,19 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import SandboxActivityController from '@/actions/App/Http/Controllers/SandboxActivityController';
 import { jsonRequest } from '@/lib/json-request';
 
-// Well within the two minutes a person's use keeps the sandbox awake (Sandbox::USE_SECONDS).
-const EVERY_MS = 20_000;
+// Well within the half minute a person's use keeps the sandbox awake (Sandbox::USE_SECONDS).
+const EVERY_MS = 10_000;
 
 // Clicking, typing or scrolling pings at most this often.
 const ACTIVITY_MS = 5_000;
 
 // A visible page nobody has touched for this long (a window left open, focused or not) stops keeping the sandbox
 // awake. Waking takes about a second, so only real input (or an agent run, held awake by the server) counts.
-const UNUSED_MS = 60_000;
-
-// Once the page is hidden or left untouched: well before the sandbox sleeps (two minutes after the last ping), so the
-// preview and Shell frames are gone before their reconnecting could count as someone visiting (SBX-014).
-const AWAY_MS = 50_000;
+const UNUSED_MS = 30_000;
 
 // Using the page. Input inside the preview or Shell frame never reaches it: those frames post `activity` instead.
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
@@ -22,15 +18,16 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
 /**
  * While the workspace is visible and used, tell the app its sandbox is in use, so it stays awake, and wake it straight
  * away when the tab comes back or the page is used (SBX-007). Only real input counts: a visible page left untouched
- * for a minute stops pinging, even when focused, and a focused preview or Shell frame counts only while it reports
- * input. The sandbox then sleeps two minutes after the last ping, unless an agent run or the platform's work holds it
- * (SBX-014). `task` is a task whose own copy of the app is shown.
+ * for half a minute stops pinging, even when focused, and a focused preview or Shell frame counts only while it
+ * reports input. The sandbox then sleeps half a minute after the last ping, unless an agent run or the platform's work
+ * holds it (SBX-014). The preview and Shell frames stay as they are meanwhile: their own traffic never wakes it.
+ * `task` is a task whose own copy of the app is shown.
  *
- * Returns whether the page has been away long enough for the sandbox to pause: frames connected to it (the preview,
- * the Shell) should be unloaded until it's back, or reconnecting would wake it straight away.
+ * Returns whether nobody is using the sandbox from this page now (it's hidden, or left untouched), so the page can
+ * stop asking it things until they're back.
  *
  * @param onReturn Called when the tab comes back, or when using the page or the open workspace's own ping woke the
- * sandbox; `woke` says it had been asleep (its preview is stale).
+ * sandbox; `woke` says it had been asleep (its frames lost their connection to it).
  */
 export function useSandboxActivity(
     projectId: number,
@@ -48,14 +45,12 @@ export function useSandboxActivity(
         let lastPing = 0;
         let lastUsed = Date.now();
         let gone = false;
-        let awayTimer: number | undefined;
 
         const inUse = () => Date.now() - lastUsed < UNUSED_MS;
 
         const ping = async (): Promise<boolean> => {
             lastPing = Date.now();
             gone = false;
-            window.clearTimeout(awayTimer);
             setAway(false);
 
             const { woke } = await jsonRequest<{ woke: boolean }>(
@@ -66,14 +61,14 @@ export function useSandboxActivity(
             return woke;
         };
 
-        // Nobody's using it from here any more (once, until the next ping): the pings stop, and the frames go soon.
+        // Nobody's using it from here any more (once, until the next ping): the pings stop.
         const leave = () => {
             if (gone) {
                 return;
             }
 
             gone = true;
-            awayTimer = window.setTimeout(() => setAway(true), AWAY_MS);
+            setAway(true);
         };
 
         // A sandbox can fall asleep with the tab still visible (the computer slept): the ping that wakes it reloads the
@@ -131,7 +126,7 @@ export function useSandboxActivity(
         const onMove = () => {
             lastUsed = Date.now();
 
-            // Back at a page left untouched: bring its frames back now, not at the next ping.
+            // Back at a page left untouched: wake the sandbox now, not at the next ping.
             if (gone && document.visibilityState === 'visible') {
                 onActivity();
             }
@@ -188,7 +183,6 @@ export function useSandboxActivity(
             window.removeEventListener('pagehide', leave);
             window.removeEventListener('message', onMessage);
             leave();
-            window.clearTimeout(awayTimer);
         };
     }, [projectId, task]);
 

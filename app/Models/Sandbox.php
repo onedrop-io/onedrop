@@ -104,16 +104,21 @@ class Sandbox extends Model
     }
 
     /** How long a person's use (SBX-007) keeps the sandbox awake after it: input in its workspace, a visit through the gateway. */
-    public const USE_SECONDS = 120;
+    public const USE_SECONDS = 30;
 
     /** How often a person's use is written down, and so how often it moves the sandbox's deadline (one provider call). */
-    public const USE_EVERY_SECONDS = 30;
+    public const USE_EVERY_SECONDS = 10;
 
     /** Longest a platform job holds the sandbox awake if it never says it's done (a worker killed mid-job). */
     public const JOB_SECONDS = 900;
 
     /** How long an agent run holds it awake, renewed while the run goes on (WatchAgentRun): E2B's longest deadline. */
     public const RUN_SECONDS = 3600;
+
+    /** The hold someone asked for to keep it awake with nobody touching it (SBX-018), and how long it lasts at most. */
+    public const KEPT_AWAKE = 'kept-awake';
+
+    public const KEEP_AWAKE_SECONDS = 3600;
 
     /**
      * The work keeping it awake: agent runs and platform jobs (SBX-014).
@@ -216,6 +221,16 @@ class Sandbox extends Model
 
         $this->holds()->updateOrCreate(['reason' => $reason], ['expires_at' => now()->addSeconds($seconds)]);
         app(AwakeReconciler::class)->apply($this);
+    }
+
+    /**
+     * Until when someone asked to keep it awake with nobody touching it (SBX-018), or null.
+     */
+    public function keptAwakeUntil(): ?CarbonImmutable
+    {
+        $until = $this->holds()->where('reason', self::KEPT_AWAKE)->where('expires_at', '>', now())->value('expires_at');
+
+        return $until ? CarbonImmutable::parse($until) : null;
     }
 
     /**

@@ -139,6 +139,18 @@ The Shell also has coding agents you can run yourself: `claude` (Claude Code), `
 
 The Shell keeps your last 10,000 lines of output to scroll back through, also after you reload the page.
 
+## When the sandbox sleeps
+
+The sandbox your app runs in sleeps when nobody's using it, so it costs almost nothing while you're away, and wakes in about a second when you come back. It stays awake while you click, type or scroll in the workspace (the preview and Shell included), while the agent works, and while OneDrop is doing something in it.
+
+About half a minute after you stop touching the workspace, a notice at the bottom says the sandbox is going to sleep. The preview and Shell stay as they are while it sleeps: the page in the preview keeps its place, and the Shell reconnects to the same session. Using the workspace wakes it.
+
+Watching something without touching it, like a game or a video in the preview, or a long build in the Shell? Click **Keep awake for an hour** on the notice. The sandbox stays awake for an hour, even if you switch tabs, then sleeps as usual. **Let it sleep** ends the hour early.
+
+<Note>
+Some dev servers (Vite, for example) reload their page when they reconnect after a sleep, so a preview on one of those starts over on the page it was on.
+</Note>
+
 ## When the app hits an error
 
 The agent sees your app's errors, whatever it's built with. The sandbox records three kinds in `/workspace/.onedrop/errors.log`:

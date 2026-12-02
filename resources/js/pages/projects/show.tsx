@@ -108,6 +108,7 @@ import {
 import { TaskStatusIcon } from '@/components/task-status-icon';
 import ConsoleView, { Notice } from '@/components/workspace/console-view';
 import { GatewayFrame } from '@/components/workspace/gateway-frame';
+import { SleepNotice } from '@/components/workspace/sleep-notice';
 import ServicesView from '@/components/workspace/services-view';
 import RequirementsView from '@/components/workspace/requirements-view';
 import BrowserView, { closeBrowser } from '@/components/workspace/browser-view';
@@ -404,11 +405,11 @@ export default function ShowProject({
         ],
     });
     const reloadLive = useLiveReload(LIVE_PROPS);
-    // Bumped when the tab comes back to a sandbox that had been asleep: the preview reloads (SBX-007).
+    // Bumped when using the page woke a sandbox that had been asleep: Shells reconnect (SBX-007).
     const [wakes, setWakes] = useState(0);
-    // Keeps the sandbox awake while the workspace is open, and wakes it when the tab comes back (SBX-007). Coming
-    // back also catches up on anything missed meanwhile, without moving the chat. Away long enough for the sandbox to
-    // pause, the frames connected to it are unloaded so they don't wake it again (SBX-014).
+    // Keeps the sandbox awake while the workspace is used, and wakes it when the tab comes back or the page is used
+    // (SBX-007). Coming back also catches up on anything missed meanwhile, without moving the chat. The preview and
+    // Shell frames stay as they are while it sleeps: the gateway never lets their own traffic wake it.
     const away = useSandboxActivity(
         project.id,
         task?.own_copy ? task.id : null,
@@ -566,6 +567,7 @@ export default function ShowProject({
                     filesChanges={filesChanges}
                     wakes={wakes}
                     away={away}
+                    sandboxTask={task?.own_copy ? task.id : null}
                     chatOpen={chatOpen}
                     onToggleChat={toggleChat}
                     onShowChat={showChat}
@@ -1082,6 +1084,7 @@ function WorkspacePanel({
     filesChanges,
     wakes,
     away,
+    sandboxTask,
     chatOpen,
     onToggleChat,
     onShowChat,
@@ -1108,9 +1111,11 @@ function WorkspacePanel({
     live: boolean;
     /** Changes when a sandbox of this project saw files come or go (FILE-004). */
     filesChanges: number;
-    /** Changes when the tab came back to the sandbox asleep: the preview reloads (SBX-007). */
+    /** Changes when using the page woke the sandbox: Shells reconnect, and a preview on the asleep notice reloads (SBX-007). */
     wakes: number;
-    /** Away long enough for the sandbox to pause: the preview and Shell frames are unloaded until it's back (SBX-014). */
+    /** A task whose own copy of the app the workspace shows, for its sandbox's requests. */
+    sandboxTask: number | null;
+    /** Nobody is using the sandbox from this page now (hidden, or left untouched): it's going to sleep (SBX-007). */
     away: boolean;
     /** The chat is showing next to the workspace (LAYOUT-001). */
     chatOpen: boolean;
@@ -1460,9 +1465,13 @@ function WorkspacePanel({
         forward: false,
     });
 
+    // The preview is on the gateway's "asleep" notice: it reloads once the sandbox is awake (SBX-007).
+    const [previewAsleep, setPreviewAsleep] = useState(false);
+
     /** Load the preview on one of the app's pages, like typing an address in a browser. */
     const openPreviewPage = (page: string | null) => {
         previewErrors.clear();
+        setPreviewAsleep(false);
         setPreviewStart(page);
         setPreviewLoading(true);
         setReloadKey((key) => key + 1);
@@ -1487,13 +1496,52 @@ function WorkspacePanel({
         }
     }
 
-    // Coming back to a sandbox that was asleep: its dev server's connection to the page was cut.
+    // Its page is kept as it was while the sandbox sleeps (SBX-007). A dev server that reloads the page when its
+    // connection drops lands it on the gateway's "asleep" notice instead, which says so: that one reloads once the
+    // sandbox is woken, or shortly after the page is used again (it raced the wake).
     const [seenWakes, setSeenWakes] = useState(wakes);
+    const reloadAsleepPreview = useRef(reloadPreview);
+
+    useEffect(() => {
+        reloadAsleepPreview.current = reloadPreview;
+    });
 
     if (seenWakes !== wakes) {
         setSeenWakes(wakes);
-        reloadPreview();
+
+        if (previewAsleep) {
+            reloadPreview();
+        }
     }
+
+    useEffect(() => {
+        const onMessage = (event: MessageEvent) => {
+            if (
+                (event.data as { onedrop?: string } | null)?.onedrop ===
+                    'asleep' &&
+                event.source === previewFrame.current?.contentWindow
+            ) {
+                setPreviewAsleep(true);
+            }
+        };
+
+        window.addEventListener('message', onMessage);
+
+        return () => window.removeEventListener('message', onMessage);
+    }, []);
+
+    useEffect(() => {
+        if (!previewAsleep || away) {
+            return;
+        }
+
+        const timer = window.setTimeout(
+            () => reloadAsleepPreview.current(),
+            2000,
+        );
+
+        return () => window.clearTimeout(timer);
+    }, [previewAsleep, away]);
 
     // Annotate (AGT-013): a picture of the preview to draw on, then into the chat box with what the marks point at.
     const [annotation, setAnnotation] = useState<PreviewCapture | null>(null);
@@ -2439,6 +2487,15 @@ function WorkspacePanel({
             )}
         >
             {mobileBarSlot && createPortal(mobileBar, mobileBarSlot)}
+            {sandbox?.status === 'running' && (
+                <SleepNotice
+                    projectId={project.id}
+                    task={sandboxTask}
+                    away={away}
+                    working={working}
+                    keptAwakeUntil={sandbox.kept_awake_until ?? null}
+                />
+            )}
             <section
                 ref={panesArea}
                 aria-label="Preview"
@@ -2935,34 +2992,33 @@ function WorkspacePanel({
                                         'overflow-auto bg-muted p-4',
                                 )}
                             >
-                                {!away && (
-                                    <GatewayFrame
-                                        ref={previewFrame}
-                                        key={reloadKey}
-                                        // A page that (re)loads has lost the inspector and what was picked (AGT-014).
-                                        onLoad={() => {
-                                            setInspecting(false);
-                                            setPreviewLoading(false);
-                                        }}
-                                        src={previewUrlAt(
-                                            url,
-                                            previewStart,
-                                            sandbox?.shell_via_gateway ?? false,
-                                        )}
-                                        title="App preview"
-                                        data-test="preview-frame"
-                                        style={{
-                                            width:
-                                                PREVIEW_SIZES[previewSize]
-                                                    .width ?? undefined,
-                                        }}
-                                        className={cn(
-                                            'flex-1 bg-white',
-                                            PREVIEW_SIZES[previewSize].width &&
-                                                'mx-auto shrink-0 rounded-md border shadow-sm',
-                                        )}
-                                    />
-                                )}
+                                <GatewayFrame
+                                    ref={previewFrame}
+                                    key={reloadKey}
+                                    workspace
+                                    // A page that (re)loads has lost the inspector and what was picked (AGT-014).
+                                    onLoad={() => {
+                                        setInspecting(false);
+                                        setPreviewLoading(false);
+                                    }}
+                                    src={previewUrlAt(
+                                        url,
+                                        previewStart,
+                                        sandbox?.shell_via_gateway ?? false,
+                                    )}
+                                    title="App preview"
+                                    data-test="preview-frame"
+                                    style={{
+                                        width:
+                                            PREVIEW_SIZES[previewSize].width ??
+                                            undefined,
+                                    }}
+                                    className={cn(
+                                        'flex-1 bg-white',
+                                        PREVIEW_SIZES[previewSize].width &&
+                                            'mx-auto shrink-0 rounded-md border shadow-sm',
+                                    )}
+                                />
                                 {!working &&
                                     previewErrors.errors.length > 0 && (
                                         <PreviewErrorBar
@@ -3174,10 +3230,12 @@ function WorkspacePanel({
                     content(
                         shell,
                         startedShells.includes(shell) &&
-                            (shellReady && shellStarts[shell] && !away ? (
-                                // Stays mounted while the tab is open so the session survives tab switches and moves (unloaded
-                                // while the page is away, then back on the same session).
+                            (shellReady && shellStarts[shell] ? (
+                                // Stays mounted while the tab is open so the session survives tab switches and moves,
+                                // and while the sandbox sleeps; it reconnects to the same session once woken (SBX-007).
                                 <GatewayFrame
+                                    key={wakes}
+                                    workspace
                                     ref={(frame) => {
                                         if (frame) {
                                             shellFrames.current[shell] = frame;

@@ -34,7 +34,7 @@ beforeEach(function () {
     ]);
 });
 
-test('a docker sandbox nobody has used for two minutes, with nothing holding it, is frozen', function () {
+test('a docker sandbox nobody has used for half a minute, with nothing holding it, is frozen', function () {
     $this->sandbox->forceFill(['used_at' => now()->subSeconds(Sandbox::USE_SECONDS + 1)])->save();
 
     $this->artisan('sandbox:suspend-idle')->assertSuccessful();
@@ -50,7 +50,7 @@ test('sandboxes in use, already asleep, or not running are left alone', function
 
     expect($this->provider->deadlines)->toBe([]);
 })->with([
-    'used in the last two minutes' => [fn () => ['used_at' => now()->subSeconds(30)]],
+    'used in the last half minute' => [fn () => ['used_at' => now()->subSeconds(Sandbox::USE_SECONDS - 5)]],
     'already asleep' => [fn () => ['suspended_at' => now()->subMinutes(10)]],
     'stopped' => [fn () => ['status' => SandboxStatus::Paused]],
     'on a managed provider, which sleeps by itself' => [fn () => ['provider' => 'runtime']],
@@ -133,7 +133,7 @@ test('an asleep sandbox is not stopped too soon, twice, or while something keeps
 })->with([
     'asleep recently' => [fn () => ['suspended_at' => now()->subMinutes(2)]],
     'already stopped' => [fn () => ['stopped_at' => now()->subMinute()]],
-    'used since' => [fn () => ['used_at' => now()->subMinute()]],
+    'used since' => [fn () => ['used_at' => now()->subSeconds(Sandbox::USE_SECONDS - 5)]],
     'held by an agent run' => [fn () => [], fn (Sandbox $sandbox) => $sandbox->holds()->create(['reason' => 'run:main', 'expires_at' => now()->addHour()])],
 ])->group('SBX-007');
 

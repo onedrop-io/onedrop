@@ -179,6 +179,8 @@ trait RendersWorkspace
             'sandbox' => $sandbox ? [
                 ...$sandbox->only('status', 'error'),
                 'updating' => $sandbox->task_id === null && SandboxUpdater::isUpdating($project),
+                // Someone asked to keep it awake with nobody touching it, until then (SBX-018).
+                'kept_awake_until' => $sandbox->keptAwakeUntil()?->toIso8601String(),
                 // On servers the browser goes through the gateway (which signs it in to that address), not the sandbox's local ports.
                 'preview_url' => $sandbox->preview_url ? ($gateway->enabled() ? $open('preview') : $sandbox->preview_url) : null,
                 // What the address bar above the preview shows: the preview's own address, not the gateway link that

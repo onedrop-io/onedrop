@@ -72,6 +72,7 @@ use App\Http\Controllers\SandboxAiController;
 use App\Http\Controllers\SandboxEventController;
 use App\Http\Controllers\SandboxGatewayController;
 use App\Http\Controllers\SandboxGitController;
+use App\Http\Controllers\SandboxKeepAwakeController;
 use App\Http\Controllers\SandboxWorkController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\SkillController;
@@ -244,6 +245,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('projects/{project}/messages/{message}/detail', [ProjectMessageController::class, 'detail'])->name('projects.messages.detail');
         Route::get('projects/{project}/attachments/{attachment}', [ProjectAttachmentController::class, 'show'])->name('projects.attachments.show');
         Route::post('projects/{project}/sandbox/activity', [SandboxActivityController::class, 'store'])->name('projects.sandbox.activity');
+        Route::post('projects/{project}/sandbox/keep-awake', [SandboxKeepAwakeController::class, 'store'])->name('projects.sandbox.keep-awake');
+        Route::delete('projects/{project}/sandbox/keep-awake', [SandboxKeepAwakeController::class, 'destroy'])->name('projects.sandbox.keep-awake.destroy');
         Route::get('projects/{project}/files', [ProjectFileController::class, 'index'])->name('projects.files.index');
         Route::get('projects/{project}/files/version', [ProjectFileController::class, 'version'])->name('projects.files.version');
         Route::get('projects/{project}/files/search', [ProjectFileController::class, 'search'])->name('projects.files.search');

@@ -286,10 +286,9 @@ test('a workspace left signed out stops checking the sign-in, which runs in the 
     $page->wait(6);
     expect($checks())->toBeGreaterThanOrEqual(2);
 
-    // Left untouched past the cutoff, then away long enough for the sandbox to pause, all at once.
-    $page->script('const realTimeout = window.setTimeout; window.setTimeout = (run, ms, ...args) => realTimeout(run, ms === 50_000 ? 50 : ms, ...args)');
+    // Left untouched past the cutoff: nobody's using it from here, so the checks stop at the next ping's turn.
     $page->script('const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000');
-    $page->wait(23);
+    $page->wait(13);
     $before = $checks();
     $page->wait(12);
 

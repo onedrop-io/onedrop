@@ -22,6 +22,9 @@ use Symfony\Component\HttpFoundation\Cookie;
 
 class SandboxGatewayController extends Controller
 {
+    /** How long the Worker repeats "asleep" to the workspace's own frame before asking again (SBX-007). */
+    public const ASLEEP_REUSE_SECONDS = 3;
+
     /**
      * From the app: send a logged-in user to a project's preview or shell with a hand-off token.
      * The workspace frames point here, so every page load renews the address's cookie.
@@ -50,7 +53,8 @@ class SandboxGatewayController extends Controller
 
         $path = (string) $request->query('path', '/');
 
-        return redirect()->away($gateway->enterUrl($sandbox, $kind, $request->user(), self::safePath($path)));
+        // The workspace's own preview or Shell frame asks with `workspace` (SBX-007); a new tab or window doesn't.
+        return redirect()->away($gateway->enterUrl($sandbox, $kind, $request->user(), self::safePath($path), workspace: $request->boolean('workspace')));
     }
 
     /**
@@ -77,7 +81,7 @@ class SandboxGatewayController extends Controller
             ? (is_string($query['path'] ?? null) ? $query['path'] : '/')
             : $page.($search !== '' ? "?{$search}" : '');
 
-        return response()->json(['url' => $gateway->enterUrl($sandbox, $target['kind'], $request->user(), self::safePath($path), partitioned: $request->boolean('frame'))]);
+        return response()->json(['url' => $gateway->enterUrl($sandbox, $target['kind'], $request->user(), self::safePath($path), partitioned: $request->boolean('frame'), workspace: $request->boolean('workspace'))]);
     }
 
     /**
@@ -117,7 +121,7 @@ class SandboxGatewayController extends Controller
 
         return redirect()->away($destination)->withCookie(new Cookie(
             Gateway::COOKIE,
-            $gateway->pass($userId, $target),
+            $gateway->pass($userId, $target, workspace: $target['kind'] !== Gateway::APP && $gateway->isForWorkspace($token)),
             now()->addMinutes(Gateway::PASS_MINUTES),
             '/',
             null, // This address only.
@@ -227,8 +231,29 @@ class SandboxGatewayController extends Controller
             }
         }
 
-        // Someone is using it: keep it awake a couple of minutes more, waking it if it slept (SBX-007).
-        $sandbox->used();
+        // The workspace's own preview or Shell frame: its traffic (a dev server's reload socket reconnecting, an app
+        // polling) isn't someone using the sandbox. Input inside it reaches the workspace's ping instead. So it never
+        // wakes the sandbox: asleep, it's told so, and the frame stays as it was until the workspace wakes it (SBX-007).
+        $pass = $request->cookie(Gateway::COOKIE);
+        $workspace = $target['kind'] !== Gateway::APP && $gateway->passIsForWorkspace(is_string($pass) ? $pass : null);
+
+        if ($workspace && ! $sandbox->isAwake()) {
+            // The Worker keeps this a few seconds: a dev server in the frame retries its connection about every second.
+            return response()->view('gateway.asleep', [], 503)
+                ->header('X-OneDrop-Gateway', 'asleep')
+                ->header('X-OneDrop-Reuse-Seconds', (string) self::ASLEEP_REUSE_SECONDS)
+                ->header('Cache-Control', 'no-store');
+        }
+
+        // Anyone else is someone using it: keep it awake a little longer, waking it if it slept.
+        if (! $workspace) {
+            $sandbox->used();
+        }
+
+        // The Worker reuses this answer only while the sandbox is sure to stay awake, and never so long that a visit
+        // stops counting: forwarding to a sleeping E2B sandbox would wake it.
+        $until = $sandbox->awakeUntil();
+        $reuse = (string) max(0, min(Sandbox::USE_EVERY_SECONDS, $until ? (int) floor(now()->diffInSeconds($until)) : 0));
 
         // The Worker forwards to the provider's address with its token; Caddy to a published host:port.
         if ($gateway->viaWorker()) {
@@ -241,8 +266,9 @@ class SandboxGatewayController extends Controller
                     'X-OneDrop-Upstream-Token' => $upstream['token'],
                     // Named on the page shown while a project's computer is away (DESK-010).
                     'X-OneDrop-Upstream-Computer' => $sandbox->provider === 'device' ? rawurlencode(DeviceSandboxProvider::name(DeviceSandboxProvider::parse((string) $sandbox->external_id)['device'])) : null,
+                    'X-OneDrop-Reuse-Seconds' => $reuse,
                     'Cache-Control' => 'no-store',
-                ]))
+                ], fn (?string $value): bool => $value !== null))
                 : response('Not available', 404);
         }
 

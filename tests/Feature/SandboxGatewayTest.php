@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\Sandbox;
 use App\Models\User;
 use App\Sandbox\Gateway;
+use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
@@ -272,3 +273,80 @@ test('the worker\'s hand-off sets the cookie for the address it names', function
         ->assertRedirect("https://{$host}/contacts")
         ->assertCookie(Gateway::COOKIE);
 })->group('GW-002');
+
+/**
+ * The pass the workspace's own preview or Shell frame gets: opened from the app with `workspace`.
+ */
+function workspacePass(Sandbox $sandbox, User $user, string $kind = 'preview'): string
+{
+    return enteredPass(test()->get(app(Gateway::class)->enterUrl($sandbox, $kind, $user, workspace: true)));
+}
+
+/**
+ * The pass cookie a hand-off set, as the browser holds it (encrypted).
+ */
+function enteredPass(TestResponse $enter): string
+{
+    return collect($enter->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === Gateway::COOKIE)->getValue();
+}
+
+function framedAuth(string $host, string $pass): TestResponse
+{
+    return test()->withHeaders(['X-Forwarded-Host' => $host])->withUnencryptedCookie(Gateway::COOKIE, $pass)->get(route('sandbox-gateway.authorize'));
+}
+
+test('the workspace asks for its own frames with `workspace`, a new tab without it', function (bool $workspace) {
+    $this->sandbox->forceFill(['used_at' => now()])->save();
+
+    $open = $this->actingAs($this->owner)->get(route('projects.gateway.open', [$this->project, 'preview', ...($workspace ? ['workspace' => 1] : [])]));
+    auth()->logout();
+    $pass = CookieValuePrefix::remove(decrypt(enteredPass($this->get($open->headers->get('Location'))), false));
+
+    expect(app(Gateway::class)->passIsForWorkspace($pass))->toBe($workspace);
+})->with(['workspace frame' => [true], 'new tab' => [false]])->group('SBX-007');
+
+test("the workspace's own frame never counts as someone using the sandbox", function () {
+    $this->freezeSecond();
+    $this->sandbox->forceFill(['used_at' => now()->subSeconds(10)])->save();
+    $pass = workspacePass($this->sandbox, $this->owner);
+
+    framedAuth("preview-{$this->sandbox->id}.onedrop.example.com", $pass)->assertOk();
+
+    expect($this->sandbox->fresh()->used_at->equalTo(now()->subSeconds(10)))->toBeTrue();
+})->group('SBX-007');
+
+test("the workspace's own frame is told a sleeping sandbox is asleep, and doesn't wake it", function (string $kind) {
+    $this->sandbox->forceFill(['used_at' => now()->subMinutes(5)])->save();
+    $pass = workspacePass($this->sandbox, $this->owner, $kind);
+
+    framedAuth("{$kind}-{$this->sandbox->id}.onedrop.example.com", $pass)
+        ->assertStatus(503)
+        ->assertHeader('X-OneDrop-Gateway', 'asleep')
+        ->assertHeaderMissing('X-OneDrop-Upstream')
+        ->assertSee('The sandbox is asleep');
+
+    expect($this->sandbox->fresh()->used_at->lt(now()->subMinutes(4)))->toBeTrue();
+})->with(['preview', 'shell'])->group('SBX-007');
+
+test('anyone else visiting a sleeping sandbox wakes it', function () {
+    $this->sandbox->forceFill(['used_at' => now()->subMinutes(5)])->save();
+
+    gatewayAuth("preview-{$this->sandbox->id}.onedrop.example.com", $this->owner)->assertOk();
+
+    expect($this->sandbox->fresh()->used_at->gt(now()->subSeconds(5)))->toBeTrue();
+})->group('SBX-007');
+
+test('the worker reuses an answer only while the sandbox is sure to stay awake', function (int $usedAgo, string $reuse) {
+    config(['sandbox.gateway_secret' => 'worker-secret']);
+    $this->freezeSecond();
+    $this->sandbox->forceFill(['preview_url' => 'https://abc.preview.bl.run/?bl_preview_token=bl-tok', 'used_at' => now()->subSeconds($usedAgo)])->save();
+
+    test()->withHeaders([Gateway::SECRET_HEADER => 'worker-secret', Gateway::HOST_HEADER => "preview-{$this->sandbox->id}.onedrop.example.com"])
+        ->withUnencryptedCookie(Gateway::COOKIE, workspacePass($this->sandbox, $this->owner))
+        ->get(route('sandbox-gateway.authorize'))
+        ->assertOk()
+        ->assertHeader('X-OneDrop-Reuse-Seconds', $reuse);
+})->with([
+    'just used' => [0, (string) Sandbox::USE_EVERY_SECONDS],
+    'about to sleep' => [Sandbox::USE_SECONDS - 3, '3'],
+])->group('SBX-007');

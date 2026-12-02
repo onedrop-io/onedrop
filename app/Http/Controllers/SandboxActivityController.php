@@ -12,7 +12,7 @@ class SandboxActivityController extends Controller
 {
     /**
      * Someone is using the workspace open on the project (or a task's own copy of it): its page sends this on real
-     * input only, so it keeps the sandbox awake a couple of minutes more, waking it if it slept (SBX-007). `woke` says
+     * input only, so it keeps the sandbox awake half a minute more, waking it if it slept (SBX-007). `woke` says
      * it had been asleep, so the workspace reloads its preview. Someone who can work in a task being there starts what
      * its agent was left to do then (GIT-014).
      */

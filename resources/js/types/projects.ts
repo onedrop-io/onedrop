@@ -276,6 +276,8 @@ export type SandboxState = {
     error: string | null;
     /** Moving to the current sandbox image (files kept). */
     updating: boolean;
+    /** Someone asked to keep it awake with nobody touching it, until then (SBX-018). */
+    kept_awake_until?: string | null;
     /** A computer's desktop viewer (CMP-001); null for an app. */
     desktop_url?: string | null;
 };

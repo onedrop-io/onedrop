@@ -340,9 +340,10 @@ class Gateway
 
     /**
      * Where the browser trades a hand-off token for the address's own cookie, then lands on $path. A partitioned
-     * cookie is for a frame on another site (the desktop app, DESK-002), where WebKit stores no other.
+     * cookie is for a frame on another site (the desktop app, DESK-002), where WebKit stores no other. A workspace
+     * one is for the workspace's own preview or Shell frame, whose traffic never wakes the sandbox (SBX-007).
      */
-    public function enterUrl(Sandbox $sandbox, string $kind, User $user, string $path = '/', bool $partitioned = false): string
+    public function enterUrl(Sandbox $sandbox, string $kind, User $user, string $path = '/', bool $partitioned = false, bool $workspace = false): string
     {
         $token = Crypt::encryptString(json_encode(array_filter([
             'user' => $user->id,
@@ -350,6 +351,7 @@ class Gateway
             'kind' => $kind,
             'expires' => now()->addSeconds(self::TOKEN_SECONDS)->getTimestamp(),
             'partitioned' => $partitioned,
+            'workspace' => $workspace,
         ]), JSON_THROW_ON_ERROR));
 
         return $this->url($sandbox, $kind).'/__onedrop/enter?'.http_build_query(['token' => $token, 'path' => $path]);
@@ -377,6 +379,16 @@ class Gateway
         return is_array($data) && ($data['partitioned'] ?? false) === true;
     }
 
+    /**
+     * Whether a hand-off token is for the workspace's own preview or Shell frame (see enterUrl()).
+     */
+    public function isForWorkspace(string $token): bool
+    {
+        $data = $this->handOff($token);
+
+        return is_array($data) && ($data['workspace'] ?? false) === true;
+    }
+
     protected function handOff(string $token): mixed
     {
         try {
@@ -391,14 +403,26 @@ class Gateway
      *
      * @param  array{kind: string, sandbox_id: int}  $target
      */
-    public function pass(int $userId, array $target): string
+    public function pass(int $userId, array $target, bool $workspace = false): string
     {
-        return json_encode([
+        return json_encode(array_filter([
             'user' => $userId,
             'sandbox' => $target['sandbox_id'],
             'kind' => $target['kind'],
             'expires' => now()->addMinutes(self::PASS_MINUTES)->getTimestamp(),
-        ], JSON_THROW_ON_ERROR);
+            'workspace' => $workspace,
+        ]), JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Whether a pass cookie was given to the workspace's own preview or Shell frame: its requests aren't someone
+     * using the sandbox, since input inside it reaches the workspace's own ping instead (SBX-007).
+     */
+    public function passIsForWorkspace(?string $pass): bool
+    {
+        $data = $pass ? json_decode($pass, true) : null;
+
+        return is_array($data) && ($data['workspace'] ?? false) === true;
     }
 
     /**

@@ -366,6 +366,61 @@ test("a tunnel's answer is never cached, so it can't let in someone without a co
     assert.equal(page.store.size, 1);
 });
 
+test('an answer is reused only as long as the app says the sandbox stays awake (SBX-007)', async () => {
+    const answer = (seconds) => () =>
+        new Response(null, {
+            status: 200,
+            headers: {
+                'X-OneDrop-Upstream': 'https://abc.preview.bl.run',
+                'X-OneDrop-Reuse-Seconds': seconds,
+            },
+        });
+
+    const briefly = await run('https://preview-12.onedrop.io/', answer('10'), {
+        cookie: 'pass',
+    });
+
+    assert.equal(
+        [...briefly.store.values()][0].headers.get('Cache-Control'),
+        'max-age=10',
+    );
+
+    // About to sleep: asked again next time, so a sleeping sandbox is never woken by a remembered answer.
+    const sleeping = await run('https://preview-12.onedrop.io/', answer('0'), {
+        cookie: 'pass',
+    });
+
+    assert.equal(sleeping.store.size, 0);
+});
+
+test("a sleeping sandbox's answer to the workspace's frame is kept a moment, not passed on to the sandbox (SBX-007)", async () => {
+    const asleep = () =>
+        new Response('<h1>The sandbox is asleep</h1>', {
+            status: 503,
+            headers: {
+                'Content-Type': 'text/html',
+                'X-OneDrop-Gateway': 'asleep',
+                'X-OneDrop-Reuse-Seconds': '3',
+                'Cache-Control': 'no-store',
+            },
+        });
+
+    const { response, sent, store } = await run(
+        'https://preview-12.onedrop.io/',
+        asleep,
+        { cookie: 'pass' },
+    );
+
+    assert.equal(response.status, 503);
+    assert.match(await response.text(), /asleep/);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(
+        [...store.values()][0].headers.get('Cache-Control'),
+        'max-age=3',
+    );
+    assert.ok(sent.every((request) => !request.url.includes('bl.run')));
+});
+
 test('previews, shells and published apps under the former domain move to the same name under the new one', () => {
     const moved = {
         ...env,
