@@ -825,9 +825,8 @@ test('moving a project to a computer takes its tasks\' copies along once Main is
 
     expect($this->runtime->taken)->toContain(['rt-copy', ProjectSnapshots::LAYERS], ['rt-asleep', ProjectSnapshots::LAYERS])
         ->and($this->runtime->destroyed)->toContain('rt-1', 'rt-copy', 'rt-asleep')
-        // On a computer nothing sleeps for idling, an unused copy included.
-        ->and($this->device->deadline($this->sandbox->fresh()->external_id))->not->toBeNull()
-        ->and($this->device->deadline($sleeping->fresh()->external_id))->not->toBeNull();
+        // On a computer an unused copy sleeps, as it did in the cloud.
+        ->and($this->device->deadline($sleeping->fresh()->external_id))->toBeNull();
 })->group('DESK-010');
 
 test('a task\'s copy that can\'t move stays where it was and keeps working, and Main stays on the computer', function () {

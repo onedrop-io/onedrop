@@ -149,12 +149,6 @@ class Sandbox extends Model
             return CarbonImmutable::now()->addSeconds(self::USE_SECONDS);
         }
 
-        // One on a person's own computer is never put to sleep (DESK-010): calling it asleep would only turn the
-        // workspace's own Shell and preview away, with no wake to bring them back.
-        if ($this->provider === 'device') {
-            return CarbonImmutable::now()->addSeconds(self::USE_SECONDS);
-        }
-
         $until = collect([
             $this->used_at?->toImmutable()->addSeconds(self::USE_SECONDS),
             $this->holds()->max('expires_at'),
@@ -203,8 +197,13 @@ class Sandbox extends Model
 
         // Docker's is checked on the spot too: a container stopped outside the app (Docker restarted) starts again,
         // on new ports, before the page shows it. One that missed a change catches up now.
+        // Asleep by the app's own rule, the gateway turned the workspace's frames away whether or not the provider had
+        // paused it yet (a computer's app freezes it on its next check): once it's awake, say it woke, so they load
+        // again. Not when waking failed, or it's gone and being replaced.
         if ($asleep || $this->provider === 'docker' || $this->catch_up_at !== null) {
-            return app(AwakeReconciler::class)->apply($this);
+            $woke = app(AwakeReconciler::class)->apply($this);
+
+            return $woke || ($asleep && $this->refresh()->status === SandboxStatus::Running && $this->isAwake());
         }
 
         // Awake already: the page doesn't wait on moving its deadline.

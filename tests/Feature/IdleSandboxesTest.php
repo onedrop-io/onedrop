@@ -283,6 +283,8 @@ test('a docker container stopped outside the app starts again when its project i
 })->group('SBX-007');
 
 test('using a workspace whose sandbox is awake says it didn\'t need waking, so the preview isn\'t reloaded', function () {
+    $this->sandbox->forceFill(['used_at' => now()->subSeconds(Sandbox::USE_SECONDS - 5)])->save();
+
     $this->actingAs($this->user)->post(route('projects.sandbox.activity', $this->project))->assertOk()->assertJson(['woke' => false]);
 })->group('SBX-007');
 

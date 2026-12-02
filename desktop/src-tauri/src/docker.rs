@@ -648,6 +648,49 @@ pub async fn proxy_port(id: &str) -> Result<u16, String> {
     published_port(id, port).await
 }
 
+/// One of this computer's sandbox containers, for the server's hourly sweep (DESK-010): it removes the ones none of
+/// its sandboxes or moves still name, made long enough ago that no create is still saving it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Container {
+    pub name: String,
+    /// When Docker made it, as `docker ps` prints it ("2026-12-02 13:34:59 -0600 CST").
+    pub created: String,
+}
+
+/// Every sandbox container of this computer's sign-in, stopped ones too. Only ones carrying its label: sandboxes a
+/// OneDrop on this computer runs itself (the Docker provider) and other sign-ins' are never listed.
+pub async fn containers(device: u64) -> Result<Vec<Container>, String> {
+    let filter = format!("label={DEVICE_LABEL}={device}");
+    let output = quick(&[
+        "ps",
+        "--all",
+        "--filter",
+        &filter,
+        "--format",
+        "{{.Names}}\t{{.CreatedAt}}",
+    ])
+    .await?;
+
+    if !output.ok() {
+        return Err(output.error());
+    }
+
+    Ok(parse_containers(&output.stdout))
+}
+
+/// `docker ps` lines of a name and when it was made; anything not the app's own is left out.
+pub fn parse_containers(stdout: &str) -> Vec<Container> {
+    stdout
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(name, _)| check_name(name.trim()).is_ok())
+        .map(|(name, created)| Container {
+            name: name.trim().to_string(),
+            created: created.trim().to_string(),
+        })
+        .collect()
+}
+
 /// The sandbox containers of this computer's sign-in that are running.
 pub async fn running(device: u64) -> Vec<String> {
     let filter = format!("label={DEVICE_LABEL}={device}");
@@ -854,6 +897,21 @@ mod tests {
         assert!(check_name("postgres").is_err());
         assert!(check_name("onedrop-project-9 --privileged").is_err());
         assert!(check_name("onedrop-project-9/../x").is_err());
+    }
+
+    #[test]
+    fn lists_only_the_apps_own_containers_with_when_they_were_made() {
+        let listed = parse_containers(
+            "onedrop-project-69-task-16-5kzmmp\t2026-11-30 16:27:54 -0600 CST\npostgres\t2026-11-01 10:00:00 +0000 UTC\n\n",
+        );
+
+        assert_eq!(
+            listed,
+            vec![Container {
+                name: "onedrop-project-69-task-16-5kzmmp".into(),
+                created: "2026-11-30 16:27:54 -0600 CST".into(),
+            }]
+        );
     }
 
     #[test]

@@ -2,10 +2,12 @@
 
 namespace App\Sandbox\Providers;
 
+use App\Sandbox\DeviceOffline;
 use App\Sandbox\ExecResult;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
@@ -26,7 +28,7 @@ class DeviceSandboxProvider implements SandboxProvider
     public const SCHEME = 'device:';
 
     /**
-     * @param  array{image: string, relay_url: ?string, timeout: int, gateway_domain: ?string, gateway_secret: ?string}  $config
+     * @param  array{image: string, relay_url: ?string, timeout: int, stop_after_minutes?: int, gateway_domain: ?string, gateway_secret: ?string}  $config
      */
     public function __construct(protected array $config) {}
 
@@ -105,13 +107,54 @@ class DeviceSandboxProvider implements SandboxProvider
     }
 
     /**
-     * These containers run on the person's own computer (DESK-010), which the platform doesn't pay for, and don't
-     * pause by themselves: one is woken for a person's use or a hold, and an idle one is left running, since the
-     * desktop app may be closed by its next use and a container it froze couldn't be woken without it.
+     * Sleep on a computer works like E2B's deadline (DESK-010, SBX-007): each wake tells the desktop app how many
+     * seconds the sandbox stays awake (not a time, so the computer's clock needn't agree), and the app freezes it once
+     * they pass and stops it stop_after_minutes later. The app keeps the time because a hosted server can't sweep every
+     * few seconds. It says it woke when the sandbox's time was up there, frozen yet or not, as the gateway then called
+     * it asleep. An older app ignores the deadline and leaves it running.
      */
     public function keepAwakeUntil(string $id, ?CarbonInterface $until): bool
     {
-        return $until !== null && $until->isFuture() && (bool) $this->container($id, 'wake')->json('woke');
+        $stopAfter = max(0, (int) ($this->config['stop_after_minutes'] ?? 0)) * 60;
+
+        if ($until === null || ! $until->isFuture()) {
+            $this->container($id, 'suspend', ['stop_after' => $stopAfter]);
+
+            return false;
+        }
+
+        $seconds = max(1, (int) ceil(CarbonImmutable::now()->diffInSeconds($until)));
+
+        return (bool) $this->container($id, 'wake', ['seconds' => $seconds, 'stop_after' => $stopAfter])->json('woke');
+    }
+
+    /**
+     * Every sandbox container on the computer, stopped ones too, and when Docker made each: for the hourly sweep that
+     * removes the ones nothing names any more (DeviceSweep). Only containers the desktop app made for this sign-in.
+     *
+     * @return list<array{name: string, created_at: ?CarbonImmutable}>
+     *
+     * @throws SandboxException
+     */
+    public function containers(int $device): array
+    {
+        return collect($this->call($device, 'list', [])->json('containers') ?? [])
+            ->filter(fn (mixed $container) => is_array($container) && is_string($container['name'] ?? null) && str_starts_with($container['name'], 'onedrop-'))
+            ->map(fn (array $container) => ['name' => $container['name'], 'created_at' => self::createdAt((string) ($container['created'] ?? ''))])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * When Docker made a container, as `docker ps` prints it ("2026-12-02 13:34:59 -0600 CST"); null if unreadable.
+     */
+    public static function createdAt(string $created): ?CarbonImmutable
+    {
+        if (! preg_match('/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ([+-]\d{4})/', $created, $matches)) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromFormat('Y-m-d H:i:s O', "{$matches[1]} {$matches[2]}") ?: null;
     }
 
     public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
@@ -228,15 +271,18 @@ class DeviceSandboxProvider implements SandboxProvider
     }
 
     /**
-     * Start, stop, suspend, wake or remove the container.
+     * Start, stop, suspend, wake or remove the container, with what else the call takes.
      *
      * @throws SandboxException
      */
-    protected function container(string $id, string $action): Response
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    protected function container(string $id, string $action, array $body = []): Response
     {
         ['device' => $device, 'container' => $container] = self::parse($id);
 
-        return $this->call($device, $action, ['id' => $container]);
+        return $this->call($device, $action, ['id' => $container, ...$body]);
     }
 
     /**
@@ -267,7 +313,7 @@ class DeviceSandboxProvider implements SandboxProvider
         }
 
         if ($response->status() === 503 && $response->json('error') === 'offline') {
-            throw new SandboxException(__('Waiting for :computer: open the OneDrop app there.', ['computer' => self::name($device)]));
+            throw new DeviceOffline(__('Waiting for :computer: open the OneDrop app there.', ['computer' => self::name($device)]));
         }
 
         if ($response->failed()) {

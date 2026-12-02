@@ -83,6 +83,7 @@ class AppServiceProvider extends ServiceProvider
                     'image' => config('sandbox.providers.device.image'),
                     'relay_url' => config('sandbox.providers.device.relay_url'),
                     'timeout' => config('sandbox.providers.device.timeout'),
+                    'stop_after_minutes' => config('sandbox.providers.device.stop_after_minutes'),
                     'gateway_domain' => config('sandbox.gateway_domain'),
                     'gateway_secret' => config('sandbox.gateway_secret'),
                 ]),

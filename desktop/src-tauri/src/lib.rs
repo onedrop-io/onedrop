@@ -5,6 +5,7 @@ mod docker;
 mod download;
 mod editor;
 mod forwards;
+mod idle;
 mod links;
 mod network;
 mod prefs;
@@ -172,6 +173,8 @@ pub fn run() {
                 .build()?;
 
             tray::create(app.handle())?;
+            // Sandboxes on this computer sleep at the deadline the server sets (DESK-010).
+            idle::start();
             shortcut::apply(app.handle());
 
             // `onedrop://` links (DESK-011): the one the app was started with, and any while it runs.

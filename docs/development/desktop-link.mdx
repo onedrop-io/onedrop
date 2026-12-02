@@ -99,8 +99,10 @@ The relay uses the hibernation API for the desktop app's socket, so an idle comp
 | Path | Body | Answer |
 | --- | --- | --- |
 | `POST /rpc/create` | `{"name","image","env":{},"ports":{"app":8000,"proxy":8081,"shell":7681,"ssh":2222}}` | `{"id": "<container>"}` |
-| `POST /rpc/start` `/rpc/stop` `/rpc/suspend` `/rpc/destroy` | `{"id"}` | `{}` |
-| `POST /rpc/wake` | `{"id"}` | `{"woke": true}` |
+| `POST /rpc/start` `/rpc/stop` `/rpc/destroy` | `{"id"}` | `{}` |
+| `POST /rpc/suspend` | `{"id","stop_after":300}` | `{}` (frozen now; stopped `stop_after` seconds later, `0` never) |
+| `POST /rpc/wake` | `{"id","seconds":30,"stop_after":300}` | `{"woke": true}` (awake `seconds` more, then frozen by the app; `woke` is also true when its time there was up) |
+| `POST /rpc/list` | `{}` | `{"containers":[{"name","created":"2026-12-02 13:34:59 -0600 CST"}]}` (this sign-in's, stopped ones too) |
 | `POST /rpc/exec` | `{"id","command":[...],"env":{},"detach":false}` | `{"exit": 0, "stdout": "...", "stderr": "..."}` |
 | `POST /rpc/copy-out?id=&path=` | none | a tar stream of the folder's contents |
 | `POST /rpc/copy-in?id=&path=&root=0` | a tar stream | `{}` (`root=1` writes as root, for `installFiles`) |

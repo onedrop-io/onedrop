@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Sandbox\DeviceOffline;
 use App\Sandbox\Providers\RoutingSandboxProvider;
 use App\Sandbox\SandboxProvider;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -31,6 +32,10 @@ class DestroySandbox implements ShouldQueue
             $sandboxes = $sandboxes->provider($this->provider);
         }
 
-        $sandboxes->destroy($this->externalId);
+        try {
+            $sandboxes->destroy($this->externalId);
+        } catch (DeviceOffline) {
+            // A computer whose app is closed (DESK-010): the hourly sweep removes it once the app is open again.
+        }
     }
 }

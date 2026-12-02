@@ -6,6 +6,7 @@
 use crate::api::{Api, DeviceLink};
 use crate::desktop::{self, changed, Backoff};
 use crate::docker::{self, DockerStatus};
+use crate::idle;
 use crate::tunnel;
 use bytes::Bytes;
 use futures_util::{SinkExt, StreamExt};
@@ -304,6 +305,23 @@ struct IdBody {
     id: String,
 }
 
+/// A wake from a server that sets deadlines (DESK-010): awake `seconds` more, stopped `stop_after` seconds after
+/// it's next frozen. An older server sends neither, and its sandboxes are never frozen for idling.
+#[derive(Deserialize)]
+struct WakeBody {
+    id: String,
+    seconds: Option<u64>,
+    #[serde(default)]
+    stop_after: u64,
+}
+
+#[derive(Deserialize)]
+struct SuspendBody {
+    id: String,
+    #[serde(default)]
+    stop_after: u64,
+}
+
 #[derive(Deserialize)]
 struct ExecBody {
     id: String,
@@ -353,15 +371,25 @@ async fn rpc(name: &str, body: &[u8], device: u64) -> Result<Value, Failure> {
 
             Ok(json!({ "id": id }))
         }
-        "start" | "wake" => {
+        "start" => {
             let body: IdBody = parse(body)?;
-            let woke = docker::wake(container(&body.id)?).await?;
+            docker::wake(container(&body.id)?).await?;
 
-            Ok(if name == "wake" {
-                json!({ "woke": woke })
-            } else {
-                json!({})
-            })
+            Ok(json!({}))
+        }
+        "wake" => {
+            let body: WakeBody = parse(body)?;
+            let id = container(&body.id)?;
+            // Its time was up (or unknown): the server may have told the workspace it's asleep, so say it woke.
+            let due = body.seconds.is_some() && idle::due(id);
+
+            if let Some(seconds) = body.seconds {
+                idle::awake(id, seconds, body.stop_after);
+            }
+
+            let woke = docker::wake(id).await?;
+
+            Ok(json!({ "woke": woke || due }))
         }
         "stop" => {
             let body: IdBody = parse(body)?;
@@ -370,19 +398,25 @@ async fn rpc(name: &str, body: &[u8], device: u64) -> Result<Value, Failure> {
             Ok(json!({}))
         }
         "suspend" => {
-            let body: IdBody = parse(body)?;
-            docker::suspend(container(&body.id)?).await?;
+            let body: SuspendBody = parse(body)?;
+            let id = container(&body.id)?;
+            docker::suspend(id).await?;
+            idle::asleep(id, body.stop_after);
 
             Ok(json!({}))
         }
         "destroy" => {
             let body: IdBody = parse(body)?;
-            docker::destroy(container(&body.id)?).await?;
+            let id = container(&body.id)?;
+            docker::destroy(id).await?;
+            idle::forget(id);
 
             Ok(json!({}))
         }
+        "list" => Ok(json!({ "containers": docker::containers(device).await? })),
         "exec" => {
             let body: ExecBody = parse(body)?;
+            let _running = idle::running(&body.id);
             let output = docker::exec(
                 container(&body.id)?,
                 &body.command,

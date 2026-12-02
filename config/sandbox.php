@@ -82,6 +82,9 @@ return [
             'relay_url' => env('SANDBOX_DEVICE_RELAY_URL'),
             // How long the app waits on the computer for one call (exec runs up to the same limit as elsewhere).
             'timeout' => (int) env('SANDBOX_DEVICE_TIMEOUT', 130),
+            // Minutes a sandbox there stays frozen (memory kept) before the desktop app stops it (memory freed); 0
+            // never stops it. The app freezes it at the deadline the app sets (SBX-007).
+            'stop_after_minutes' => (int) env('SANDBOX_DEVICE_STOP_AFTER_MINUTES', 5),
         ],
 
         // E2B (e2b.dev, SBX-014): Firecracker VMs that run Docker inside (overlayfs), the fallback for projects with their

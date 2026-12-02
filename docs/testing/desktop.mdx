@@ -74,7 +74,10 @@ The Pest suite checks the server's side (tickets, the gateway, the device provid
 - [ ] A teammate opens the preview from their own browser through OneDrop's address.
 - [ ] Publishing to hosting works from it.
 - [ ] Quit the app: the project and its preview say they're waiting for your computer; sending a message says so too. Reopen the app: everything comes back.
-- [ ] Left untouched for a few minutes, the container keeps running (`docker ps` shows it up, not paused).
+- [ ] Left untouched for a minute, the container is frozen (`docker ps` shows it `(Paused)`); about 5 minutes later it's stopped (`Exited`). Opening the project wakes it, and the preview and Shell come back.
+- [ ] While the agent works, the container stays up however long nobody touches the page.
+- [ ] Quit the app, delete one of the project's tasks, reopen the app: within the hour (or right away with `php artisan sandbox:sweep-computers` on the server) its container is gone, and the project's other containers stay.
+- [ ] A OneDrop running on the same computer with the Docker provider keeps its own `onedrop-project-…` containers after the sweep.
 - [ ] In a normal browser (not the desktop app), open the project, leave it untouched for a minute, then open a new **Shell** tab: it shows the banner and a prompt, and typing works. The preview loads too.
 - [ ] **Move back to the cloud** moves it back with its files, then its tasks' copies, and removes every container.
 - [ ] A move with Docker stopped halfway leaves the project where it was, with the reason in the panel.

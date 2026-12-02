@@ -534,7 +534,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - When user comes back to the workspace's tab and its sandbox had been asleep, the chat and sandbox status should catch up on anything missed, without the chat scrolling. A preview whose dev server reloaded it onto the gateway's "asleep" notice should reload by itself once the sandbox is awake; any other stays as it was.
 - A sandbox that fell asleep while someone kept using its workspace (the computer slept) should be woken by the workspace's next ping, within about 10 seconds.
 - Docker sandboxes should be frozen (no CPU, memory kept) within 15 seconds of having nothing to keep them awake, and stopped once asleep for a while (`SANDBOX_DOCKER_STOP_AFTER_MINUTES`, 5 by default; 0 never), freeing their memory; a stopped one starts again in a second or two, with its files. On Laravel Cloud, which has no Docker sandboxes, the check shouldn't be scheduled.
-- E2B sandboxes should sleep at the deadline the app sets (SBX-014). Runtime and Blaxel sandboxes pause by themselves after about a minute with no requests; a Runtime sandbox nothing keeps awake any more (a run or a job ended with nobody using it) should be paused at once. A project moved to a person's own computer (DESK-010) stays running there, since it costs the platform nothing.
+- E2B sandboxes should sleep at the deadline the app sets (SBX-014). Runtime and Blaxel sandboxes pause by themselves after about a minute with no requests; a Runtime sandbox nothing keeps awake any more (a run or a job ended with nobody using it) should be paused at once. A project moved to a person's own computer (DESK-010) sleeps the same way: the desktop app freezes it once nobody uses it and stops it a few minutes later.
 - An app published from the sandbox over Tailscale should keep it awake while it's live, since its visitors never pass the gateway that would wake it; one published through a domain wakes it on each visit; a hosted app (HOST-001) runs without it.
 - Task copies (TASK-003) should sleep and wake the same way.
 - A sandbox whose container was removed outside the app should be replaced when its project is opened (SBX-016).
@@ -2303,10 +2303,10 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A project with its own Docker Compose should run on their computer as in the cloud: its sandbox gets Docker inside it, and one made by an older desktop app without it is replaced, files kept, once unused.
 - The desktop app should check for Docker (Docker Desktop, OrbStack, Colima or Docker Engine), say how to get it when it's missing or not running, and download the sandbox image with progress before the first move.
 - A project on their computer should work like any other: the agent, the preview (for teammates too, through OneDrop's address), the Shell, Files, Tools, publishing and tasks, while the app is open.
-- User should be able to open the Shell and preview of a project on their computer from any browser, however long the workspace sat untouched: they're never told it's asleep.
+- User should be able to open the Shell and preview of a project on their computer from any browser, however long the workspace sat untouched: using the workspace wakes it, and its Shell and preview load again.
 - User should see "Waiting for <computer>" on the project, in the preview and Shell, and in the panel while the app isn't open there, and the agent shouldn't start until it is.
-- User should see the project's sandbox go to sleep when unused, like a hosted one, and wake when opened.
-- A project on their computer should run in its own Docker container, which the app manages; removing the project, or moving it back, should remove the container.
+- User should see the project's sandbox go to sleep when unused, like a hosted one, and wake when opened: the desktop app freezes its container (`docker pause`) once nobody uses it and stops it a few minutes later, freeing the computer's memory.
+- A project on their computer should run in its own Docker container, which the app manages; removing the project or a task, or moving it back, should remove the container, and one whose removal happened while the app was closed is removed within the hour once it's open again.
 - Only installs whose gateway runs on Cloudflare (the hosted install) should offer it; on a self-hosted install the panel says it isn't available.
 
 ## DESK-011: The desktop app in the menu bar
