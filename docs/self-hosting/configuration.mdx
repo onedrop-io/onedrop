@@ -114,6 +114,27 @@ Make a user an admin with `php artisan onedrop:admin you@example.com`.
 
 To let people log in with Google, Microsoft, GitHub, GitLab, or single sign-on, see [Social login](/self-hosting/social-login).
 
+## Email
+
+OneDrop sends email verification links, password resets and invites. With no mailer set, mail only goes to the log, so either set one up or set `AUTH_VERIFY_EMAIL=false`. Any SMTP service works; the hosted OneDrop uses [Resend](https://resend.com) over SMTP:
+
+```bash
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtps
+MAIL_HOST=smtp.resend.com
+MAIL_PORT=465
+MAIL_USERNAME=resend
+MAIL_PASSWORD=re_...            # a Resend API key with sending access
+MAIL_FROM_ADDRESS="noreply@your-domain.com"   # on a domain verified in Resend
+MAIL_FROM_NAME="OneDrop"
+```
+
+| Variable            | Default             | Description                                                                                 |
+| ------------------- | ------------------- | ------------------------------------------------------------------------------------------- |
+| `MAIL_MAILER`       | `log`               | `smtp` to send for real. `log` writes each email to the log instead.                        |
+| `MAIL_FROM_ADDRESS` | `hello@example.com` | The sender. Must be on a domain your mail service has verified, or sending fails.          |
+| `MAIL_FROM_NAME`    | `APP_NAME`          | The sender's name.                                                                          |
+
 ## Session recording
 
 | Variable           | Default | Description                                                                                                                                                                                                                                                     |
