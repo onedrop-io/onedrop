@@ -138,11 +138,16 @@ class DeviceSandboxProvider implements SandboxProvider
      */
     public function containers(int $device): array
     {
-        return collect($this->call($device, 'list', [])->json('containers') ?? [])
-            ->filter(fn (mixed $container) => is_array($container) && is_string($container['name'] ?? null) && str_starts_with($container['name'], 'onedrop-'))
-            ->map(fn (array $container) => ['name' => $container['name'], 'created_at' => self::createdAt((string) ($container['created'] ?? ''))])
-            ->values()
-            ->all();
+        $listed = $this->call($device, 'list', [])->json('containers');
+        $containers = [];
+
+        foreach (is_array($listed) ? $listed : [] as $container) {
+            if (is_array($container) && is_string($container['name'] ?? null) && str_starts_with($container['name'], 'onedrop-')) {
+                $containers[] = ['name' => $container['name'], 'created_at' => self::createdAt(is_string($container['created'] ?? null) ? $container['created'] : '')];
+            }
+        }
+
+        return $containers;
     }
 
     /**
