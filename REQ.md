@@ -936,9 +936,10 @@ DESK-001..011. A native app for macOS, Windows and Linux (Tauri) that runs the w
 
 ## Marketing
 
-HOME-001, HOME-003, HOME-004, HOME-005, PRICE-001.
+HOME-001, HOME-003, HOME-004, HOME-005, HOME-006, PRICE-001.
 
 ### Decisions
+- **2026-12-02: The home page's animation has its own page, `/universe`, which is never deleted (HOME-006).** The user loves the animation and never wants to lose it, even by accident while asking for home page changes. Its scene (prompt, drop, ripples, impact tracks, black hole and galaxy) is one component, `resources/js/components/home/hero-scene.tsx`, used by both the home page and `resources/js/pages/universe.tsx`. The page also has the particles, the zoom control and Droppy, which draw on the rest of `resources/js/components/home/` and the keyframes in `resources/css/app.css`. A home page change may restyle, move or drop the animation from the home page, but must never delete the `/universe` page, `HeroScene` or anything they use; changing the animation itself is fine when asked for. It's on every install, since it's harmless and shows nothing about the install. The git tag `home-hero-v1` (pushed to origin) also marks the animation as it was before the move.
 
 - **2026-10-01: The tools it works with are one slowly scrolling row of grey logos, not six labelled groups (HOME-001).** The user found the logo cloud "a lot": 28 bright logos in six rows. Every tool and its link stays (they're what IT teams look for), but the group labels go, the logos are grey until hovered, and it pauses under the pointer. With reduced motion it's one still, wrapped block instead.
 - **2026-10-01: Signing up or logging in with something picked on the home page shows it beside the form, and the AI onboarding says what's next (HOME-004).** The user found that clicking a free app landed newcomers on a bare login page with no trace of what they'd picked. The left side shows the app's card (picture, logo, name, version, description), or the template or prompt they wrote, and the three steps ahead; "Not now" drops it. It's a shared Inertia prop (`pendingStart`) read from the session the new-project page later takes, so it disappears on its own once used; the auth pages without a pick are unchanged. The onboarding gets one line rather than the whole card, since that page is about choosing an AI.

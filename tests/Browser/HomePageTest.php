@@ -188,3 +188,13 @@ test('a visitor sees the three ways to use it and starts in the browser', functi
         ->assertPathIs('/register')
         ->assertNoJavaScriptErrors();
 })->group('HOME-005');
+
+test('a visitor watches the home page animation on its own page', function () {
+    visit('/universe')
+        ->assertPresent('@universe')
+        ->assertPresent('@cosmic-zoom')
+        ->assertSee('Planet maps by Solar System Scope')
+        ->assertNoJavaScriptErrors()
+        ->click('Home')
+        ->assertPathIs('/');
+})->group('HOME-006');

@@ -45,3 +45,11 @@ test('a self-hosted install has no home page: signed-in users go to their dashbo
         ->get(route('home'))
         ->assertRedirect(route('dashboard'));
 })->group('HOME-005');
+
+test('the home page animation has its own page, on every install', function (bool $isMultiTenant) {
+    config(['app.multi_tenant' => $isMultiTenant]);
+
+    $this->get(route('universe'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('universe'));
+})->with(['hosted' => true, 'self-hosted' => false])->group('HOME-006');

@@ -980,6 +980,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should see the hosted install's hosting, their own cloud accounts and self-hosting as where apps run, in the comparison and the questions, not only their laptop or servers.
 - Opening a self-hosted install's address should go to logging in, or to the dashboard when signed in; only the hosted install (`APP_MULTI_TENANT`) has the marketing home page.
 
+## HOME-006: The home page's animation on its own page
+
+- Visitor should be able to open `/universe` to watch the home page's animation on its own, filling the screen: the prompt typing and sending, the drop landing with its ripples and impact tracks, the particles, the black hole and galaxy with the cosmic zoom, its scale, every close-up and easter egg, and Droppy (HOME-001, HOME-003).
+- Visitor should see the map and photo credits in the footer there, as on the home page, and a link back home.
+- The page should be there on every install, self-hosted too, and should stay even when the home page changes or drops the animation; it can be changed, never deleted.
+
 ## HOME-003: Droppy, the easter-egg helper
 
 - Visitor should see Droppy, a droplet with eyes that follow the pointer, pop up in the bottom-right corner about fifteen seconds after the galaxy appears, asking whether they'd like a hint for finding the home page's easter eggs.

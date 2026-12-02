@@ -100,6 +100,8 @@ Route::post('start', [StartController::class, 'store'])->middleware('throttle:30
 Route::delete('start', [StartController::class, 'destroy'])->name('start.destroy');
 Route::get('templates/screenshots', TemplateScreenshotController::class)->middleware('throttle:60,1')->name('templates.screenshots');
 Route::inertia('pricing', 'pricing')->name('pricing');
+// The home page's animation on its own (HOME-006), so it outlives any home page redesign. Never delete it.
+Route::inertia('universe', 'universe')->name('universe');
 
 // The short install URL (INSTALL-001): `curl -fsSL https://onedrop.io/install | sh` follows this to the script on main.
 Route::redirect('install', 'https://raw.githubusercontent.com/onedrop-io/onedrop/main/install.sh')->name('install');

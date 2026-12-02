@@ -72,6 +72,7 @@ export function startApp(
             switch (true) {
                 case name === 'welcome':
                 case name === 'pricing':
+                case name === 'universe':
                 case name.startsWith('share/'):
                     return null;
                 case name.startsWith('onboarding/'):
