@@ -468,7 +468,9 @@ class E2bSandboxProvider implements SandboxProvider
     }
 
     /**
-     * The id of the template build new sandboxes start from.
+     * The id of the template build new sandboxes start from: E2B's last successful one. Its `buildStatus` is the
+     * newest build's, which says `building` while a new image builds; sandboxes made meanwhile still start from the
+     * last finished build, so only a template that has never finished one stops them.
      *
      * @throws SandboxException when there's no finished build
      */
@@ -480,7 +482,7 @@ class E2bSandboxProvider implements SandboxProvider
             throw new SandboxException("The sandbox image [{$this->config['image']}] isn't on E2B yet. Run `php artisan sandbox:build-image`.");
         }
 
-        if (($template['buildStatus'] ?? null) !== 'ready' || trim((string) ($template['buildID'] ?? ''), '0-') === '') {
+        if (trim((string) ($template['buildID'] ?? ''), '0-') === '') {
             throw new SandboxException("The sandbox image [{$this->config['image']}] has no finished build on E2B yet. Run `php artisan sandbox:build-image`.");
         }
 

@@ -75,6 +75,7 @@ use App\Http\Controllers\SandboxGitController;
 use App\Http\Controllers\SandboxKeepAwakeController;
 use App\Http\Controllers\SandboxWorkController;
 use App\Http\Controllers\ShareController;
+use App\Http\Controllers\SandboxRetryController;
 use App\Http\Controllers\SkillController;
 use App\Http\Controllers\SocialLoginController;
 use App\Http\Controllers\SshKeyController;
@@ -263,6 +264,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('projects/{project}/services/logs', [ProjectServiceController::class, 'allLogs'])->name('projects.services.all-logs');
         Route::get('projects/{project}/services/{name}/logs', [ProjectServiceController::class, 'logs'])->name('projects.services.logs');
         Route::put('projects/{project}/services/{name}', [ProjectServiceController::class, 'update'])->name('projects.services.update');
+        Route::post('projects/{project}/sandbox/retry', [SandboxRetryController::class, 'store'])->name('projects.sandbox.retry');
         Route::get('projects/{project}/requirements', [ProjectRequirementsController::class, 'show'])->name('projects.requirements.show');
         Route::patch('projects/{project}/requirements', [ProjectRequirementsController::class, 'update'])->name('projects.requirements.update');
         Route::get('projects/{project}/tests', [ProjectTestController::class, 'index'])->name('projects.tests.index');

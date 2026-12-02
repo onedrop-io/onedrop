@@ -190,6 +190,7 @@ How it differs from Runtime:
 - **Changes don't wake paused sandboxes.** A change OneDrop sends to every running sandbox (organization secrets, a GitHub connection, a project's remote) goes only to the awake ones. A paused one gets it the next time it wakes, or before its agent's next run. Runtime works the same way.
 - **The workspace's own frames never wake it.** While a sandbox is paused, the gateway answers the workspace's preview and Shell itself, so their reconnecting never reaches E2B (which would wake it). The Worker reuses an answer only while the sandbox is sure to stay awake.
 - **No polling.** Keeping sandboxes awake costs at most one E2B call every 30 seconds while someone uses one, plus one when a run or a job starts or ends.
+- **Rebuilds don't stop new projects.** While E2B builds a new image, new sandboxes start from the last finished build and move to the new one once their projects sit unused.
 - **Size.** Set vCPUs, memory and free disk in E2B's settings (4 vCPUs, 8 GB and 20 GB by default; E2B allows up to 8 vCPUs and 8 GB). Saving a new size builds the image again, and sandboxes move to the new size once their projects sit unused for 10 minutes.
 - **Running time.** E2B stops a sandbox that runs without a break for 24 hours on its Pro plan, or 1 hour on its free plan. Each idle pause starts the clock again.
 - **Not available:** SSH (Tools → Developer → SSH) and Tailscale publishing.

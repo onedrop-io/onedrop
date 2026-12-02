@@ -10,6 +10,7 @@ Run these against the provider you changed. Locally that's Docker; for Runtime C
 
 - [ ] A new project gets a sandbox, and the preview shows the placeholder within seconds (Docker) or a minute (remote providers).
 - [ ] The Shell, Console and Services tabs connect.
+- [ ] SBX-001: a sandbox that fails to start (e.g. stop Docker, then make a project) shows "Sandbox didn't start" with the reason and **Try again**; with the cause fixed, Try again shows "Starting sandbox…", then the app.
 
 ## Apps that refuse frames (SBX-001)
 
@@ -193,6 +194,7 @@ On a local install with `SANDBOX_CALLBACK_URL=http://host.docker.internal:8000`,
 - [ ] Opening that address, or its `/login`, in a browser gives **404**.
 - [ ] Sending a message in a project on E2B streams the agent's thinking, tool calls and reply into the chat, as on Docker.
 - [ ] Restart `composer run dev` while that agent is working: a new tunnel address is printed, and the chat keeps streaming the same turn.
+- [ ] SBX-014: make a project while that build is still running (or right after saving a new size): it gets a sandbox, not "has no finished build", and moves to the new build once unused.
 - [ ] Stop the tunnel process (or `composer run dev` without cloudflared on the `PATH`), then send another message: the chat replies at once that the sandbox can't reach OneDrop, and the project isn't left on **Thinking…**.
 - [ ] A project on Docker works the same with or without the tunnel.
 

@@ -157,6 +157,20 @@ test('a template without a finished build says to build it, and makes no sandbox
     'still building' => [e2bTemplates('building', '00000000-0000-0000-0000-000000000000'), 'has no finished build on E2B yet'],
 ])->group('SBX-014');
 
+test('a sandbox made while a new image builds starts from the last finished build', function () {
+    Http::fake([
+        E2B_API.'/templates' => Http::response(e2bTemplates('building', 'build-7')),
+        E2B_API.'/v2/sandboxes' => Http::response(e2bConnected()),
+        E2B_ENVD.'/files*' => Http::response([['path' => E2bSandboxProvider::ENV_FILE]]),
+        E2B_ENVD.'/process.Process/Start' => Http::response(envdRan()),
+    ]);
+
+    expect($this->e2b->create(new SandboxSpec('onedrop-project-1-x')))->toBe(E2B_ID);
+
+    Http::assertSent(fn (Request $request) => $request->url() === E2B_API.'/v2/sandboxes'
+        && $request['metadata'][E2bSandboxProvider::BUILD_METADATA] === 'build-7');
+})->group('SBX-014');
+
 test('exec runs the command as the sandbox user in the project, with its env in the body, and reads the streamed output', function () {
     Http::fake([
         E2B_API.'/v2/sandboxes/'.E2B_ID.'/connect' => Http::response(e2bConnected()),

@@ -399,7 +399,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - Each new project should get its own sandbox, started automatically.
 - User should see the sandbox starting, then the live app in the preview once it's running.
-- User should see an error in the preview if the sandbox fails to start.
+- User should see an error in the preview if the sandbox fails to start, with Try again, which makes a new one.
 - Sandboxes should run in local Docker in development and on a managed provider (Blaxel or Runtime Cloud) in production, chosen by config.
 - The user's default AI credential should be injected into the sandbox as an environment variable, not stored in the image.
 - User should see the app's styles and scripts in the preview and at its published address even when the app writes its own links as `localhost` (e.g. a Laravel app that doesn't trust proxies); the sandbox's proxy points those links, redirects included, at the address the visitor used.
@@ -493,6 +493,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Keeping a sandbox awake should cost at most one E2B call every 10 seconds while someone uses it, plus one when a run or job starts or ends; the app never polls E2B.
 - Pausing, resuming, updating (files kept), snapshots, moves (SBX-005) and deleting a sandbox should work as they do on Runtime.
 - A provider that can't run Docker (Blaxel) should tell the agent so, and the agent should tell the user to have an admin put a provider that can first, not to turn on a setting that isn't there.
+- A project made while a new image builds should still get its sandbox, from the last finished build; it moves to the new one once unused (SBX-002). Only a template that has never finished a build stops sandboxes from starting.
 
 ## SBX-018: Keep a sandbox awake while watching it
 

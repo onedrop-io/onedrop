@@ -65,6 +65,7 @@ import type { CSSProperties } from 'react';
 import ProjectAgentController from '@/actions/App/Http/Controllers/ProjectAgentController';
 import ProjectMessageController from '@/actions/App/Http/Controllers/ProjectMessageController';
 import TaskAgentController from '@/actions/App/Http/Controllers/TaskAgentController';
+import SandboxRetryController from '@/actions/App/Http/Controllers/SandboxRetryController';
 import TaskController from '@/actions/App/Http/Controllers/TaskController';
 import TaskMessageController from '@/actions/App/Http/Controllers/TaskMessageController';
 import AgentModelPicker from '@/components/agent-model-picker';
@@ -97,6 +98,7 @@ import PreviewInspectorPanel, {
     usePreviewInspector,
 } from '@/components/workspace/preview-inspector';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
     DropdownMenu,
@@ -3098,7 +3100,11 @@ function WorkspacePanel({
                             </div>
                         </>
                     ) : (
-                        <PreviewPlaceholder sandbox={sandbox} copy={copy} />
+                        <PreviewPlaceholder
+                            projectId={project.id}
+                            sandbox={sandbox}
+                            copy={copy}
+                        />
                     ),
                 )}
                 {content(
@@ -3964,9 +3970,11 @@ function TaskHeader({
 
         if (ids && name.trim() !== '' && name !== task?.title) {
             router.patch(
+    projectId,
                 TaskController.update.url(ids),
                 { title: name },
                 { preserveScroll: true },
+    projectId: number;
             );
         }
     };
@@ -4021,6 +4029,24 @@ function TaskHeader({
                         >
                             <ChevronDown className="size-4" />
                         </button>
+                    {failed && !copy && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-3"
+                            onClick={() =>
+                                router.post(
+                                    SandboxRetryController.store.url(projectId),
+                                    {},
+                                    { preserveScroll: true },
+                                )
+                            }
+                            data-test="sandbox-retry"
+                        >
+                            <RotateCw className="size-3.5" />
+                            Try again
+                        </Button>
+                    )}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-48">
                         <DropdownMenuItem
