@@ -2,7 +2,8 @@ name: desktop
 
 # Builds the desktop app (DESK-004) for macOS, Windows and Linux and publishes it as a GitHub release, which the
 # installed apps update to: once a day when main changed since the last release, or by hand (any time). What's released
-# is the newest commit on main whose tests passed.
+# is the newest commit on main whose tests passed, or, run by hand, a commit on main given as `sha` (its tests must have
+# passed): GitHub's list of runs can lag behind a run that just finished.
 #   desktop-v1.0.<n>   the release, with its installers and the updater's signed bundles
 #   desktop-latest     where installed apps look for updates (latest.json) and the home page's download links point
 #                      (the installers, under names that don't change), moved to each new release
@@ -15,9 +16,15 @@ on:
   schedule:
     - cron: '0 7 * * *'
   workflow_dispatch:
+    inputs:
+      sha:
+        description: A commit on main to release (its tests must have passed); empty for the newest tested one
+        required: false
+        default: ''
 
 permissions:
   actions: read
+  checks: read
   contents: write
 
 concurrency:
@@ -40,12 +47,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          WANTED: ${{ inputs.sha }}
         run: |
           last=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/desktop-latest" -q .object.sha 2>/dev/null || true)
 
           # Installed apps update to whatever is released, so it's main, tested.
-          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push \
-            --status success --limit 1 --json headSha -q '.[0].headSha')
+          if [ -n "$WANTED" ]; then
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$WANTED" -q .sha)
+            on_main=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" -q .status)
+            tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=ci" \
+              -q '[.check_runs[] | select(.conclusion == "success")] | length')
+
+            if [ "$on_main" != "ahead" ] && [ "$on_main" != "identical" ]; then
+              echo "::error::$WANTED isn't on main."
+              exit 1
+            fi
+
+            if [ "$tested" = "0" ]; then
+              echo "::error::$WANTED hasn't passed its tests."
+              exit 1
+            fi
+          else
+            sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push \
+              --status success --limit 1 --json headSha -q '.[0].headSha')
+          fi
 
           if [ -z "$sha" ]; then
             echo "No commit on main has passed its tests yet."
