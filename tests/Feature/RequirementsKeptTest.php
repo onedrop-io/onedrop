@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->provider = new FakeSandboxProvider;
     app()->instance(SandboxProvider::class, $this->provider);
 
-    $this->project = Project::factory()->create(['status' => ProjectStatus::Idle]);
+    $this->project = Project::factory()->create(['status' => ProjectStatus::Idle, 'track_requirements' => true]);
     Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
     $this->turn = $this->project->messages()->create(['role' => MessageRole::User, 'content' => 'vite counter']);
     $this->project->messages()->create(['role' => MessageRole::Activity, 'content' => 'Creating main.js']);

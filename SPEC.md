@@ -2038,9 +2038,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## REQ-002: Turn requirements tracking on or off
 
-- Requirements tracking should be on for every project unless turned off.
+- Requirements tracking should be off for every project, existing ones included, until the user turns it on.
 - While it's on, the agent (OpenCode, Claude Code or Codex) should record each change the user asks for and each decision (including ones stated in passing), before finishing its turn, and check new requests against earlier decisions, starting with the turn that first builds the app, whatever its stack.
-- User should be able to turn it off or on from the Requirements tab or Tools → Agent Skills; the agent follows it from its next run. Turning it off keeps the file, and also stops the agent writing tests for them (TEST-002).
+- User should be able to turn it on or off from the Requirements tab or Tools → Agent Skills; the agent follows it from its next run. Turning it off keeps the file, and also stops the agent writing tests for them (TEST-002).
 
 ## REQ-003: Confirm changes to earlier decisions
 

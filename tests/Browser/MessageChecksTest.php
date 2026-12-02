@@ -25,7 +25,7 @@ beforeEach(function () {
     app()->instance(AgentRunner::class, new FakeAgentRunner);
 
     $this->user = User::factory()->has(AgentConnection::factory())->create();
-    $this->project = Project::factory()->for($this->user)->create();
+    $this->project = Project::factory()->for($this->user)->create(['track_requirements' => true]);
     Sandbox::factory()->for($this->project)->create(['preview_url' => null]);
     $this->actingAs($this->user);
 });

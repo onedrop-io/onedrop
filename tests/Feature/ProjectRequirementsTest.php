@@ -52,29 +52,40 @@ test('a stopped sandbox says why the requirements are unavailable', function () 
         ->assertJson(['message' => "The project's sandbox isn't running."]);
 })->group('REQ-001');
 
-test('requirements tracking is on for new projects and can be turned off and on', function () {
-    expect($this->project->fresh()->track_requirements)->toBeTrue();
-
-    $this->actingAs($this->user)
-        ->patch(route('projects.requirements.update', $this->project), ['track_requirements' => false])
-        ->assertRedirect();
-
+test('requirements tracking is off for new projects and can be turned on and off', function () {
     expect($this->project->fresh()->track_requirements)->toBeFalse();
 
     $this->actingAs($this->user)
-        ->patch(route('projects.requirements.update', $this->project), ['track_requirements' => true]);
+        ->patch(route('projects.requirements.update', $this->project), ['track_requirements' => true])
+        ->assertRedirect();
 
     expect($this->project->fresh()->track_requirements)->toBeTrue();
+
+    $this->actingAs($this->user)
+        ->patch(route('projects.requirements.update', $this->project), ['track_requirements' => false]);
+
+    expect($this->project->fresh()->track_requirements)->toBeFalse();
+})->group('REQ-002');
+
+test('turning tracking off by default also turns it off for existing projects', function () {
+    $migration = require database_path('migrations/2026_12_02_155101_turn_off_track_requirements_by_default.php');
+    $migration->down();
+    $this->project->update(['track_requirements' => true]);
+
+    $migration->up();
+
+    expect($this->project->fresh()->track_requirements)->toBeFalse()
+        ->and(Project::factory()->create()->fresh()->track_requirements)->toBeFalse();
 })->group('REQ-002');
 
 test('other users cannot read the requirements or change tracking', function () {
     $other = User::factory()->has(AgentConnection::factory())->create();
 
     $this->actingAs($other)->getJson(route('projects.requirements.show', $this->project))->assertForbidden();
-    $this->actingAs($other)->patch(route('projects.requirements.update', $this->project), ['track_requirements' => false])->assertForbidden();
+    $this->actingAs($other)->patch(route('projects.requirements.update', $this->project), ['track_requirements' => true])->assertForbidden();
 
     expect($this->provider->executed)->toBe([])
-        ->and($this->project->fresh()->track_requirements)->toBeTrue();
+        ->and($this->project->fresh()->track_requirements)->toBeFalse();
 })->group('REQ-002');
 
 test('the agent is told whether to keep the requirements', function (bool $tracking, string $flag) {

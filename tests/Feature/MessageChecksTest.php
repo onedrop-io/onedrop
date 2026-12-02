@@ -75,7 +75,7 @@ beforeEach(function () {
     app()->instance(SandboxProvider::class, $this->provider);
 
     $this->user = User::factory()->has(AgentConnection::factory())->create();
-    $this->project = Project::factory()->for($this->user)->create(['status' => ProjectStatus::Idle]);
+    $this->project = Project::factory()->for($this->user)->create(['status' => ProjectStatus::Idle, 'track_requirements' => true]);
     Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
 
     /** Jev answers with these (keyed by question). */

@@ -54,7 +54,7 @@ function testedProject(array &$runs): Project
     app()->instance(SandboxProvider::class, $provider);
 
     $user = User::factory()->has(AgentConnection::factory())->create();
-    $project = Project::factory()->for($user)->create();
+    $project = Project::factory()->for($user)->create(['track_requirements' => true]);
     Sandbox::factory()->for($project)->create(['preview_url' => null, 'shell_url' => null]);
     test()->actingAs($user);
 
@@ -92,7 +92,7 @@ test('the Tests tab explains itself before the agent has written any', function 
     app()->instance(SandboxProvider::class, $provider);
 
     $user = User::factory()->has(AgentConnection::factory())->create();
-    $project = Project::factory()->for($user)->create();
+    $project = Project::factory()->for($user)->create(['track_requirements' => true]);
     Sandbox::factory()->for($project)->create(['preview_url' => null, 'shell_url' => null]);
     $this->actingAs($user);
 
@@ -116,7 +116,7 @@ test('requirements without tests can be handed to the agent to write them', func
     app()->instance(SandboxProvider::class, $provider);
 
     $user = User::factory()->has(AgentConnection::factory())->create();
-    $project = Project::factory()->for($user)->create();
+    $project = Project::factory()->for($user)->create(['track_requirements' => true]);
     Sandbox::factory()->for($project)->create(['preview_url' => null, 'shell_url' => null]);
     $this->actingAs($user);
 

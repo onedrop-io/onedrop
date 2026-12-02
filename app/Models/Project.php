@@ -114,7 +114,7 @@ class Project extends Model implements Conversation
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['kind' => 'app', 'autofix' => true, 'track_requirements' => true, 'auto_deploy' => false, 'commit_turns' => true, 'apps_listed' => true, 'preview_pull_requests' => false, 'address_review_comments' => 'off', 'post_review_replies' => false];
+    protected $attributes = ['kind' => 'app', 'autofix' => true, 'track_requirements' => false, 'auto_deploy' => false, 'commit_turns' => true, 'apps_listed' => true, 'preview_pull_requests' => false, 'address_review_comments' => 'off', 'post_review_replies' => false];
 
     /**
      * Connecting a repository (or importing one) stops the agent committing each turn (SCM-003): the user's
