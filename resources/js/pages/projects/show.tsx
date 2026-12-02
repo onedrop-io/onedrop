@@ -3883,9 +3883,11 @@ function MobileViewTabs({
 }
 
 function PreviewPlaceholder({
+    projectId,
     sandbox,
     copy,
 }: {
+    projectId: number;
     sandbox: SandboxState | null;
     /** A task's own copy of the app (TASK-003). */
     copy: boolean;
@@ -3940,6 +3942,24 @@ function PreviewPlaceholder({
                     >
                         {detail}
                     </p>
+                    {failed && !copy && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-3"
+                            onClick={() =>
+                                router.post(
+                                    SandboxRetryController.store.url(projectId),
+                                    {},
+                                    { preserveScroll: true },
+                                )
+                            }
+                            data-test="sandbox-retry"
+                        >
+                            <RotateCw className="size-3.5" />
+                            Try again
+                        </Button>
+                    )}
                 </div>
             </div>
         </div>
@@ -3970,11 +3990,9 @@ function TaskHeader({
 
         if (ids && name.trim() !== '' && name !== task?.title) {
             router.patch(
-    projectId,
                 TaskController.update.url(ids),
                 { title: name },
                 { preserveScroll: true },
-    projectId: number;
             );
         }
     };
@@ -4029,24 +4047,6 @@ function TaskHeader({
                         >
                             <ChevronDown className="size-4" />
                         </button>
-                    {failed && !copy && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="mt-3"
-                            onClick={() =>
-                                router.post(
-                                    SandboxRetryController.store.url(projectId),
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                            data-test="sandbox-retry"
-                        >
-                            <RotateCw className="size-3.5" />
-                            Try again
-                        </Button>
-                    )}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-48">
                         <DropdownMenuItem
