@@ -495,6 +495,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A provider that can't run Docker (Blaxel) should tell the agent so, and the agent should tell the user to have an admin put a provider that can first, not to turn on a setting that isn't there.
 
 ## SBX-018: Keep a sandbox awake while watching it
+
 - User should see a notice in the workspace when nobody has touched it for half a minute, saying its sandbox is going to sleep and that the preview and Shell stay as they are.
 - User should be able to keep the sandbox awake from that notice, for someone watching it with no input (a game or a video in the preview, a long build in the Shell): for an hour, with the page open or not.
 - User should see until when it's kept awake, and be able to let it sleep again at once.

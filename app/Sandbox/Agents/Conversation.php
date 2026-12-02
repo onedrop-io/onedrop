@@ -75,6 +75,13 @@ interface Conversation
     public function getAttribute($key);
 
     /**
+     * Reload the conversation's columns and loaded relations from the database.
+     *
+     * @return $this
+     */
+    public function refresh();
+
+    /**
      * The conversation's id.
      *
      * @return mixed
