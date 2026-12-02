@@ -2303,6 +2303,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A project with its own Docker Compose should run on their computer as in the cloud: its sandbox gets Docker inside it, and one made by an older desktop app without it is replaced, files kept, once unused.
 - The desktop app should check for Docker (Docker Desktop, OrbStack, Colima or Docker Engine), say how to get it when it's missing or not running, and download the sandbox image with progress before the first move.
 - A project on their computer should work like any other: the agent, the preview (for teammates too, through OneDrop's address), the Shell, Files, Tools, publishing and tasks, while the app is open.
+- User should be able to open the Shell and preview of a project on their computer from any browser, however long the workspace sat untouched: they're never told it's asleep.
 - User should see "Waiting for <computer>" on the project, in the preview and Shell, and in the panel while the app isn't open there, and the agent shouldn't start until it is.
 - User should see the project's sandbox go to sleep when unused, like a hosted one, and wake when opened.
 - A project on their computer should run in its own Docker container, which the app manages; removing the project, or moving it back, should remove the container.

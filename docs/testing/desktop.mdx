@@ -74,7 +74,8 @@ The Pest suite checks the server's side (tickets, the gateway, the device provid
 - [ ] A teammate opens the preview from their own browser through OneDrop's address.
 - [ ] Publishing to hosting works from it.
 - [ ] Quit the app: the project and its preview say they're waiting for your computer; sending a message says so too. Reopen the app: everything comes back.
-- [ ] Unused for a while, the container pauses; opening the project wakes it.
+- [ ] Left untouched for a few minutes, the container keeps running (`docker ps` shows it up, not paused).
+- [ ] In a normal browser (not the desktop app), open the project, leave it untouched for a minute, then open a new **Shell** tab: it shows the banner and a prompt, and typing works. The preview loads too.
 - [ ] **Move back to the cloud** moves it back with its files, then its tasks' copies, and removes every container.
 - [ ] A move with Docker stopped halfway leaves the project where it was, with the reason in the panel.
 

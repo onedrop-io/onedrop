@@ -23,6 +23,20 @@ class FakeSocket {
         this.readyState = 1;
         this.closed = null;
         this.attachment = null;
+        // As Cloudflare's: binary messages come as Blobs unless asked for as ArrayBuffers.
+        this.binaryType = 'blob';
+    }
+
+    /**
+     * A message from the other side, as this end receives it.
+     */
+    receive(data) {
+        this.emit('message', {
+            data:
+                data instanceof ArrayBuffer && this.binaryType === 'blob'
+                    ? new Blob([data])
+                    : data,
+        });
     }
 
     send(message) {
@@ -360,8 +374,8 @@ test('a WebSocket is relayed both ways, and closing either side closes the other
     assert.equal(browser.sent[0], '$ ');
     assert.deepEqual([...new Uint8Array(browser.sent[1])], [9, 9]);
 
-    browser.emit('message', { data: 'ls\r' });
-    browser.emit('message', { data: new Uint8Array([4]).buffer });
+    browser.receive('ls\r');
+    browser.receive(new Uint8Array([4]).buffer);
     const [text, binary] = (await received(desktop, 3)).slice(1);
     assert.deepEqual(
         [text.kind, new TextDecoder().decode(text.payload)],

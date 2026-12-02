@@ -149,6 +149,12 @@ class Sandbox extends Model
             return CarbonImmutable::now()->addSeconds(self::USE_SECONDS);
         }
 
+        // One on a person's own computer is never put to sleep (DESK-010): calling it asleep would only turn the
+        // workspace's own Shell and preview away, with no wake to bring them back.
+        if ($this->provider === 'device') {
+            return CarbonImmutable::now()->addSeconds(self::USE_SECONDS);
+        }
+
         $until = collect([
             $this->used_at?->toImmutable()->addSeconds(self::USE_SECONDS),
             $this->holds()->max('expires_at'),

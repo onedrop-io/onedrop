@@ -328,6 +328,20 @@ test("the workspace's own frame is told a sleeping sandbox is asleep, and doesn'
     expect($this->sandbox->fresh()->used_at->lt(now()->subMinutes(4)))->toBeTrue();
 })->with(['preview', 'shell'])->group('SBX-007');
 
+test("the workspace's own frames reach a sandbox on a person's computer however long it went unused", function (string $kind) {
+    $this->sandbox->forceFill([
+        'provider' => 'device',
+        'external_id' => '3:onedrop-project-1-abc',
+        'shell_url' => 'device:3/onedrop-project-1-abc:7681',
+        'preview_url' => 'device:3/onedrop-project-1-abc:8081',
+        'used_at' => now()->subMinutes(5),
+    ])->save();
+
+    framedAuth("{$kind}-{$this->sandbox->id}.onedrop.example.com", workspacePass($this->sandbox, $this->owner, $kind))
+        ->assertOk()
+        ->assertHeaderMissing('X-OneDrop-Gateway');
+})->with(['preview', 'shell'])->group('SBX-007', 'DESK-010');
+
 test('anyone else visiting a sleeping sandbox wakes it', function () {
     $this->sandbox->forceFill(['used_at' => now()->subMinutes(5)])->save();
 

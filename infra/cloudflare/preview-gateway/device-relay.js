@@ -330,6 +330,9 @@ export class DeviceRelay {
         }
 
         const [client, server] = Object.values(new WebSocketPair());
+        // Binary messages as bytes: with the standard binary type (on by default since 2026), they'd come as Blobs,
+        // and reach the computer empty (ttyd crashed on the Shell's first message, its size).
+        server.binaryType = 'arraybuffer';
         server.accept();
         stream.client = server;
 
