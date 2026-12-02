@@ -79,10 +79,12 @@ test('the dev user opens a task\'s changes: its commit, uncommitted edit and new
         // The lockfile starts folded; opening it shows its diff.
         ->click('[aria-label="Show package-lock.json"]')
         ->assertSeeIn('@changes-diffs', 'lockfileVersion')
+        // Checked before the reload: reading the page's errors straight after one can get a stale reply from the
+        // browser (a boolean instead of the list), which failed this test now and then on CI.
+        ->assertNoJavaScriptErrors()
         // A reload keeps the tab.
         ->refresh()
-        ->assertSeeIn('@changes-since', 'Against Main')
-        ->assertNoJavaScriptErrors();
+        ->assertSeeIn('@changes-since', 'Against Main');
 
     // Nothing the user staged was touched, and the new files are still untracked.
     expect($sh('git diff --cached --name-only'))->toBe('')
