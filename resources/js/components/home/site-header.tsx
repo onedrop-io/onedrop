@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { FEATURES } from '@/components/home/features';
 import { GitHubMark } from '@/components/home/github-mark';
-import { PoppingDrop } from '@/components/home/popping-drop';
+import { usePoppingCursor } from '@/components/home/popping-cursor';
 import { ProductMenu } from '@/components/home/product-menu';
+import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { dashboard, login, pricing, register } from '@/routes';
 
@@ -11,15 +12,22 @@ import { dashboard, login, pricing, register } from '@/routes';
  * and log in / sign up (or Dashboard when logged in).
  */
 export function SiteHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
+    const { pop, cursor } = usePoppingCursor();
+
     return (
         <div className="sticky top-0 z-50 border-b border-white/5 bg-[#0A0807]/70 backdrop-blur-lg">
             <header className="mx-auto flex max-w-6xl items-center gap-8 px-6 py-4">
                 <Link
                     href="/"
-                    className="flex items-center gap-2 font-display text-xl font-extrabold tracking-tight"
+                    aria-label="OneDrop"
+                    onPointerEnter={pop}
+                    className="flex items-center gap-2.5 text-xl font-medium tracking-[-0.02em]"
                 >
-                    <PoppingDrop />
-                    OneDrop
+                    <OneDropMark className="size-8 rounded-[9px] ring-1 ring-white/10" />
+                    <span className="flex items-baseline">
+                        onedrop
+                        {cursor}
+                    </span>
                 </Link>
                 <nav className="hidden items-center gap-6 text-sm text-[#B3A69C] md:flex">
                     <ProductMenu features={FEATURES} />

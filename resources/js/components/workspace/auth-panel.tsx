@@ -1790,7 +1790,7 @@ function GitHubMark({ className }: { className?: string }) {
 }
 
 function OneDropMark({ className }: { className?: string }) {
-    return <AppLogoIcon className={className} aria-hidden="true" />;
+    return <AppLogoIcon className={className} />;
 }
 
 function MicrosoftMark({ className }: { className?: string }) {

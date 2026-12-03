@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { OrganizationSummary } from '@/types';
 
 /**
- * An organization's logo (ORG-005). Without one: on a self-hosted install the install's own logo or the droplet
+ * An organization's logo (ORG-005). Without one: on a self-hosted install the install's own logo or the OneDrop mark
  * (ADMIN-001), so it looks as it always did; on the hosted install its initial, so organizations look different.
  */
 export function OrganizationMark({
@@ -34,19 +34,14 @@ export function OrganizationMark({
     }
 
     if (!multiTenant) {
-        return logo ? (
+        return (
             <AppLogoIcon
-                className={cn('size-8 shrink-0 rounded-md', className)}
-            />
-        ) : (
-            <span
                 className={cn(
-                    'flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground',
+                    'size-8 shrink-0',
+                    logo ? 'rounded-md' : 'rounded-[9px]',
                     className,
                 )}
-            >
-                <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
-            </span>
+            />
         );
     }
 

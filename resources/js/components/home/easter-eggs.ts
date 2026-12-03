@@ -93,8 +93,8 @@ export const EASTER_EGGS: EasterEgg[] = [
     },
     {
         id: 'logo',
-        name: 'my cousin in the logo',
-        hint: 'Psst. My cousin lives in the logo up top. Give it a poke.',
+        name: 'the cursor in the logo',
+        hint: 'Psst. The cursor in the logo up top is itching to run. Give it a poke.',
         isTracked: true,
     },
     {

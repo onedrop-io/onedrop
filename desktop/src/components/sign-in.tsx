@@ -12,7 +12,7 @@ import {
     signInWithBrowser,
 } from '../lib/native';
 import type { SignInGrant } from '../lib/native';
-import Logo from './logo';
+import { OneDropMark } from '@/components/onedrop-mark';
 
 const LAST_SERVER_KEY = 'onedrop.server';
 
@@ -141,7 +141,7 @@ export default function SignIn({
                     className="w-full max-w-sm space-y-6"
                 >
                     <div className="flex flex-col items-center gap-3 text-center">
-                        <Logo className="size-10" />
+                        <OneDropMark className="size-10" />
                         <h1 className="font-display text-2xl font-semibold">
                             Sign in to OneDrop
                         </h1>

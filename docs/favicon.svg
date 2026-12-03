@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-    <mask id="highlight">
-        <rect width="24" height="24" fill="white"/>
-        <path d="M9.2 15.6a3 3 0 0 0 2.6 2.9" stroke="black" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-    </mask>
-    <rect width="32" height="32" rx="7" fill="#171717"/>
-    <g transform="translate(4 4)">
-        <path mask="url(#highlight)" fill="#fff" d="M12 2.5c-.4.5-7 8.3-7 13a7 7 0 0 0 14 0c0-4.7-6.6-12.5-7-13Z"/>
-    </g>
+    <defs>
+        <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#262626"/>
+            <stop offset="1" stop-color="#0a0a0a"/>
+        </linearGradient>
+    </defs>
+    <rect width="32" height="32" rx="9" fill="url(#tile)"/>
+    <rect x="0.5" y="0.5" width="31" height="31" rx="8.5" fill="none" stroke="#fff" stroke-opacity="0.08"/>
+    <rect x="7" y="22" width="9" height="3" fill="#ff9f2e"/>
 </svg>

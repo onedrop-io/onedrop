@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { DropMark } from '@/components/home/drop-mark';
 import { GitHubMark } from '@/components/home/github-mark';
+import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { pricing } from '@/routes';
 
@@ -9,9 +9,15 @@ export function SiteFooter() {
     return (
         <footer className="border-t border-[#2A2320]">
             <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-8 text-sm text-[#B3A69C] sm:flex-row sm:items-center">
-                <span className="flex items-center gap-2 font-display font-bold text-[#F5EFEA]">
-                    <DropMark className="size-4 text-[#FF9A5C]" />
-                    OneDrop
+                <span className="flex items-center gap-2 font-medium tracking-[-0.02em] text-[#F5EFEA]">
+                    <OneDropMark className="size-5 rounded-md ring-1 ring-white/10" />
+                    <span className="flex items-baseline">
+                        onedrop
+                        <span
+                            aria-hidden="true"
+                            className="ml-[2px] inline-block h-[3px] w-2 bg-[#FF9F2E]"
+                        />
+                    </span>
                 </span>
                 <span>Vibe-code it. Ship it anywhere.</span>
                 <Link href={pricing()} className="hover:text-white sm:ml-auto">

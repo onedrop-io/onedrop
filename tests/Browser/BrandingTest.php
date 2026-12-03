@@ -14,11 +14,20 @@ test('the dev user sees the OneDrop name and links after logging in', function (
         ->press('@login-button')
         ->assertPathIs(orgPath())
         ->assertTitleContains('OneDrop')
-        ->assertSee('OneDrop')
+        ->assertSee('onedrop')
+        ->assertPresent('[data-test="sidebar-home"] [data-test="onedrop-mark"]')
         ->assertDontSee('Laravel')
         ->click('@sidebar-menu-button')
         ->click('@help-menu')
         ->assertAttribute('a[href="https://github.com/onedrop-io/onedrop"]', 'target', '_blank')
         ->assertPresent('a[href="https://docs.onedrop.io/introduction"]')
         ->assertNoJavaScriptErrors();
+})->group('BRAND-001');
+
+test('the favicon is the OneDrop mark', function () {
+    expect(file_get_contents(public_path('favicon.svg')))
+        ->toContain('#ff9f2e')
+        ->not->toContain('M12 2.5c');
+
+    $this->get('/login')->assertSee('/favicon.svg', false);
 })->group('BRAND-001');

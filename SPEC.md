@@ -111,7 +111,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The sidebar should list the projects of the organization the page is in; new projects and search should stay in it.
 - Opening an organization's page or a project should make it the user's current organization; signing in (and `/dashboard`) should take them there.
 - User should see the app's logo and name at the top of the sidebar, and the organization they're in under their own name at the bottom.
-- User should find an Organization submenu in the account menu (their name at the bottom of the sidebar), showing the organization's name and logo. Without a logo it shows its initial on the hosted install, and the install's own logo (or the droplet) on a self-hosted one.
+- User should find an Organization submenu in the account menu (their name at the bottom of the sidebar), showing the organization's name and logo. Without a logo it shows its initial on the hosted install, and the install's own logo (or the OneDrop mark) on a self-hosted one.
 - User should be able to switch to another of their organizations from that submenu, and land on that organization's new-project page; it should also open the organization's settings.
 
 ## ORG-003: Create an organization
@@ -957,7 +957,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should see it drift out to Laniakea on its own every minute and a half or so when left alone, and come back.
 - Visitor should see the Earth, Mars, and Moon maps credited in the footer (Solar System Scope under CC BY 4.0, and NASA's Scientific Visualization Studio), and the hurricane photo credited to its NASA photographer, plus NASA for the Voyager and Pioneer models and the Golden Record photo, and Oona Räisänen for the plaque drawing, and the 2MASS Redshift Survey for Laniakea's galaxies.
 - Visitor should see small stars twinkle over the headline.
-- Visitor should see the droplet in the header logo pop into a small burst of particles when hovering over it (never on its own), then bounce back, once the hero's drop has landed.
+- Visitor should see the amber cursor in the header logo pop into a small burst of particles when hovering over the logo (never on its own), then bounce back, once the hero's drop has landed.
 - None of the drop, particle, black hole, or twinkle motion should play when reduced motion is on.
 - Visitor should see the tools it works with: Claude, OpenAI, OpenRouter, OpenCode, Docker, Blaxel, Runtime, E2B, Daytona, Vercel, Tailscale, macOS and Linux laptops, and servers on AWS, Google Cloud, Hetzner, DigitalOcean, Vultr, or any Ubuntu machine.
 - Visitor should see those tools in one quiet row of grey logos that light up when hovered, drifting slowly sideways and pausing while hovered or focused (still and wrapped when reduced motion is on).
@@ -989,7 +989,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## HOME-003: Droppy, the easter-egg helper
 
 - Visitor should see Droppy, a droplet with eyes that follow the pointer, pop up in the bottom-right corner about fifteen seconds after the galaxy appears, asking whether they'd like a hint for finding the home page's easter eggs.
-- Visitor should be able to ask for a hint, and for another one, and get hints for eggs they haven't found yet (the Earth, the moonwalk, Mars, a Voyager, a Pioneer, the Solar System, the Starship launch, Laniakea, the logo droplet), plus the Endurance and the Enterprise, which play on their own.
+- Visitor should be able to ask for a hint, and for another one, and get hints for eggs they haven't found yet (the Earth, the moonwalk, Mars, a Voyager, a Pioneer, the Solar System, the Starship launch, Laniakea, the cursor in the logo), plus the Endurance and the Enterprise, which play on their own.
 - Visitor should be able to click Show me on a hint to be zoomed to the right level, or to see the planet or probe to hover over glow in the galaxy for a few seconds.
 - Visitor should see Droppy cheer when they find an egg, with how many of them they've found, remembered in their browser across visits.
 - Visitor should be able to close Droppy's bubble (Droppy stays in the corner; clicking it gives another hint), or choose Don't show Droppy again to send it away for good in that browser.
@@ -997,7 +997,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## BRAND-001: OneDrop name and links in the app
 
-- User should see the OneDrop name and droplet logo in the app's sidebar and header, not the starter kit's.
+- User should see the OneDrop mark (a dark terminal tile holding an amber cursor) and the lowercase "onedrop" wordmark followed by the same amber cursor in the app's sidebar and header, not the starter kit's.
+- User should see the wordmark's cursor blink while hovering over it (not with reduced motion on).
+- User should see the same mark on the sign-in pages, as the browser tab's icon, on the home page's header and footer, on link previews, in the docs and as the desktop app's icon.
 - User should see OneDrop in the browser tab title.
 - User should find Repository and Documentation links (under Help in the account menu) that go to OneDrop's GitHub repository (github.com/onedrop-io/onedrop) and its docs site (docs.onedrop.io).
 
@@ -1954,7 +1956,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## ADMIN-001: Name and logo
 
 - Admin should be able to change the app's name from Settings → General, and see it in the header, sign-in pages, browser tab title and emails. (The sidebar shows the organization's name, ORG-002.)
-- Admin should be able to upload a logo (PNG, JPEG, WebP or SVG, up to 1 MB) that replaces the droplet in the header, sign-in pages and browser tab, and in the sidebar of a self-hosted install whose organization has no logo of its own, and remove it to go back to the droplet.
+- Admin should be able to upload a logo (PNG, JPEG, WebP or SVG, up to 1 MB) that replaces the OneDrop mark in the header, sign-in pages and browser tab, and in the sidebar of a self-hosted install whose organization has no logo of its own, and remove it to go back to the OneDrop mark.
 - Non-admins should not be able to see or change these settings.
 
 ## ADMIN-002: Sandbox providers

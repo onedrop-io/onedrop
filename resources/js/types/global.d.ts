@@ -20,7 +20,7 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
-            /** The install's own logo (ADMIN-001), or null for the droplet. */
+            /** The install's own logo (ADMIN-001), or null for the OneDrop mark. */
             logo: string | null;
             auth: Auth;
             /** The organization the page is in (ORG-002); null when signed out. */

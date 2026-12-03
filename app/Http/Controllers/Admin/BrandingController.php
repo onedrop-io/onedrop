@@ -54,7 +54,7 @@ class BrandingController extends Controller
     }
 
     /**
-     * Go back to the droplet.
+     * Go back to the OneDrop mark.
      */
     public function destroyLogo(Branding $branding): RedirectResponse
     {

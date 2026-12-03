@@ -29,7 +29,7 @@ export default function OnboardingAi({
             <div className="min-h-svh bg-background px-4 py-12">
                 <div className="mx-auto flex max-w-2xl flex-col gap-8">
                     <div className="space-y-3">
-                        <AppLogoIcon className="size-8 fill-current" />
+                        <AppLogoIcon className="size-8" />
                         <h1 className="text-2xl font-semibold tracking-tight">
                             {provider
                                 ? `Connect ${provider.name}`
@@ -65,7 +65,7 @@ export default function OnboardingAi({
                             </button>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                             {providers.map((p) => {
                                 const connected = connections.some(
                                     (c) => c.provider === p.id,

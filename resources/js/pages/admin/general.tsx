@@ -91,12 +91,12 @@ export default function General({
                 <Heading
                     variant="small"
                     title="Logo"
-                    description="Replaces the droplet in the sidebar, sign-in pages and browser tab. PNG, JPEG, WebP or SVG, up to 1 MB; square works best."
+                    description="Replaces the OneDrop mark in the sidebar, sign-in pages and browser tab. PNG, JPEG, WebP or SVG, up to 1 MB; square works best."
                 />
 
                 <div className="flex items-center gap-4">
                     <div className="flex size-16 items-center justify-center rounded-lg border bg-muted/40">
-                        <AppLogoIcon className="size-10 fill-current" />
+                        <AppLogoIcon className="size-10" />
                     </div>
 
                     <input

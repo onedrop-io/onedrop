@@ -55,7 +55,7 @@ class Branding
     }
 
     /**
-     * Go back to the droplet.
+     * Go back to the OneDrop mark.
      */
     public function removeLogo(): void
     {
@@ -68,7 +68,7 @@ class Branding
     }
 
     /**
-     * Where the logo is on its disk, or null for the droplet.
+     * Where the logo is on its disk, or null for the OneDrop mark.
      */
     public function logoPath(): ?string
     {
@@ -78,7 +78,7 @@ class Branding
     }
 
     /**
-     * The logo's address (changing with the file, so browsers can cache it), or null for the droplet.
+     * The logo's address (changing with the file, so browsers can cache it), or null for the OneDrop mark.
      */
     public function logoUrl(): ?string
     {

@@ -103,13 +103,13 @@ test('a visitor opens the product menu and jumps to a feature', function () {
         ->assertNoJavaScriptErrors();
 })->group('HOME-001');
 
-test('hovering over the logo droplet pops it into particles and it comes back', function () {
+test('hovering over the logo pops its cursor into particles and it comes back', function () {
     visit('/')
         ->wait(5)
-        ->hover('@logo-drop')
-        ->assertAttribute('@logo-drop', 'data-state', 'popped')
+        ->hover('@logo-cursor')
+        ->assertAttribute('@logo-cursor', 'data-state', 'popped')
         ->wait(1.5)
-        ->assertAttribute('@logo-drop', 'data-state', 'idle')
+        ->assertAttribute('@logo-cursor', 'data-state', 'idle')
         ->assertNoJavaScriptErrors();
 })->group('HOME-001');
 
@@ -144,8 +144,8 @@ test('Droppy offers hints, points at an easter egg, and cheers when one is found
         ->assertSeeIn('@droppy-bubble', 'labeled Sol')
         ->click('Show me')
         ->assertAttribute('@earth', 'data-hinted', 'true')
-        ->hover('@logo-drop')
-        ->assertSeeIn('@droppy-bubble', 'You found my cousin in the logo!')
+        ->hover('@logo-cursor')
+        ->assertSeeIn('@droppy-bubble', 'You found the cursor in the logo!')
         ->assertSeeIn('@droppy-found', '1 of 9 found')
         ->click("Don't show Droppy again")
         ->assertMissing('@droppy')

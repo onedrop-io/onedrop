@@ -43,13 +43,14 @@
             .brand {
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                font-family: 'Schibsted Grotesk', sans-serif;
-                font-weight: 800;
+                gap: 12px;
+                font-family: 'Instrument Sans', sans-serif;
+                font-weight: 500;
                 font-size: 28px;
                 letter-spacing: -0.02em;
             }
-            .brand svg { width: 30px; height: 30px; color: #ff9a5c; }
+            .brand .mark { width: 36px; height: 36px; }
+            .brand .cursor { display: inline-block; width: 15px; height: 4px; margin-left: 4px; background: #ff9f2e; }
             .label {
                 margin-top: auto;
                 font-size: 17px;
@@ -111,11 +112,18 @@
             </div>
             <div class="text">
                 <div class="brand">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M12 2.5c-.4.5-7 8.3-7 13a7 7 0 0 0 14 0c0-4.7-6.6-12.5-7-13Z" fill="currentColor" />
-                        <path d="M9.2 15.6a3 3 0 0 0 2.6 2.9" stroke="white" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.85" />
+                    <svg class="mark" viewBox="0 0 32 32">
+                        <defs>
+                            <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#262626" />
+                                <stop offset="1" stop-color="#0a0a0a" />
+                            </linearGradient>
+                        </defs>
+                        <rect width="32" height="32" rx="9" fill="url(#tile)" />
+                        <rect x="0.5" y="0.5" width="31" height="31" rx="8.5" fill="none" stroke="#fff" stroke-opacity="0.12" />
+                        <rect x="7" y="22" width="9" height="3" fill="#ff9f2e" />
                     </svg>
-                    OneDrop
+                    <span>onedrop<i class="cursor"></i></span>
                 </div>
                 <div class="label">The prompt</div>
                 <blockquote>“{{ $prompt }}”</blockquote>
