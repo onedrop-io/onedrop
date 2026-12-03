@@ -24,12 +24,15 @@ import { DropMark } from '@/components/home/drop-mark';
 import { Droppy } from '@/components/home/droppy';
 import { FEATURES } from '@/components/home/features';
 import { InstallSection } from '@/components/home/install-section';
+import { RecipeCard } from '@/components/home/recipes';
+import type { Recipe } from '@/components/home/recipes';
 import { SiteFooter } from '@/components/home/site-footer';
 import { SiteHeader } from '@/components/home/site-header';
 import { SparklesText } from '@/components/home/sparkles-text';
 import { StartSection } from '@/components/home/start-section';
 import { WaysToUseSection } from '@/components/home/ways-to-use-section';
 import { dashboard, register } from '@/routes';
+import { index as recipesIndex } from '@/routes/recipes';
 import type { AppTemplate, CatalogTemplate, FeaturedApp } from '@/types';
 
 const BRAND = 'OneDrop';
@@ -667,7 +670,10 @@ export default function Welcome({
     apps,
     featured,
     compose,
+    recipes,
 }: {
+    /** The first few recipes (RECIPE-001), the first one featured. */
+    recipes: Recipe[];
     /** The new-project page's ways to start (HOME-004). */
     templates: AppTemplate[];
     apps?: CatalogTemplate[];
@@ -847,6 +853,48 @@ export default function Welcome({
                             ))}
                         </ol>
                     </section>
+
+                    {recipes.length > 0 && (
+                        <section
+                            id="recipes"
+                            className="mx-auto max-w-6xl scroll-mt-20 px-6 pb-24"
+                            data-test="home-recipes"
+                        >
+                            <div className="flex flex-wrap items-end justify-between gap-4">
+                                <div>
+                                    <h2 className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
+                                        Watch it once. Then make your own.
+                                    </h2>
+                                    <p className="mt-4 max-w-xl text-lg text-[#B3A69C]">
+                                        Recipes show what you can make, start to
+                                        finish, in about a minute each.
+                                    </p>
+                                </div>
+                                <Link
+                                    href={recipesIndex()}
+                                    className="font-semibold text-[#FF9A5C] hover:text-white"
+                                >
+                                    All recipes{' '}
+                                    <span aria-hidden="true">→</span>
+                                </Link>
+                            </div>
+                            <ul className="mt-12 grid gap-6 md:grid-cols-2">
+                                {recipes.map((recipe, index) => (
+                                    <li
+                                        key={recipe.slug}
+                                        className={
+                                            index === 0 ? 'md:col-span-2' : ''
+                                        }
+                                    >
+                                        <RecipeCard
+                                            recipe={recipe}
+                                            featured={index === 0}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
 
                     <section
                         id="features"

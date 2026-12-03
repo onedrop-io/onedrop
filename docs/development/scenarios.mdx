@@ -34,6 +34,7 @@ Each scenario is one project of the dev user's, found by its name, so loading it
 | `bakery`         | Corner Bakery   | A public app on its own domains, with a share page                                     |
 | `hosted`         | Book Club       | An app on Hosting, with earlier deploys and changes waiting to go out                  |
 | `apps`           | Team Directory  | Six published apps from you and Sam: featured, pinned and in groups                    |
+| `potluck`        | Potluck Sign-up | The first recipe's app: built from one sentence and published publicly                |
 
 Locally, projects get a real sandbox when you open them. Scenarios only add a sandbox themselves in tests, where sandboxes are faked; the failed one is on your install's own provider, so **Try again** starts a real one.
 
@@ -89,4 +90,4 @@ The pictures are 1440×900, follow the browser's light or dark mode, and hide th
 </Frame>
 ```
 
-Run the command again after changing a page the docs show, and commit the pictures that changed. A normal test run writes no pictures.
+Run the command again after changing a page the docs show, and commit the pictures that changed. A normal test run (`php artisan test`) skips these tests and writes no pictures: `phpunit.xml` leaves out the `FIXTURE-002` group, and `composer docs:screenshots` asks for it.

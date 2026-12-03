@@ -57,6 +57,11 @@
                         ]
                     },
                     {
+                        "group": "Recipes",
+                        "icon": "chef-hat",
+                        "pages": ["recipes/first-app-with-your-ai"]
+                    },
+                    {
                         "group": "Build apps",
                         "icon": "hammer",
                         "pages": [
@@ -140,6 +145,7 @@
                             "development/desktop-link",
                             "development/contributing",
                             "development/scenarios",
+                            "development/videos",
                             "development/troubleshooting"
                         ]
                     }

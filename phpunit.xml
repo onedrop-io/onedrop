@@ -18,6 +18,12 @@
             <directory>tests/Browser</directory>
         </testsuite>
     </testsuites>
+    <groups>
+        <exclude>
+            <group>FIXTURE-002</group>
+            <group>VIDEO-001</group>
+        </exclude>
+    </groups>
     <source>
         <include>
             <directory>app</directory>

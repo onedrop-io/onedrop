@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Auth\AppleProvider;
 use App\Enums\SocialProvider;
+use App\Marketing\Media;
 use App\Models\Impersonation;
 use App\Models\Organization;
 use App\Models\SystemSetting;
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(AgentRunner::class, fn ($app) => $app->make(config('sandbox.agent')));
+        $this->app->singleton(Media::class, fn () => Media::fromConfig());
 
         $this->app->bind(Gateway::class, fn () => new Gateway(config('sandbox.gateway_domain'), config('sandbox.gateway_secret')));
 

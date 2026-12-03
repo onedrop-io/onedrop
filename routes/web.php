@@ -69,6 +69,7 @@ use App\Http\Controllers\ProjectSkillController;
 use App\Http\Controllers\ProjectStorageController;
 use App\Http\Controllers\ProjectTestController;
 use App\Http\Controllers\PullRequestReviewController;
+use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\SandboxActivityController;
 use App\Http\Controllers\SandboxAiController;
 use App\Http\Controllers\SandboxEventController;
@@ -101,6 +102,9 @@ Route::post('start', [StartController::class, 'store'])->middleware('throttle:30
 Route::delete('start', [StartController::class, 'destroy'])->name('start.destroy');
 Route::get('templates/screenshots', TemplateScreenshotController::class)->middleware('throttle:60,1')->name('templates.screenshots');
 Route::inertia('pricing', 'pricing')->name('pricing');
+Route::get('recipes', [RecipeController::class, 'index'])->name('recipes.index');
+Route::get('recipes/{recipe}', [RecipeController::class, 'show'])->name('recipes.show');
+
 // The home page's animation on its own (HOME-006), so it outlives any home page redesign. Never delete it.
 Route::inertia('universe', 'universe')->name('universe');
 

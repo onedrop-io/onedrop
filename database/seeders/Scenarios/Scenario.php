@@ -34,6 +34,7 @@ abstract class Scenario
             new BakerySite,
             new HostedApp,
             new PublishedApps,
+            new PotluckSignup,
         ];
     }
 

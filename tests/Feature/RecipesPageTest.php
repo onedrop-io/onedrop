@@ -1,0 +1,127 @@
+<?php
+
+use App\Marketing\Media;
+use App\Marketing\Recipe;
+use App\Marketing\Recipes;
+use App\Models\User;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
+
+function recipeForTest(string $slug = 'test-recipe-xyz'): Recipe
+{
+    return new Recipe(
+        slug: $slug,
+        title: 'A test recipe',
+        summary: 'One sentence.',
+        level: 'Beginner',
+        time: 'About 5 minutes',
+        description: 'More words.',
+        needs: ['Something'],
+        steps: [['title' => 'Do it', 'body' => 'Like this.']],
+    );
+}
+
+test('guests see every recipe on the Recipes page', function () {
+    $slugs = array_map(fn (Recipe $recipe) => $recipe->slug, app(Recipes::class)->all());
+
+    $this->get(route('recipes.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/index')
+            ->where('auth.user', null)
+            ->has('recipes', count($slugs))
+            ->where('recipes.0.slug', 'first-app-with-your-ai')
+            ->where('recipes.0.level', 'Beginner'));
+})->group('RECIPE-001');
+
+test('a recipe\'s page shows its steps and what you need, with its picture as the link preview', function () {
+    $recipe = app(Recipes::class)->find('first-app-with-your-ai');
+
+    $response = $this->get(route('recipes.show', 'first-app-with-your-ai'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'Your first app, on the AI you already pay for')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.3.title', 'Publish it')
+            ->where('recipe.needs.0', 'A Claude Pro or Max plan, or ChatGPT Plus or Pro'))
+        ->assertSee('<meta property="og:title" content="Your first app, on the AI you already pay for · OneDrop recipes">', false)
+        ->assertSee('<meta property="og:description" content="'.e($recipe->summary).'">', false);
+
+    if ($recipe->card() !== null) {
+        $response->assertSee('<meta property="og:image" content="'.$recipe->card().'">', false);
+    }
+})->group('RECIPE-001', 'RECIPE-002');
+
+test('logged-in users see a recipe with their account', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('recipes.show', 'first-app-with-your-ai'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')->where('auth.user.id', $user->id));
+})->group('RECIPE-001');
+
+test('a recipe that doesn\'t exist is not found', function () {
+    $this->get(route('recipes.show', 'no-such-recipe'))->assertNotFound();
+})->group('RECIPE-001');
+
+test('a recipe has no video or picture until they\'re published, then points at them in the marketing bucket', function () {
+    $manifest = tempnam(sys_get_temp_dir(), 'published');
+    $media = new Media($manifest, 'https://media.example.com/');
+    app()->instance(Media::class, $media);
+    $recipe = recipeForTest();
+
+    expect($recipe->video())->toBeNull()
+        ->and($recipe->poster())->toBeNull()
+        ->and($recipe->card())->toBeNull();
+
+    $media->record('test-recipe-xyz', ['video' => 'recipes/a-1.mp4', 'poster' => 'recipes/a-2.jpg', 'card' => 'recipes/a-card-3.jpg']);
+
+    try {
+        expect($recipe->toArray())->toMatchArray([
+            'video' => 'https://media.example.com/recipes/a-1.mp4',
+            'poster' => 'https://media.example.com/recipes/a-2.jpg',
+        ])->and($recipe->card())->toBe('https://media.example.com/recipes/a-card-3.jpg')
+            // Read again from the file, as the next request would.
+            ->and((new Media($manifest, 'https://media.example.com'))->url('test-recipe-xyz', 'video'))->toBe('https://media.example.com/recipes/a-1.mp4');
+    } finally {
+        File::delete($manifest);
+    }
+})->group('RECIPE-001', 'VIDEO-001');
+
+test('publishing uploads each rendered file under a name from its contents, and lists it', function () {
+    $rendered = storage_path('app/videos/rendered');
+    $manifest = tempnam(sys_get_temp_dir(), 'published');
+    app()->instance(Media::class, new Media($manifest, 'https://media.example.com'));
+    config(['hosting.providers.cloudflare.api_token' => 'cf-token', 'hosting.providers.cloudflare.account_id' => 'acct', 'services.marketing_media.bucket' => 'media-test']);
+    Http::fake(['api.cloudflare.com/*' => Http::response(['success' => true])]);
+    File::ensureDirectoryExists($rendered);
+    File::put("{$rendered}/test-recipe-xyz.mp4", 'video');
+    File::put("{$rendered}/test-recipe-xyz.jpg", 'poster');
+    File::put("{$rendered}/test-recipe-xyz-card.jpg", 'card');
+
+    try {
+        $this->artisan('videos:publish', ['names' => ['test-recipe-xyz']])->assertSuccessful();
+
+        $hash = substr(hash('sha256', 'video'), 0, 10);
+        expect(json_decode(File::get($manifest), true)['test-recipe-xyz'])->toBe([
+            'video' => "recipes/test-recipe-xyz-{$hash}.mp4",
+            'poster' => 'recipes/test-recipe-xyz-'.substr(hash('sha256', 'poster'), 0, 10).'.jpg',
+            'card' => 'recipes/test-recipe-xyz-card-'.substr(hash('sha256', 'card'), 0, 10).'.jpg',
+        ]);
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && $request->url() === "https://api.cloudflare.com/client/v4/accounts/acct/r2/buckets/media-test/objects/recipes/test-recipe-xyz-{$hash}.mp4"
+            && $request->hasHeader('Authorization', 'Bearer cf-token')
+            && $request->hasHeader('Content-Type', 'video/mp4')
+            && $request->body() === 'video');
+    } finally {
+        File::delete([$manifest, "{$rendered}/test-recipe-xyz.mp4", "{$rendered}/test-recipe-xyz.jpg", "{$rendered}/test-recipe-xyz-card.jpg"]);
+    }
+})->group('VIDEO-001');
+
+test('recipes have unique slugs and at least one step each', function () {
+    $recipes = collect(app(Recipes::class)->all());
+
+    expect($recipes->map->slug->unique())->toHaveCount($recipes->count())
+        ->and($recipes->every(fn (Recipe $recipe) => count($recipe->steps) > 0 && count($recipe->needs) > 0))->toBeTrue();
+})->group('RECIPE-001');

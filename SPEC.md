@@ -1038,6 +1038,28 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The preview image should be 1200×630 and match the home page's look.
 - The preview should carry the same positioning as the home page headline.
 
+## RECIPE-001: Recipes page
+
+- Visitor should be able to open Recipes from the marketing pages' top bar and footer (`/recipes`).
+- Visitor should see each recipe as a card with its picture, its name, who it's for (Beginner and up), about how long it takes, and one sentence on what they'll end up with.
+- Visitor should be able to open a recipe (`/recipes/<name>`) and see its video (with playback controls, its picture shown until it plays), a short description, what they need, and its steps, each with what they'll see.
+- Logged-out visitor should be able to start the recipe from its page by signing up; logged-in user should go to their dashboard instead.
+- Visitor should get a not-found page for a recipe that doesn't exist.
+- A recipe's link preview (Slack, iMessage…) should show its picture, name and sentence.
+
+## RECIPE-002: Recipe: your first app, on the AI you already pay for
+
+- Visitor should see how someone who has never coded turns the Claude or ChatGPT plan they already pay for into a live app: connect the plan, describe the app in a sentence, watch it get built, and publish it to a link anyone can open, on any phone.
+- Visitor should see it in a video of about a minute and a picture, both recorded from the real app (VIDEO-001).
+
+## VIDEO-001: Marketing videos recorded from the real app
+
+- Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
+- Developer should be able to render the recordings with `composer videos:render [name]` into an MP4, a poster picture and a link-preview card under `storage/app/videos/rendered`, in the sandbox image (Remotion and Chromium are already there).
+- Developer should be able to publish them with `composer videos:publish [name]`: each file is uploaded to the marketing bucket under a name made from its contents and listed in `resources/videos/published.json`, which is how the site finds them. Videos are never committed.
+- The video should open on a title card and end on the OneDrop mark with where to start, show each scene in a browser window (or a phone) with its caption, and glide a cursor to each click, zooming towards it, over upbeat music that fades in and out.
+- Visitor should see the music credited under a recipe's video (its licence asks for it).
+
 ## AGT-002: Choose the model and reasoning level
 
 - User should be able to choose which model the agent uses for a project, from the providers they've connected.
@@ -2459,7 +2481,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each scenario should build the same thing every time it's loaded: times relative to now, no random values.
 - With a real sandbox provider, scenarios should leave the sandbox to the app (made when the project is opened); with the fake provider they should add a running one.
 - `scenario:load` should refuse to run outside local and testing, and say so for a name it doesn't know.
-- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page).
+- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly).
 
 ## FIXTURE-002: Screenshots for the docs from the scenarios
 

@@ -74,6 +74,7 @@ export function startApp(
                 case name === 'pricing':
                 case name === 'universe':
                 case name.startsWith('share/'):
+                case name.startsWith('recipes/'):
                     return null;
                 case name.startsWith('onboarding/'):
                     return OnboardingLayout;

@@ -53,3 +53,11 @@ test('the home page animation has its own page, on every install', function (boo
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('universe'));
 })->with(['hosted' => true, 'self-hosted' => false])->group('HOME-006');
+
+test('the home page features the first recipes', function () {
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('welcome')
+            ->where('recipes.0.slug', 'first-app-with-your-ai')
+            ->where('recipes.0.title', 'Your first app, on the AI you already pay for'));
+})->group('HOME-001', 'RECIPE-001');

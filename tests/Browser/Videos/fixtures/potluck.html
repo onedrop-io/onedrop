@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Sunday Potluck</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font-family:
+                    ui-rounded,
+                    'SF Pro Rounded',
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    sans-serif;
+                background: #fff8ef;
+                color: #2b1d12;
+            }
+            .wrap {
+                max-width: 1080px;
+                margin: 0 auto;
+                padding: 28px 32px 40px;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                gap: 16px;
+            }
+            .pot {
+                width: 54px;
+                height: 54px;
+                border-radius: 16px;
+                background: linear-gradient(160deg, #ff8a3d, #e8501c);
+                display: grid;
+                place-items: center;
+                box-shadow: 0 6px 18px rgba(232, 80, 28, 0.3);
+                flex-shrink: 0;
+            }
+            .pot span {
+                width: 28px;
+                height: 16px;
+                border-radius: 0 0 14px 14px;
+                background: #fff3e6;
+                position: relative;
+                margin-top: 6px;
+            }
+            .pot span::before {
+                content: '';
+                position: absolute;
+                left: -4px;
+                right: -4px;
+                top: -5px;
+                height: 5px;
+                border-radius: 4px;
+                background: #fff3e6;
+            }
+            h1 {
+                margin: 0;
+                font-size: 34px;
+                letter-spacing: -0.02em;
+            }
+            .sub {
+                margin: 2px 0 0;
+                color: #8a6a52;
+                font-size: 16px;
+            }
+            .stats {
+                margin-left: auto;
+                display: flex;
+                gap: 10px;
+            }
+            .stat {
+                background: #fff;
+                border-radius: 999px;
+                padding: 8px 14px;
+                font-size: 14px;
+                font-weight: 600;
+                box-shadow: 0 1px 3px rgba(80, 40, 10, 0.12);
+                white-space: nowrap;
+            }
+            .stat b {
+                color: #e8501c;
+            }
+            form {
+                margin: 24px 0;
+                display: grid;
+                grid-template-columns: 1fr 1.4fr 0.9fr auto;
+                gap: 10px;
+                background: #fff;
+                padding: 14px;
+                border-radius: 20px;
+                box-shadow: 0 1px 3px rgba(80, 40, 10, 0.12);
+            }
+            input,
+            select {
+                font: inherit;
+                font-size: 15px;
+                border: 1.5px solid #f0dcc8;
+                border-radius: 12px;
+                padding: 11px 14px;
+                background: #fffdfa;
+                color: #2b1d12;
+                min-width: 0;
+            }
+            button {
+                font: inherit;
+                font-weight: 700;
+                font-size: 15px;
+                border: 0;
+                border-radius: 12px;
+                padding: 11px 20px;
+                background: #e8501c;
+                color: #fff;
+                white-space: nowrap;
+            }
+            .courses {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 16px;
+            }
+            .course {
+                background: #fff;
+                border-radius: 20px;
+                padding: 16px;
+                box-shadow: 0 1px 3px rgba(80, 40, 10, 0.12);
+            }
+            .course h2 {
+                margin: 0 0 12px;
+                font-size: 17px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .count {
+                font-size: 12px;
+                font-weight: 700;
+                padding: 3px 9px;
+                border-radius: 999px;
+                background: #fdebdc;
+                color: #b4471a;
+            }
+            .count.full {
+                background: #fde4e4;
+                color: #b42318;
+            }
+            .count.empty {
+                background: #e8f4ff;
+                color: #1d5fa8;
+            }
+            .dish {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                padding: 9px 0;
+                border-top: 1px solid #f6e8da;
+            }
+            .dish:first-of-type {
+                border-top: 0;
+            }
+            .avatar {
+                width: 30px;
+                height: 30px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                font-size: 13px;
+                font-weight: 700;
+                color: #fff;
+                flex-shrink: 0;
+            }
+            .dish p {
+                margin: 0;
+                font-size: 15px;
+                font-weight: 600;
+            }
+            .dish small {
+                color: #8a6a52;
+                font-size: 13px;
+            }
+            .hint {
+                margin-top: 10px;
+                font-size: 13px;
+                color: #b42318;
+                background: #fff4f2;
+                border-radius: 10px;
+                padding: 8px 10px;
+            }
+            .empty-note {
+                color: #1d5fa8;
+                font-size: 14px;
+                background: #f1f8ff;
+                border-radius: 12px;
+                padding: 14px;
+                text-align: center;
+            }
+            @media (max-width: 640px) {
+                .wrap {
+                    padding: 20px 16px 32px;
+                }
+                header {
+                    flex-wrap: wrap;
+                }
+                h1 {
+                    font-size: 27px;
+                }
+                .stats {
+                    margin-left: 0;
+                    width: 100%;
+                }
+                form {
+                    grid-template-columns: 1fr;
+                }
+                .courses {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header>
+                <div class="pot"><span></span></div>
+                <div>
+                    <h1>Sunday Potluck</h1>
+                    <p class="sub">
+                        Maple Street · Sunday, 1pm in the Garcias’ backyard
+                    </p>
+                </div>
+                <div class="stats">
+                    <span class="stat"><b>14</b> neighbors coming</span>
+                    <span class="stat"><b>10</b> dishes</span>
+                </div>
+            </header>
+
+            <form onsubmit="return false;">
+                <input placeholder="Your name" value="" />
+                <input placeholder="What are you bringing?" value="" />
+                <select>
+                    <option>Sides</option>
+                    <option>Mains</option>
+                    <option>Desserts</option>
+                    <option>Drinks</option>
+                </select>
+                <button type="button">Add my dish</button>
+            </form>
+
+            <section class="courses">
+                <div class="course">
+                    <h2>Mains <span class="count">3</span></h2>
+                    <div class="dish">
+                        <span class="avatar" style="background: #e8501c"
+                            >M</span
+                        >
+                        <div>
+                            <p>Lasagna</p>
+                            <small>Marco</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #7c3aed"
+                            >A</span
+                        >
+                        <div>
+                            <p>Chicken tikka</p>
+                            <small>Aisha</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #0f766e"
+                            >J</span
+                        >
+                        <div>
+                            <p>Veggie chili</p>
+                            <small>Jun</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="course">
+                    <h2>Sides <span class="count full">3 · plenty!</span></h2>
+                    <div class="dish">
+                        <span class="avatar" style="background: #ca8a04"
+                            >S</span
+                        >
+                        <div>
+                            <p>Garden salad</p>
+                            <small>Sam</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #db2777"
+                            >R</span
+                        >
+                        <div>
+                            <p>Potato salad</p>
+                            <small>Rosa</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #2563eb"
+                            >T</span
+                        >
+                        <div>
+                            <p>Cornbread</p>
+                            <small>Tom</small>
+                        </div>
+                    </div>
+                    <div class="hint">Three sides already. Maybe a drink?</div>
+                </div>
+                <div class="course">
+                    <h2>Desserts <span class="count">4</span></h2>
+                    <div class="dish">
+                        <span class="avatar" style="background: #9333ea"
+                            >L</span
+                        >
+                        <div>
+                            <p>Apple pie</p>
+                            <small>Lena</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #16a34a"
+                            >O</span
+                        >
+                        <div>
+                            <p>Brownies</p>
+                            <small>Omar</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #ea580c"
+                            >K</span
+                        >
+                        <div>
+                            <p>Lemon bars</p>
+                            <small>Kim</small>
+                        </div>
+                    </div>
+                    <div class="dish">
+                        <span class="avatar" style="background: #0891b2"
+                            >D</span
+                        >
+                        <div>
+                            <p>Fruit tart</p>
+                            <small>Dev</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="course">
+                    <h2>Drinks <span class="count empty">0</span></h2>
+                    <div class="empty-note">
+                        Nobody’s bringing drinks yet.<br />Lemonade, anyone?
+                    </div>
+                </div>
+            </section>
+        </div>
+    </body>
+</html>

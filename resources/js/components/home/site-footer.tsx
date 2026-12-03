@@ -3,6 +3,7 @@ import { GitHubMark } from '@/components/home/github-mark';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { pricing } from '@/routes';
+import { index as recipes } from '@/routes/recipes';
 
 /** The marketing pages' footer. */
 export function SiteFooter() {
@@ -20,7 +21,14 @@ export function SiteFooter() {
                     </span>
                 </span>
                 <span>Vibe-code it. Ship it anywhere.</span>
-                <Link href={pricing()} className="hover:text-white sm:ml-auto">
+                <Link
+                    href={recipes()}
+                    className="hover:text-white sm:ml-auto"
+                    data-test="footer-recipes"
+                >
+                    Recipes
+                </Link>
+                <Link href={pricing()} className="hover:text-white">
                     Pricing
                 </Link>
                 <a href={DOCUMENTATION_URL} className="hover:text-white">

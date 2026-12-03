@@ -9,6 +9,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DevUserSeeder;
 use Database\Seeders\Scenarios\ChatHistory;
 use Database\Seeders\Scenarios\FailedSandbox;
+use Database\Seeders\Scenarios\PotluckSignup;
 use Database\Seeders\Scenarios\Scenario;
 use Database\Seeders\Scenarios\TaskBoard;
 use Database\Seeders\Scenarios\UsageHistory;
@@ -47,6 +48,11 @@ test('the scenarios hold what they say', function () {
 
     $failed = (new FailedSandbox)->load($dev);
     expect($failed->sandboxes()->sole()->status)->toBe(SandboxStatus::Failed);
+
+    $potluck = (new PotluckSignup)->load($dev);
+    expect($potluck->messages()->pluck('role')->map->value->all())->toBe(['user', 'activity', 'activity', 'activity', 'activity', 'assistant'])
+        ->and($potluck->publish_visibility->value)->toBe('public')
+        ->and($potluck->messages()->where('role', 'assistant')->value('content'))->toBe(PotluckSignup::REPLY);
 })->group('FIXTURE-001');
 
 test('a scenario builds the same thing every time', function () {

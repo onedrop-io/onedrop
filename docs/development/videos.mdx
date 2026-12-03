@@ -1,0 +1,40 @@
+---
+title: 'Marketing videos'
+description: 'How the recipe videos are recorded from the real app and put together.'
+---
+
+The videos on the [Recipes page](https://onedrop.io/recipes) are recordings of the real app, never mockups. When the app changes, record them again; nothing is redrawn by hand.
+
+## How a video is made
+
+1. **A browser test walks through the app**, loaded from a [scenario](/development/scenarios). It lives in `tests/Browser/Videos`, one file per video, and its comment holds the storyboard: who it's for, the one idea, and each scene's caption.
+2. **`Film` records each moment** as a picture of the page at full resolution, with where the pointer goes and when it clicks. The test decides how long each picture stays on screen, so slow requests never show. Recordings land in `storage/app/videos/<name>` (not committed).
+3. **Remotion puts it together** (`resources/videos/src`): a title card, each scene in a browser window or a phone with its caption and the recipe's steps along the bottom, a cursor that glides to each click and zooms towards it, and an end card with the OneDrop mark, over music that fades in and out.
+4. **The render** writes the MP4, a poster picture and a 1200×630 link-preview card to `storage/app/videos/rendered`.
+5. **Publishing** uploads them to the `onedrop-media` R2 bucket, served at `media.onedrop.io`, under names made from their contents (so each can be cached forever), and lists them in `resources/videos/published.json`. That list is the only part in git: the Recipes page reads it to find each recipe's video.
+
+<Warning>
+    Videos never go in git: git keeps every version forever, and each render is about 10 MB. `.gitignore` leaves out `*.mp4`, `*.mov` and `*.webm`.
+</Warning>
+
+## Music
+
+Every video plays "Daily Beetle" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), from `resources/videos/music`, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its licence asks for a credit, so the recipe page and the docs show one under the video. A video can use another track by setting `$film->music = '<file>.mp3'` in its test; add the file and its licence to `resources/videos/music/CREDITS.md` first.
+
+## Make one
+
+```bash
+npm run build                                   # the app's pages and the brand fonts
+composer videos:record                          # every video's browser test (group VIDEO-001)
+composer videos:render first-app-with-your-ai   # or no name for all of them
+composer videos:publish first-app-with-your-ai  # upload it, then commit resources/videos/published.json
+```
+
+`videos:render` runs in the sandbox image (`php artisan sandbox:build-image` once), which already has Remotion and Chromium. `videos:publish` uploads with `CLOUDFLARE_API_TOKEN` (the hosting Cloudflare account); the site itself only reads `published.json` and `MARKETING_MEDIA_URL` (`https://media.onedrop.io` by default). Normal test runs skip the `VIDEO-001` group.
+
+## Add a recipe
+
+1. Add it to `App\Marketing\Recipes`: its name, sentence, level, time, what you need and its steps.
+2. Add or extend a scenario for its end state, and write its test in `tests/Browser/Videos` with `new Film('<slug>', 'Title', 'tagline')`, one `scene()` per step.
+3. Fake what's slow or live, as the first recipe does: the agent's run is played from the scenario, and the app in the preview is a stand-in page the test serves.
+4. Record, render, then sample frames from `storage/app/videos/rendered/<slug>.mp4` (`ffmpeg -ss 10 -i video.mp4 -frames:v 1 frame.jpg`) and look at them: nothing loading, empty, cut off or showing a developer notice. Then publish it.

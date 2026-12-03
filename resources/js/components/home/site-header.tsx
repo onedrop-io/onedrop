@@ -6,6 +6,7 @@ import { ProductMenu } from '@/components/home/product-menu';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { dashboard, login, pricing, register } from '@/routes';
+import { index as recipes } from '@/routes/recipes';
 
 /**
  * The marketing pages' sticky top bar: logo, Product menu, page links, Docs, GitHub,
@@ -34,6 +35,13 @@ export function SiteHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
                     <a href="/#how-it-works" className="hover:text-white">
                         How it works
                     </a>
+                    <Link
+                        href={recipes()}
+                        className="hover:text-white"
+                        data-test="header-recipes"
+                    >
+                        Recipes
+                    </Link>
                     <Link href={pricing()} className="hover:text-white">
                         Pricing
                     </Link>

@@ -49,3 +49,9 @@ yarn-error.log
 # Editor swap files (vim), which can hold a copy of .env.
 *.swp
 /desktop/dist
+
+# Videos never go in git (VIDEO-001): `composer videos:publish` puts marketing videos in the R2 bucket. The few already
+# tracked stay; `git add -f` a new one only if it's a tiny test fixture.
+*.mp4
+*.mov
+*.webm
