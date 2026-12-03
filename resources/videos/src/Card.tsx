@@ -19,6 +19,7 @@ export const CARD_HEIGHT = 630;
 
 export function Card({
     title,
+    audience,
     tagline,
     picture,
 }: RecipeProps & { picture: string | null }) {
@@ -63,7 +64,7 @@ export function Card({
                         color: PEACH,
                     }}
                 >
-                    RECIPE · FOR BEGINNERS
+                    {`RECIPE${audience ? ` · ${audience}` : ''}`.toUpperCase()}
                 </div>
                 <div
                     style={{

@@ -88,6 +88,8 @@ async function render(name) {
     const inputProps = {
         title: film.title,
         tagline: film.tagline,
+        audience: film.audience,
+        texts: film.texts,
         scenes: film.scenes,
     };
     const composition = await selectComposition({

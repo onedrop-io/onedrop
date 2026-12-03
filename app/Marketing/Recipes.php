@@ -45,6 +45,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-003, recorded by tests/Browser/Videos/OpenSourceAppTest.php.
+            new Recipe(
+                slug: 'make-an-open-source-app-yours',
+                title: 'Make an open-source app yours, and host it where you like',
+                summary: 'Start from a free app someone already built, have the AI change it to fit you, and put it online on Vercel, or on Fly.io and Cloudflare.',
+                level: 'Intermediate',
+                time: 'About 15 minutes',
+                description: 'Thousands of good apps on GitHub are free to copy and change. In OneDrop you paste one’s name, say what you’d do differently in plain words, and the AI makes the changes while you watch. Then you pick where it runs, and it stays online when you close the tab. It’s your copy: change it again whenever you like.',
+                needs: [
+                    'An open-source app on GitHub you like: its link, or its owner/name',
+                    'A Claude or ChatGPT plan, or OneDrop’s AI credits',
+                    'A free OneDrop account',
+                ],
+                steps: [
+                    [
+                        'title' => 'Pick the app',
+                        'body' => 'On the new-project page, switch to Advanced, choose Something that exists, and paste the app’s GitHub link, or start typing its owner’s name and pick it from the suggestions. Check its licence allows changes (most do: MIT, Apache, GPL).',
+                    ],
+                    [
+                        'title' => 'Say what to change',
+                        'body' => 'Tell the AI what you want different, the way you’d tell a friend: “Call it Nana’s Kitchen, use warm colors, and add a Print button to each recipe.”',
+                    ],
+                    [
+                        'title' => 'Check it in the preview',
+                        'body' => 'OneDrop copies the app into your project, gets it running and makes your changes, telling you what it touched. Click around in the preview, and ask for more until it’s right.',
+                    ],
+                    [
+                        'title' => 'Host it where you like',
+                        'body' => 'Click Publish, choose Hosting, then where it runs: Vercel, or Fly.io and Cloudflare. It gets its own address and keeps running while your project sleeps. Changed it again? Click Update.',
+                    ],
+                ],
+            ),
         ];
     }
 

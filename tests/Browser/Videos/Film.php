@@ -39,6 +39,12 @@ final class Film
     /** The track under the video, from `resources/videos/music`; render.mjs uses its own default when null. */
     public ?string $music = null;
 
+    /** Who the video is for, on its title card. */
+    public string $audience = 'for beginners';
+
+    /** @var array{sent: string, reply: string}|null The phone scene's messages: the link is sent with `sent`, and a friend replies. */
+    public ?array $texts = null;
+
     /** The address to show in the scene's bar instead of the page's own, e.g. a published app's on a phone. */
     private ?string $address = null;
 
@@ -143,7 +149,7 @@ final class Film
     {
         $this->finishScene();
         $path = "{$this->dir}/film.json";
-        File::put($path, json_encode(['name' => $this->name, 'title' => $this->title, 'tagline' => $this->tagline, 'music' => $this->music, 'scenes' => $this->scenes], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        File::put($path, json_encode(['name' => $this->name, 'title' => $this->title, 'tagline' => $this->tagline, 'music' => $this->music, 'audience' => $this->audience, 'texts' => $this->texts, 'scenes' => $this->scenes], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         return $path;
     }

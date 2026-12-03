@@ -52,6 +52,16 @@ test('a recipe\'s page shows its steps and what you need, with its picture as th
     }
 })->group('RECIPE-001', 'RECIPE-002');
 
+test('the second recipe starts from an open-source app and hosts it where you like', function () {
+    $this->get(route('recipes.show', 'make-an-open-source-app-yours'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.level', 'Intermediate')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.3.title', 'Host it where you like')
+            ->where('recipe.video', fn (?string $video) => $video === null || str_starts_with($video, config('services.marketing_media.url'))));
+})->group('RECIPE-003');
+
 test('logged-in users see a recipe with their account', function () {
     $user = User::factory()->create();
 

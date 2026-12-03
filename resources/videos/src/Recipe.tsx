@@ -71,6 +71,10 @@ export type Scene = {
 export type RecipeProps = {
     title: string;
     tagline: string;
+    /** Who it's for, on the title card ("for beginners"). */
+    audience?: string;
+    /** The phone scene's messages: the link sent with `sent`, and a friend's `reply`. */
+    texts?: { sent: string; reply: string } | null;
     scenes: Scene[];
 };
 
@@ -140,7 +144,11 @@ export function Recipe(props: RecipeProps) {
                     durationInFrames={sceneFrames(scene)}
                 >
                     {scene.kind === 'phone' ? (
-                        <PhoneScene scene={scene} index={index} />
+                        <PhoneScene
+                            scene={scene}
+                            index={index}
+                            texts={props.texts ?? null}
+                        />
                     ) : (
                         <BrowserScene scene={scene} index={index} />
                     )}
@@ -223,7 +231,7 @@ function Rise({
     );
 }
 
-function TitleCard({ title, tagline }: RecipeProps) {
+function TitleCard({ title, tagline, audience }: RecipeProps) {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const mark = spring({ frame, fps, config: { damping: 14, mass: 0.7 } });
@@ -257,15 +265,18 @@ function TitleCard({ title, tagline }: RecipeProps) {
                     marginBottom: 26,
                 }}
             >
-                ONEDROP RECIPE · FOR BEGINNERS
+                {`ONEDROP RECIPE${audience ? ` · ${audience}` : ''}`.toUpperCase()}
             </div>
             <div
                 style={{
                     fontFamily: DISPLAY,
-                    fontSize: 150,
+                    // A long title wraps onto two centred lines rather than running off the frame.
+                    fontSize: title.length > 20 ? 128 : 150,
                     fontWeight: 800,
                     letterSpacing: '-0.045em',
-                    lineHeight: 1,
+                    lineHeight: 1.02,
+                    maxWidth: 1640,
+                    textAlign: 'center',
                 }}
             >
                 <Rise text={title} delay={10} />
@@ -771,7 +782,15 @@ function Lock() {
 }
 
 /** The published app on a phone, with the link arriving as a message beside it, and a reply. */
-function PhoneScene({ scene, index }: { scene: Scene; index: number }) {
+function PhoneScene({
+    scene,
+    index,
+    texts,
+}: {
+    scene: Scene;
+    index: number;
+    texts: RecipeProps['texts'];
+}) {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const shown = scene.frames[0];
@@ -809,7 +828,7 @@ function PhoneScene({ scene, index }: { scene: Scene; index: number }) {
                 }}
             >
                 <Bubble side="right" progress={sent}>
-                    Sunday potluck! Sign up here so we don’t get five salads:
+                    {texts?.sent}
                     <div
                         style={{
                             marginTop: 8,
@@ -821,9 +840,11 @@ function PhoneScene({ scene, index }: { scene: Scene; index: number }) {
                     </div>
                 </Bubble>
                 <div style={{ height: 26 }} />
-                <Bubble side="left" progress={reply}>
-                    Done! Nobody had drinks, so I’m bringing lemonade.
-                </Bubble>
+                {texts?.reply && (
+                    <Bubble side="left" progress={reply}>
+                        {texts.reply}
+                    </Bubble>
+                )}
             </div>
 
             <div

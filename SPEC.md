@@ -1052,6 +1052,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should see how someone who has never coded turns the Claude or ChatGPT plan they already pay for into a live app: connect the plan, describe the app in a sentence, watch it get built, and publish it to a link anyone can open, on any phone.
 - Visitor should see it in a video of about a minute and a picture, both recorded from the real app (VIDEO-001).
 
+## RECIPE-003: Recipe: make an open-source app yours, and host it where you like
+
+- Visitor should see how someone starts from an open-source app on GitHub, has the AI change it in plain words, and hosts their copy where they choose: pick the repository on the new-project page (PRJ-009, Advanced mode), say what to change, check it in the preview, and publish it to Hosting on Vercel or on Fly.io and Cloudflare (HOST-001, HOST-011).
+- Visitor should be told to check that the app's licence allows changes.
+- Visitor should see it in a video of about a minute and a picture, both recorded from the real app (VIDEO-001).
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
@@ -1059,6 +1065,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Developer should be able to publish them with `composer videos:publish [name]`: each file is uploaded to the marketing bucket under a name made from its contents and listed in `resources/videos/published.json`, which is how the site finds them. Videos are never committed.
 - The video should open on a title card and end on the OneDrop mark with where to start, show each scene in a browser window (or a phone) with its caption, and glide a cursor to each click, zooming towards it, over upbeat music that fades in and out.
 - Visitor should see the music credited under a recipe's video (its licence asks for it).
+- Each video should say on its title card and link-preview card who it's for, and its phone scene should show its own messages with the live address.
 
 ## AGT-002: Choose the model and reasoning level
 
@@ -2481,7 +2488,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each scenario should build the same thing every time it's loaded: times relative to now, no random values.
 - With a real sandbox provider, scenarios should leave the sandbox to the app (made when the project is opened); with the fake provider they should add a running one.
 - `scenario:load` should refuse to run outside local and testing, and say so for a name it doesn't know.
-- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly).
+- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel).
 
 ## FIXTURE-002: Screenshots for the docs from the scenarios
 

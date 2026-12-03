@@ -59,7 +59,10 @@
                     {
                         "group": "Recipes",
                         "icon": "chef-hat",
-                        "pages": ["recipes/first-app-with-your-ai"]
+                        "pages": [
+                            "recipes/first-app-with-your-ai",
+                            "recipes/make-an-open-source-app-yours"
+                        ]
                     },
                     {
                         "group": "Build apps",

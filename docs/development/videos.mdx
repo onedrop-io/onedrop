@@ -35,6 +35,6 @@ composer videos:publish first-app-with-your-ai  # upload it, then commit resourc
 ## Add a recipe
 
 1. Add it to `App\Marketing\Recipes`: its name, sentence, level, time, what you need and its steps.
-2. Add or extend a scenario for its end state, and write its test in `tests/Browser/Videos` with `new Film('<slug>', 'Title', 'tagline')`, one `scene()` per step.
+2. Add or extend a scenario for its end state, and write its test in `tests/Browser/Videos` with `new Film('<slug>', 'Title', 'tagline')`, one `scene()` per step. Set `$film->audience` (who it's for, on the title card and link preview) and `$film->texts` (the phone scene's message with the link, and a friend's reply).
 3. Fake what's slow or live, as the first recipe does: the agent's run is played from the scenario, and the app in the preview is a stand-in page the test serves.
 4. Record, render, then sample frames from `storage/app/videos/rendered/<slug>.mp4` (`ffmpeg -ss 10 -i video.mp4 -frames:v 1 frame.jpg`) and look at them: nothing loading, empty, cut off or showing a developer notice. Then publish it.

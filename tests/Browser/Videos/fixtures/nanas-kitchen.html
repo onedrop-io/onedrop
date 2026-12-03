@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Nana's Kitchen</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    sans-serif;
+                background: #fbf4ea;
+                color: #3a2418;
+            }
+            .wrap {
+                max-width: 1080px;
+                margin: 0 auto;
+                padding: 28px 32px 40px;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                flex-wrap: wrap;
+            }
+            .spoon {
+                width: 50px;
+                height: 50px;
+                border-radius: 50%;
+                background: radial-gradient(
+                    circle at 35% 30%,
+                    #e98a5f,
+                    #c2562f 70%
+                );
+                box-shadow: 0 6px 18px rgba(194, 86, 47, 0.3);
+                display: grid;
+                place-items: center;
+                color: #fff8ef;
+                font:
+                    700 22px Georgia,
+                    'Times New Roman',
+                    serif;
+            }
+            h1 {
+                margin: 0;
+                font:
+                    700 34px/1.1 Georgia,
+                    'Times New Roman',
+                    serif;
+                letter-spacing: -0.01em;
+            }
+            .tag {
+                margin: 2px 0 0;
+                color: #8a6a55;
+                font-size: 15px;
+            }
+            .search {
+                margin-left: auto;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                background: #fff;
+                border: 1px solid #ead9c6;
+                border-radius: 999px;
+                padding: 10px 16px;
+                min-width: 260px;
+                color: #a3826b;
+                font-size: 15px;
+            }
+            .chips {
+                display: flex;
+                gap: 8px;
+                margin: 24px 0 20px;
+                flex-wrap: wrap;
+            }
+            .chip {
+                padding: 7px 14px;
+                border-radius: 999px;
+                background: #f3e4d2;
+                font-size: 14px;
+                font-weight: 600;
+                color: #7a4a30;
+            }
+            .chip.on {
+                background: #c2562f;
+                color: #fff8ef;
+            }
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 18px;
+            }
+            .card {
+                background: #fff;
+                border: 1px solid #efdfcc;
+                border-radius: 18px;
+                overflow: hidden;
+                box-shadow: 0 8px 24px rgba(90, 50, 20, 0.06);
+                display: flex;
+                flex-direction: column;
+            }
+            .photo {
+                height: 132px;
+                position: relative;
+            }
+            .photo span {
+                position: absolute;
+                left: 14px;
+                bottom: 12px;
+                background: rgba(255, 248, 239, 0.92);
+                border-radius: 999px;
+                padding: 4px 10px;
+                font-size: 12px;
+                font-weight: 700;
+                color: #7a4a30;
+            }
+            .body {
+                padding: 14px 16px 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                flex: 1;
+            }
+            h2 {
+                margin: 0;
+                font:
+                    700 20px/1.2 Georgia,
+                    'Times New Roman',
+                    serif;
+            }
+            .meta {
+                color: #8a6a55;
+                font-size: 14px;
+            }
+            .actions {
+                margin-top: auto;
+                padding-top: 10px;
+                display: flex;
+                gap: 8px;
+            }
+            .btn {
+                border: 0;
+                border-radius: 10px;
+                padding: 9px 14px;
+                font:
+                    600 14px system-ui,
+                    sans-serif;
+                cursor: pointer;
+            }
+            .open {
+                background: #f3e4d2;
+                color: #7a4a30;
+            }
+            .print {
+                background: #c2562f;
+                color: #fff8ef;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .print svg {
+                width: 15px;
+                height: 15px;
+            }
+            footer {
+                margin-top: 26px;
+                color: #a3826b;
+                font-size: 13px;
+            }
+            @media (max-width: 720px) {
+                .wrap {
+                    padding: 20px 16px 28px;
+                }
+                h1 {
+                    font-size: 28px;
+                }
+                .search {
+                    margin-left: 0;
+                    min-width: 0;
+                    width: 100%;
+                }
+                .grid {
+                    grid-template-columns: 1fr;
+                }
+                .photo {
+                    height: 110px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header>
+                <div class="spoon">N</div>
+                <div>
+                    <h1>Nana's Kitchen</h1>
+                    <p class="tag">Family recipes, written down at last.</p>
+                </div>
+                <div class="search">⌕ Search 24 recipes</div>
+            </header>
+
+            <div class="chips">
+                <span class="chip on">All</span>
+                <span class="chip">Sunday dinners</span>
+                <span class="chip">Baking</span>
+                <span class="chip">Soups</span>
+                <span class="chip">Holidays</span>
+            </div>
+
+            <div class="grid">
+                <article class="card">
+                    <div
+                        class="photo"
+                        style="
+                            background: linear-gradient(
+                                135deg,
+                                #e7a35b,
+                                #b9592c
+                            );
+                        "
+                    >
+                        <span>Baking</span>
+                    </div>
+                    <div class="body">
+                        <h2>Apple cake with a crackly top</h2>
+                        <div class="meta">1 hr 10 min · serves 8</div>
+                        <div class="actions">
+                            <button class="btn open">Open</button>
+                            <button class="btn print">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path
+                                        d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"
+                                    /></svg
+                                >Print
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                <article class="card">
+                    <div
+                        class="photo"
+                        style="
+                            background: linear-gradient(
+                                135deg,
+                                #d98f6a,
+                                #8f3d24
+                            );
+                        "
+                    >
+                        <span>Sunday dinners</span>
+                    </div>
+                    <div class="body">
+                        <h2>Slow-roast chicken and potatoes</h2>
+                        <div class="meta">2 hr · serves 6</div>
+                        <div class="actions">
+                            <button class="btn open">Open</button>
+                            <button class="btn print">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path
+                                        d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"
+                                    /></svg
+                                >Print
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                <article class="card">
+                    <div
+                        class="photo"
+                        style="
+                            background: linear-gradient(
+                                135deg,
+                                #e9c46a,
+                                #c27c2c
+                            );
+                        "
+                    >
+                        <span>Soups</span>
+                    </div>
+                    <div class="body">
+                        <h2>Nana's lentil soup</h2>
+                        <div class="meta">45 min · serves 4</div>
+                        <div class="actions">
+                            <button class="btn open">Open</button>
+                            <button class="btn print">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path
+                                        d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"
+                                    /></svg
+                                >Print
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                <article class="card">
+                    <div
+                        class="photo"
+                        style="
+                            background: linear-gradient(
+                                135deg,
+                                #c98b8b,
+                                #8c3f4a
+                            );
+                        "
+                    >
+                        <span>Holidays</span>
+                    </div>
+                    <div class="body">
+                        <h2>Cranberry and orange stuffing</h2>
+                        <div class="meta">50 min · serves 10</div>
+                        <div class="actions">
+                            <button class="btn open">Open</button>
+                            <button class="btn print">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path
+                                        d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"
+                                    /></svg
+                                >Print
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                <article class="card">
+                    <div
+                        class="photo"
+                        style="
+                            background: linear-gradient(
+                                135deg,
+                                #b5c27a,
+                                #6d7a35
+                            );
+                        "
+                    >
+                        <span>Sunday dinners</span>
+                    </div>
+                    <div class="body">
+                        <h2>Herb dumplings for any stew</h2>
+                        <div class="meta">30 min · makes 12</div>
+                        <div class="actions">
+                            <button class="btn open">Open</button>
+                            <button class="btn print">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path
+                                        d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"
+                                    /></svg
+                                >Print
+                            </button>
+                        </div>
+                    </div>
+                </article>
+                <article class="card">
+                    <div
+                        class="photo"
+                        style="
+                            background: linear-gradient(
+                                135deg,
+                                #8a5a3c,
+                                #3f2417
+                            );
+                        "
+                    >
+                        <span>Baking</span>
+                    </div>
+                    <div class="body">
+                        <h2>Chocolate biscuit cake</h2>
+                        <div class="meta">20 min · chill overnight</div>
+                        <div class="actions">
+                            <button class="btn open">Open</button>
+                            <button class="btn print">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <path
+                                        d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"
+                                    /></svg
+                                >Print
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <footer>
+                Based on Cookbook, an open-source app (MIT licence).
+            </footer>
+        </div>
+    </body>
+</html>

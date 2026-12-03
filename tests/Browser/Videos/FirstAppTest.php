@@ -61,6 +61,7 @@ beforeEach(function () {
 
 test('your first app, on the AI you already pay for', function () {
     $film = new Film('first-app-with-your-ai', 'Your first app', 'on the AI you already pay for');
+    $film->texts = ['sent' => 'Sunday potluck! Sign up here so we don’t get five salads:', 'reply' => 'Done! Nobody had drinks, so I’m bringing lemonade.'];
     $page = visit('/onboarding/ai');
     // Not what the video is about: the desktop app's offer, and the Files panel beside the preview.
     $page->script("localStorage.setItem('onedrop.desktop-app-offer-dismissed', '1'); localStorage.setItem('onedrop.files-open', 'false');");

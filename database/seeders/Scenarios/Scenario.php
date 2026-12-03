@@ -35,6 +35,7 @@ abstract class Scenario
             new HostedApp,
             new PublishedApps,
             new PotluckSignup,
+            new Cookbook,
         ];
     }
 
