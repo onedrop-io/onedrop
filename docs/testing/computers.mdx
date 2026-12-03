@@ -1,6 +1,6 @@
 ---
 title: 'Computers and Drive'
-description: 'Manual tests for people’s computers (the desktop, the AI using it) and Drive syncing with computers and projects.'
+description: 'Manual tests for people’s computers (the desktop, the AI using it), their own Shell, and Drive and the home folder syncing with computers and projects.'
 noindex: true
 ---
 
@@ -110,5 +110,42 @@ Test on Docker and on a cloud provider (E2B or Runtime), with a Claude subscript
 
 - [ ] **Settings → Home folder → Delete** on `.claude`: within a few seconds the sign-in is gone in every awake sandbox; chat history (`~/.claude/projects`) stays.
 - [ ] Sign in again, then disconnect Claude in **Settings → AI**: `.credentials.json` is gone from **Settings → Home folder** and the running sandboxes are signed out.
-- [ ] A computer (CMP-001) has no home sync: no `/tmp/onedrop-home.log` there.
+### On a computer (DRIVE-005, CMP-001)
+
+1. Open **Computer**. In its Shell tab, run `cat ~/.bashrc` and `ls -la ~/.claude`.
+
+- [ ] They match a project's (your alias is there; `.credentials.json` is `-rw-------`), and `/tmp/onedrop-home.log` shows `got` lines.
+- [ ] The computer's chat runs Claude Code without asking to sign in.
+- [ ] The desktop's **Terminal**: `echo $HOME` prints `/home/sandbox`, `ll` works, and `gh auth status` matches the Shell tab's. It still opens in `/workspace`.
+- [ ] Sign in to a site in Chromium, then check **Settings → Home folder**: there's no `.config/chromium` (Chromium's profile stays in `/workspace/.config`).
+- [ ] **⋯ → Reset computer…**: the new computer's Shell tab still has your home folder.
+
+## Your Shell (DRIVE-006)
+
+Test on Docker and on a cloud provider (E2B or Runtime).
+
+### It starts in your home folder
+
+1. Click **Shell** in the sidebar, under **Drive**.
+
+- [ ] **Starting your Shell…** shows, then a terminal filling the page, in the color theme's colors, with the cursor in it.
+- [ ] `pwd` prints `/home/sandbox`; `ls ~/drive` shows `My Drive`, the organization's drive and your groups'.
+- [ ] `claude`, `codex`, `opencode`, `ask "hello"` and a first-use CLI (`aws --version`) all run.
+- [ ] `echo 'alias hi="echo hi"' >> ~/.bashrc`, then open a project's Shell a few seconds later: `hi` works there. The other way round works too.
+- [ ] `gh auth login` in the Shell: `gh auth status` in a project's Shell and the computer's Terminal says signed in.
+
+### Sessions, sleep and wake (DRIVE-006, SBX-007)
+
+1. Run `top` in the Shell, then reload the page.
+
+- [ ] `top` is still running, with the earlier output above it.
+- [ ] Leave the page alone for a minute: the sleep notice shows; then the sandbox sleeps (`docker ps` shows it paused or stopped).
+- [ ] Type in the terminal: it wakes within a couple of seconds and reconnects to the same session.
+
+### Reset, privacy and usage
+
+- [ ] **⋯ → Home folder** opens **Settings → Home folder**.
+- [ ] **⋯ → Reset Shell…** asks first; afterwards a new sandbox starts, `~/.bashrc` still has your alias, and a file in `/workspace` is gone.
+- [ ] As Sam (an admin), open the dev user's Shell gateway address (copy the frame's address while signed in as dev): it doesn't open. Sam's **Shell** is Sam's own, empty home.
+- [ ] After using the Shell for a few minutes, the **Usage** page lists **Shell** under sandbox time, for you and for an admin's organization usage.
 

@@ -78,6 +78,7 @@ use App\Http\Controllers\SandboxKeepAwakeController;
 use App\Http\Controllers\SandboxRetryController;
 use App\Http\Controllers\SandboxWorkController;
 use App\Http\Controllers\ShareController;
+use App\Http\Controllers\ShellController;
 use App\Http\Controllers\SkillController;
 use App\Http\Controllers\SocialLoginController;
 use App\Http\Controllers\SshKeyController;
@@ -518,6 +519,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('computer/retry', [ComputerController::class, 'retry'])->name('computers.retry');
         Route::post('computer/restart', [ComputerController::class, 'restart'])->name('computers.restart');
         Route::delete('computer', [ComputerController::class, 'destroy'])->name('computers.destroy');
+
+        // The user's own Shell (DRIVE-006): only theirs, made the first time they open it.
+        Route::get('shell', [ShellController::class, 'show'])->name('shells.show');
+        Route::post('shell/retry', [ShellController::class, 'retry'])->name('shells.retry');
+        Route::delete('shell', [ShellController::class, 'destroy'])->name('shells.destroy');
 
         // Drive (DRIVE-001, DRIVE-002): My Drive, the organization's and the user's groups' drives.
         Route::prefix('drive')->group(function () {

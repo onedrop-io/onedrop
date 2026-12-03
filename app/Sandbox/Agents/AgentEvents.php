@@ -291,8 +291,8 @@ abstract class AgentEvents
             $this->sayFailure($conversation, $this->explainExit($stderr));
         }
 
-        // A computer (CMP-001) has no app to check, deploy or back up, no icon, and no place in the sidebar.
-        if ($project->isComputer()) {
+        // A computer or a Shell (CMP-001, DRIVE-006) has no app to check, deploy or back up, no icon, and no place in the sidebar.
+        if ($project->isPersonal()) {
             app(AgentQueue::class)->finished($conversation, succeeded: $code === 0);
             ChargeAiCredits::afterRun($project->organization);
 

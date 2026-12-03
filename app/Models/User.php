@@ -339,6 +339,36 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * The user's Shells, one in each organization they opened theirs in (DRIVE-006).
+     *
+     * @return HasMany<Project, $this>
+     */
+    public function shells(): HasMany
+    {
+        return $this->hasMany(Project::class)->where('projects.kind', ProjectKind::Shell);
+    }
+
+    /**
+     * The user's Shell in the organization, if they've opened it (DRIVE-006).
+     *
+     * @phpstan-impure
+     */
+    public function shellIn(Organization $organization): ?Project
+    {
+        return $this->shells()->where('organization_id', $organization->id)->first();
+    }
+
+    /**
+     * What's only the user's own: their computers and Shells (CMP-001, DRIVE-006).
+     *
+     * @return HasMany<Project, $this>
+     */
+    public function personalProjects(): HasMany
+    {
+        return $this->hasMany(Project::class)->whereIn('projects.kind', [ProjectKind::Computer, ProjectKind::Shell]);
+    }
+
+    /**
      * The agent skills the user made (SKILL-001).
      *
      * @return HasMany<Skill, $this>

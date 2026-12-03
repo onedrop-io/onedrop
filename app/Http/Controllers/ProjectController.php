@@ -168,6 +168,10 @@ class ProjectController extends Controller
             return to_route('computers.show', $project->organization);
         }
 
+        if ($project->isShell()) {
+            return to_route('shells.show', $project->organization);
+        }
+
         return $this->renderWorkspace($request, $project, $project);
     }
 

@@ -65,13 +65,13 @@ class OrganizationSecret extends Model
 
     /**
      * The secrets that reach a project: its organization's for all projects, and those it was chosen for. A computer
-     * is one person's own (CMP-001), so it gets none.
+     * or a Shell is one person's own (CMP-001, DRIVE-006), so it gets none.
      *
      * @param  Builder<self>  $query
      */
     public function scopeReaching(Builder $query, Project $project): void
     {
-        if ($project->isComputer()) {
+        if ($project->isPersonal()) {
             $query->whereRaw('1 = 0');
 
             return;

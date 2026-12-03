@@ -1,8 +1,28 @@
 # Shell tab and SSH sessions, loaded from ~/.bashrc (see home-bashrc).
-cd /workspace 2>/dev/null || true
+
+# A computer's desktop runs with HOME=/workspace (CMP-001). Its Terminal moves to the real home, like the Shell tab, so
+# the home folder that follows the person (DRIVE-005) is ~ in every terminal; the desktop's programs keep their own
+# settings in /workspace. The real ~/.bashrc then loads this file again.
+if [ "$HOME" = /workspace ]; then
+    _onedrop_home="$(getent passwd "$(id -un)" | cut -d: -f6)"
+    if [ -n "$_onedrop_home" ] && [ "$_onedrop_home" != /workspace ] && [ -f "$_onedrop_home/.bashrc" ]; then
+        export HOME="$_onedrop_home"
+        unset _onedrop_home XDG_CONFIG_HOME
+        . "$HOME/.bashrc"
+        return
+    fi
+    unset _onedrop_home
+fi
 
 # Settings from sandbox start on providers that can't set env at create (see RuntimeSandboxProvider).
 [ -f ~/.onedrop-env ] && set -a && . ~/.onedrop-env && set +a
+
+# A person's own Shell starts in their home folder (DRIVE-006); everywhere else, in the app.
+if [ "${ONEDROP_SHELL_HOME:-}" = 1 ]; then
+    cd ~ 2>/dev/null || true
+else
+    cd /workspace 2>/dev/null || true
+fi
 
 # The organization's secrets (SECRET-003).
 [ -f /opt/onedrop/org-secrets ] && . /opt/onedrop/org-secrets
@@ -104,9 +124,17 @@ __onedrop_banner() {
 \____/_/ /_/\___/\__,_/_/   \____/ .___/
                                 /_/
 EOF
-    printf '\n  \e[1m%s\e[0m \e[2m· /workspace\e[0m\n' "${APP_PROJECT_NAME:-Your sandbox}"
+    if [ "${ONEDROP_SHELL_HOME:-}" = 1 ]; then
+        printf '\n  \e[1mYour Shell\e[0m \e[2m· ~ follows you into every project\e[0m\n'
+    else
+        printf '\n  \e[1m%s\e[0m \e[2m· /workspace\e[0m\n' "${APP_PROJECT_NAME:-Your sandbox}"
+    fi
     printf '  \e[2mll · tree · bat · rg · fd · z <dir> · Ctrl-R history\e[0m\n'
-    printf '  \e[2mlazygit · btop · micro <file> · /opt/onedrop/restart restarts the preview\e[0m\n'
+    if [ "${ONEDROP_SHELL_HOME:-}" = 1 ]; then
+        printf '  \e[2mlazygit · btop · micro <file> · your Drive is in ~/drive\e[0m\n'
+    else
+        printf '  \e[2mlazygit · btop · micro <file> · /opt/onedrop/restart restarts the preview\e[0m\n'
+    fi
     printf '  \e[2maws · gcloud · gh · wrangler · …: onedrop-tool list\e[0m\n'
     printf '  \e[1mask\e[0m \e[2m<question> · claude · codex · opencode · pi · fx · gemini\e[0m\n\n'
 }

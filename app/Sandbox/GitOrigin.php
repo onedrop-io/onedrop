@@ -33,7 +33,7 @@ class GitOrigin
         $project = $sandbox->project;
         $url = $project->git_remote_url;
 
-        if ($url === null || ! str_starts_with(strtolower($url), 'https://') || $project->isComputer()) {
+        if ($url === null || ! str_starts_with(strtolower($url), 'https://') || $project->isPersonal()) {
             return ['url' => null, 'repository' => null, 'token_url' => null];
         }
 
@@ -65,7 +65,7 @@ class GitOrigin
      */
     public function sync(Sandbox $sandbox, bool $evenWithoutRemote = false): void
     {
-        if ($sandbox->external_id === null || $sandbox->project->isComputer()) {
+        if ($sandbox->external_id === null || $sandbox->project->isPersonal()) {
             return;
         }
 

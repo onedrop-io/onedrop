@@ -90,7 +90,8 @@
                         "pages": [
                             "guides/computer",
                             "guides/drive",
-                            "guides/home-folder"
+                            "guides/home-folder",
+                            "guides/shell"
                         ]
                     },
                     {

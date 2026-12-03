@@ -33,6 +33,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, sep } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { userInfo } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -45,7 +46,11 @@ const BASE = HOME_MODE
     ? DRIVE_BASE.replace('/drive-sync/', '/home-sync/')
     : DRIVE_BASE;
 const TOKEN = process.env.ONEDROP_DRIVE_TOKEN || '';
-const HOME = process.env.HOME || '/home/sandbox';
+// The sandbox user's real home: a computer's desktop runs with HOME=/workspace (CMP-001), which isn't the one Home keeps.
+const HOME =
+    process.env.HOME && process.env.HOME !== '/workspace'
+        ? process.env.HOME
+        : userInfo().homedir || '/home/sandbox';
 const DRIVE_ROOT = process.env.ONEDROP_DRIVE_DIR || '/home/sandbox/drive';
 const ROOT = HOME_MODE ? HOME : DRIVE_ROOT;
 const STATE_FILE = `${HOME}/.onedrop/${HOME_MODE ? 'home' : 'drive'}-${createHash('sha256').update(BASE).digest('hex').slice(0, 12)}.json`;
@@ -110,6 +115,13 @@ const HOME_SKIPPED = [
     '.vscode-server',
     '.cursor-server',
     '.ssh/authorized_keys',
+    // The sandbox's own SSH host key (sshd_config, start.sh): every sandbox has its own.
+    '.ssh/host_ed25519',
+    '.ssh/host_ed25519.pub',
+    // Browser profiles hold a person's web sign-ins and are large: a computer's desktop keeps its own (CMP-001).
+    '.config/chromium',
+    '.config/google-chrome',
+    '.mozilla',
     '.claude/projects',
     '.claude/shell-snapshots',
     '.claude/debug',
@@ -482,14 +494,20 @@ function homeKeeps(path) {
         return true;
     }
 
-    const parts = path.split(sep);
     const only = state.places[0]?.only;
 
     return (
-        !(Array.isArray(only) && !only.includes(parts[0])) &&
-        !parts.some((part) => HOME_SKIPPED_NAMES.has(part)) &&
-        !HOME_SKIPPED.some((skipped) => within(path, skipped)) &&
-        ![...projectSkills].some((skill) => within(path, skill))
+        !(Array.isArray(only) && !only.includes(path.split(sep)[0])) &&
+        !sandboxOwns(path)
+    );
+}
+
+/** Whether a path in the home folder is this sandbox's own, never Home's: caches, the platform's files, its skills. */
+function sandboxOwns(path) {
+    return (
+        path.split(sep).some((part) => HOME_SKIPPED_NAMES.has(part)) ||
+        HOME_SKIPPED.some((skipped) => within(path, skipped)) ||
+        [...projectSkills].some((skill) => within(path, skill))
     );
 }
 
@@ -743,6 +761,13 @@ async function reconcile() {
         const current = here.get(path);
 
         if (HOME_MODE) {
+            // A file that became the sandbox's own (a newer skip list) stays as it is; Home just stops keeping it.
+            if (sandboxOwns(path)) {
+                delete state.synced[path];
+
+                continue;
+            }
+
             // Deleted in Home, or no longer Home's here: only what Home put there and nobody changed since goes.
             if (!homeKeeps(path) || !current || unchanged(current, known)) {
                 removeSynced(path);
@@ -1079,13 +1104,9 @@ function inUse() {
 const STARTED = Date.now();
 const PARENT = process.ppid;
 
-/** Drive mode starts the home daemon (DRIVE-005) and starts it again if it stops; not on a computer (CMP-001). */
+/** Drive mode starts the home daemon (DRIVE-005) and starts it again if it stops, computers and Shells included (DRIVE-006). */
 function startHomeSync() {
-    if (
-        HOME_MODE ||
-        !DRIVE_BASE.includes('/drive-sync/') ||
-        process.env.ONEDROP_DESKTOP === '1'
-    ) {
+    if (HOME_MODE || !DRIVE_BASE.includes('/drive-sync/')) {
         return;
     }
 

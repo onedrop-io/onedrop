@@ -75,7 +75,7 @@ class AppController extends Controller
     {
         $user = $request->user();
         $organization = ResolveOrganization::current($request);
-        abort_if($project->isComputer(), 404);
+        abort_if($project->isPersonal(), 404);
 
         if ($request->hasAny(['listed', 'group_ids'])) {
             Gate::authorize('update', $project);

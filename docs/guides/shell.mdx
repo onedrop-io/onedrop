@@ -1,0 +1,40 @@
+---
+title: 'Your Shell'
+description: 'A terminal of your own, in your home folder, outside any project: sign in to tools once and use them in every project.'
+---
+
+**Shell** in the sidebar, under **Drive**, opens a terminal of your own. It runs in its own sandbox and starts in your [home folder](/guides/home-folder) (`~`), the same home folder your projects, tasks and [computer](/guides/computer) get.
+
+Use it to set things up once, outside any project:
+
+- Sign in to Claude Code (`claude`), GitHub (`gh auth login`) or a cloud CLI (`aws configure`, `gcloud auth login`).
+- Add MCP servers, skills and commands for your agents.
+- Edit `~/.gitconfig`, `~/.bashrc` and your other dotfiles.
+
+What you change there reaches your projects, tasks and computer within seconds, and what you set up in a project shows up in your Shell.
+
+You can run anything there, as in a project's Shell: the agents (`claude`, `codex`, `opencode`), `ask`, and the service CLIs that install the first time you use them. Your [Drive](/guides/drive) is at `~/drive`: My Drive, your organization's drive and your groups' drives.
+
+<Info>
+  Only you can open your Shell. Other people in your organization, its owners and admins included, can't. That makes it the place to type passwords and tokens. A project's Shell is different: your organization's owners and admins can open it.
+</Info>
+
+## Sleep and sessions
+
+Your Shell sleeps when you're not using it, like a project's sandbox, and wakes as soon as you use the page again. The terminal runs in a session that survives a reload or a wake, so a command you left running and its output are still there, as long as the sandbox kept running.
+
+You have one Shell in each organization you belong to. Leaving an organization deletes your Shell there.
+
+## The Shell menu
+
+The **⋯** menu in the header has:
+
+| Item              | What it does                                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Home folder**   | Opens **Settings → Home folder**, which lists what's in your home folder, with sizes.                                             |
+| **Open Drive**    | Opens [Drive](/guides/drive).                                                                                                     |
+| **Reset Shell…**  | Gives your Shell a new sandbox. What's running stops, and files that aren't synced are deleted: anything outside `~`, and caches like `node_modules`. Your home folder and Drive are kept. |
+
+## Usage
+
+Your Shell counts like a project on the [Usage](/guides/usage) page: its sandbox time and any AI it uses through OneDrop (such as `ask`) show as **Shell**.

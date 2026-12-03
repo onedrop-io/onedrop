@@ -233,8 +233,8 @@ class AgentQueue
         $this->runner->stop($conversation);
         $project = $conversation->ownerProject();
 
-        // A computer has no code to back up and no icon (CMP-001).
-        if (! $project->isComputer()) {
+        // A computer or a Shell has no code to back up and no icon (CMP-001, DRIVE-006).
+        if (! $project->isPersonal()) {
             // The forwarder commits the stopped turn's changes as it exits.
             BackupProject::dispatch($project)->delay(now()->addSeconds(15));
 

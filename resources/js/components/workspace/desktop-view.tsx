@@ -244,7 +244,8 @@ export function ComputerMenu({
                     <DialogDescription>
                         You get a new computer. Everything in its Home (Desktop,
                         Documents, Downloads), Chromium's sign-ins and history,
-                        and this chat are deleted. Your Drive is kept.
+                        and this chat are deleted. Your Drive and your home
+                        folder (~) are kept.
                     </DialogDescription>
                     <DialogFooter>
                         <Button

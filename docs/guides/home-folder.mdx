@@ -3,7 +3,7 @@ title: 'Home folder'
 description: 'Your home folder (~) follows you into every project and task you own, so you sign in to Claude once and bring your settings and dotfiles along.'
 ---
 
-Every project and every task runs in its own sandbox. Your **home folder** (`~` in the Shell) goes with you into all of them: a Claude sign-in, Claude Code's settings, MCP servers, skills and commands, other agents' settings, `~/.gitconfig` and your own dotfiles are the same in every project and task you own.
+Every project and every task runs in its own sandbox. Your **home folder** (`~` in the Shell) goes with you into all of them, and into your [computer](/guides/computer) and [your own Shell](/guides/shell): a Claude sign-in, Claude Code's settings, MCP servers, skills and commands, other agents' settings, `~/.gitconfig` and your own dotfiles are the same in every project and task you own.
 
 Sign in to Claude in one project, then start a task: the task is already signed in.
 
@@ -20,10 +20,15 @@ Some things stay in each sandbox and never sync:
 
 - Caches and package stores: `~/.cache`, `~/.npm`, `node_modules`, `~/.cargo/registry`, `~/.rustup`, Go and Gradle caches and similar.
 - Chat history: Claude Code's `~/.claude/projects` and Codex's sessions, since each sandbox picks up its own conversations.
-- OneDrop's own files: `~/drive`, `~/.onedrop`, `~/.ssh/authorized_keys`, Codex's ChatGPT sign-in and the skills a project installs.
+- OneDrop's own files: `~/drive`, `~/.onedrop`, `~/.ssh/authorized_keys`, the sandbox's SSH host key, Codex's ChatGPT sign-in and the skills a project installs.
+- Browser profiles (`~/.config/chromium`, `~/.config/google-chrome`, `~/.mozilla`).
 - Files over 100 MB.
 
-Your home folder counts toward your organization's [Drive](/guides/drive) space. It isn't shown in Drive, and your [computer](/guides/computer) keeps its own home.
+Your home folder counts toward your organization's [Drive](/guides/drive) space. It isn't shown in Drive.
+
+<Tip>
+  [Your Shell](/guides/shell), under **Drive** in the sidebar, is a terminal in your home folder outside any project. Only you can open it, so it's the place to sign in to tools and edit your dotfiles.
+</Tip>
 
 ## Choose what a project gets
 
@@ -32,7 +37,7 @@ Your home folder counts toward your organization's [Drive](/guides/drive) space.
   <img className="hidden dark:block" src="/images/screenshots/home-folder-dark.png" alt="A project's Tools → Home folder panel set to Only some, with .claude and .gitconfig ticked" />
 </Frame>
 
-Open **Tools → Home folder** in a project:
+Your computer and your Shell always get all of your home folder, since only you can open them. For a project, open **Tools → Home folder** in it:
 
 | Choice        | What the project's sandboxes get                                                              |
 | ------------- | --------------------------------------------------------------------------------------------- |

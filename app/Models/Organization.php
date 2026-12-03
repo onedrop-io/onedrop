@@ -262,11 +262,11 @@ class Organization extends Model
 
     /**
      * Take someone out of the organization and its groups (ORG-004). Their projects stay, out of their reach; their
-     * computer there goes (CMP-001).
+     * computer and Shell there go (CMP-001, DRIVE-006).
      */
     public function removeMember(User $user): void
     {
-        $user->computers()->where('organization_id', $this->id)->get()->each(app(DeleteProject::class)->handle(...));
+        $user->personalProjects()->where('organization_id', $this->id)->get()->each(app(DeleteProject::class)->handle(...));
 
         $this->groups()->each(fn (Group $group) => $group->members()->detach($user));
         $this->members()->detach($user);

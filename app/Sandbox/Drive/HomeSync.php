@@ -35,7 +35,8 @@ class HomeSync
 
     /**
      * What the sandbox syncs of its project owner's Home: the place, and the top-level items it's limited to (null for
-     * all of it). Nothing for a computer, a project with Home turned off, or once the owner has left the organization.
+     * all of it). A computer or a Shell always gets all of it: only its owner can open it (DRIVE-006). Nothing for a project
+     * with Home turned off, or once the owner has left the organization.
      *
      * @return array{key: string, dir: string, only: list<string>|null, space: DriveSpace}|null
      */
@@ -44,11 +45,11 @@ class HomeSync
         $project = $sandbox->project;
         $owner = $project?->user;
 
-        if ($project === null || $owner === null || $project->isComputer() || ! $owner->belongsToOrganization($project->organization)) {
+        if ($project === null || $owner === null || ! $owner->belongsToOrganization($project->organization)) {
             return null;
         }
 
-        $only = match ($project->home_folder) {
+        $only = $project->isPersonal() ? null : match ($project->home_folder) {
             HomeFolder::All => null,
             HomeFolder::Some => array_values(array_filter($project->home_items ?? [], 'is_string')),
             HomeFolder::None => [],

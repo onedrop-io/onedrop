@@ -59,7 +59,7 @@ class ProjectPolicy
 
     /**
      * Its owner while they're still in its organization, and the organization's owners and admins (ORG-005); only its
-     * owner for a computer (CMP-001).
+     * owner for a computer or a Shell (CMP-001, DRIVE-006).
      * Platform admins get nothing here: another company's projects aren't theirs to open (ORG-006). Someone
      * outside its organization gets a 404, so they can't learn it exists (ORG-001).
      */
@@ -72,6 +72,11 @@ class ProjectPolicy
         // A person's computer holds their browser's sign-ins and their own files: only theirs to open (CMP-001).
         if ($project->isComputer()) {
             return $project->user_id === $user->id && $project->organization->computersEnabled() ? Response::allow() : Response::denyAsNotFound();
+        }
+
+        // So is a person's Shell: it holds their whole home folder, sign-ins included (DRIVE-006).
+        if ($project->isShell()) {
+            return $project->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
         }
 
         return $project->user_id === $user->id || $project->organization->isManagedBy($user)

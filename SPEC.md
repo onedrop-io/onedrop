@@ -1788,7 +1788,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - The platform should estimate how long each sandbox ran, task copies included, from what it sees of it: a person's open workspace, visits through the gateway, the agent's events and network traffic. A stretch of use counts until the last activity plus the time its provider waits before pausing an idle sandbox (a minute on Docker and Runtime, `E2B_IDLE_SECONDS` on E2B, a few seconds on Blaxel).
 - Sandboxes on a person's own computer (DESK-010) should not be counted.
-- A person's computer (CMP-001) should be counted like a project, shown as "Computer".
+- A person's computer (CMP-001) and Shell (DRIVE-006) should be counted like projects, shown as "Computer" and "Shell".
 - Each stretch should be charged to the project's owner and organization, so a deleted project's or task's time still counts.
 - User should see, on the Usage page, about how many hours their projects' sandboxes ran in the chosen period, labelled as an estimate, with each project's hours and share.
 - Organization owners and admins should see the same for every project in the organization on its Usage page.
@@ -2350,7 +2350,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should have one computer in each organization they belong to; leaving an organization, or deleting their account, should delete their computer there.
 - User should be able to restart their computer's desktop (programs close, files stay) and to reset it (a new computer: Home and sign-ins gone, Drive kept) from its menu, after confirming the reset.
 - User should be able to open the computer's Shell and Files tabs beside the desktop, as in a project.
-- User should get the same shell in the desktop's Terminal as in the Shell tab: colored `ls`, the prompt and the shortcuts.
+- User should get the same shell in the desktop's Terminal as in the Shell tab: colored `ls`, the prompt, the shortcuts and the same home folder (`~`, DRIVE-005), so their CLI sign-ins and dotfiles work there too; the desktop's own programs keep their settings in the computer's Home (`/workspace`).
 - User's computer should not show up as a project: not in the sidebar's projects, search, the desktop app's activity, or project counts; its AI usage shows on the Usage page as "Computer".
 
 ## CMP-002: Give the AI a task on your computer
@@ -2400,14 +2400,29 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## DRIVE-005: Your home folder follows you
 
-- User's home folder (`~` in a sandbox) should be kept once per organization and synced, both ways, into the sandbox of every project they own and every task's copy, on any sandbox provider, like Drive (DRIVE-004): within seconds while the sandbox is in use, and as soon as a sleeping one wakes.
-- User should only have to sign in to Claude (AI-005) once: a sign-in in one project or task works in all their others, along with Claude Code's settings, MCP servers, skills and commands, other agents' settings, and their own dotfiles.
-- What's rebuilt or belongs to one sandbox should stay out of it: caches and package stores (`~/.cache`, `~/.npm`, `node_modules`…), Claude Code's per-project chat history (`~/.claude/projects`), `~/drive`, the platform's own files (`~/.onedrop`, `~/.ssh/authorized_keys`, Codex's ChatGPT sign-in, skills the project installs), and files over 100 MB.
+- User's home folder (`~` in a sandbox) should be kept once per organization and synced, both ways, into the sandbox of every project they own, every task's copy, their computer (CMP-001) and their Shell (DRIVE-006), on any sandbox provider, like Drive (DRIVE-004): within seconds while the sandbox is in use, and as soon as a sleeping one wakes.
+- User should only have to sign in to Claude (AI-005) once: a sign-in in one project, task, their computer or their Shell works in all the others, along with Claude Code's settings, MCP servers, skills and commands, other agents' settings, and their own dotfiles.
+- What's rebuilt or belongs to one sandbox should stay out of it: caches and package stores (`~/.cache`, `~/.npm`, `node_modules`…), Claude Code's per-project chat history (`~/.claude/projects`), `~/drive`, the platform's own files (`~/.onedrop`, `~/.ssh/authorized_keys`, the sandbox's SSH host key, Codex's ChatGPT sign-in, skills the project installs), browser profiles, and files over 100 MB. A file that becomes one of these (after an update) should stay in each sandbox as it is, not be deleted.
 - When the same file changed in two sandboxes, the newest change should win, with no conflicted copies; a file's permissions (e.g. a private key's) should be kept.
 - User should be able to choose, per project, what of their home folder it gets: all of it (the default), only some top-level items they pick, or none, under Tools → Setup → Home folder. Only the project's owner can change it. Turning it off, or leaving an item out, removes those files from the project's sandboxes.
 - User should see a warning there naming anyone else who can open the project (the organization's owners and admins), because they could read what's in their home folder from its Shell or code.
 - User should be able to see what's in their home folder, with sizes, in Settings → Home folder, and delete items from it (gone from every sandbox).
-- Home counts toward the organization's Drive limit, and isn't shown in Drive or synced to computers.
+- User's computer and Shell should always get all of their home folder, with no choice or warning: only they can open them.
+- Home counts toward the organization's Drive limit, and isn't shown in Drive or among a computer's drives (`~/Drive`, DRIVE-003).
+
+## DRIVE-006: Your own Shell
+
+- User should see "Shell" in the sidebar, under "Drive", and open their own Shell at `/o/<slug>/shell`.
+- User should get a Shell the first time they open it: a terminal filling the page, in a sandbox of its own, starting in their home folder (`~`).
+- User's home folder (DRIVE-005) should be synced into it, both ways, so what they set up there (Claude Code's sign-in, `gh auth login`, cloud CLIs' credentials, MCP servers, dotfiles) works in every project, task copy and their computer, and what they set up there shows up in the Shell.
+- User should be able to run anything there, as in a project's Shell: the agents (`claude`, `codex`, `opencode`), `ask`, the service CLIs that install on first use, and their Drive at `~/drive` (My Drive, the organization's and their groups').
+- Only the user should be able to open their Shell, its terminal and its sandbox; not other members, not organization owners or admins.
+- User should see "Starting your Shell…" while it's made, and an error with "Try again" if it can't start.
+- User's Shell should sleep when unused, like a project's sandbox, and wake when they use the page again; the terminal should come back to the same session (what was running and its output) after a reload or a wake, as long as the sandbox kept running.
+- User should be able to open Settings → Home folder from the Shell's menu, and to reset the Shell (a new sandbox; their home folder and Drive are kept) after confirming.
+- User should have one Shell in each organization they belong to; leaving an organization, or deleting their account, should delete their Shell there.
+- User's Shell should not show up as a project: not in the sidebar's projects, search, the Apps page, or project counts.
+- User's Shell should count like a project for usage and cost: its sandbox time (USAGE-002) and any AI it uses on the platform show on the Usage page as "Shell", for them and for the organization's owners and admins.
 
 ## APPS-001: An Apps page for the organization's apps
 

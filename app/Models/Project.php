@@ -39,7 +39,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  * @property string $name
  * @property string $prompt
  * @property ProjectStatus $status
- * @property ProjectKind $kind An app, or its owner's computer (CMP-001)
+ * @property ProjectKind $kind An app, its owner's computer (CMP-001) or its owner's Shell (DRIVE-006)
  * @property string|null $agent_session_id
  * @property int|null $sign_in_retry_message_id
  * @property AgentHarness|null $agent_harness
@@ -203,7 +203,7 @@ class Project extends Model implements Conversation
     }
 
     /**
-     * Only apps, leaving out people's computers (CMP-001).
+     * Only apps, leaving out people's computers (CMP-001) and Shells (DRIVE-006).
      *
      * @param  Builder<static>  $query
      */
@@ -256,6 +256,23 @@ class Project extends Model implements Conversation
     public function isComputer(): bool
     {
         return $this->kind === ProjectKind::Computer;
+    }
+
+    /**
+     * Whether this is its owner's Shell (DRIVE-006) rather than an app.
+     */
+    public function isShell(): bool
+    {
+        return $this->kind === ProjectKind::Shell;
+    }
+
+    /**
+     * Whether it's one person's own (their computer or their Shell): only they can open it, it gets their My Drive and
+     * all of their Home, and none of an app's code, publishing or organization secrets.
+     */
+    public function isPersonal(): bool
+    {
+        return $this->isComputer() || $this->isShell();
     }
 
     /**

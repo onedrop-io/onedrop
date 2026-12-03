@@ -6,6 +6,7 @@ import {
     Monitor,
     Search,
     SquarePen,
+    SquareTerminal,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -28,12 +29,13 @@ import { show as computer } from '@/routes/computers';
 import { index as drive } from '@/routes/drive';
 import { home } from '@/routes/organizations';
 import { search, show } from '@/routes/projects';
+import { show as shell } from '@/routes/shells';
 
 type SearchResult = { id: number; name: string; archived: boolean };
 
 /**
  * The sidebar's Search row (opens a dialog that searches all the user's projects) under a full-width New project row,
- * then the organization's Apps (APPS-001), the user's own Computer (CMP-001) and Drive (DRIVE-001).
+ * then the organization's Apps (APPS-001), the user's own Computer (CMP-001), Drive (DRIVE-001) and Shell (DRIVE-006).
  */
 export function NavSearch() {
     const [open, setOpen] = useState(false);
@@ -122,6 +124,23 @@ export function NavSearch() {
                         >
                             <HardDrive />
                             <span>Drive</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        tooltip={{ children: 'Shell' }}
+                        isActive={currentUrl.startsWith(
+                            shell.url(organization.slug),
+                        )}
+                    >
+                        <Link
+                            href={shell(organization.slug)}
+                            data-test="sidebar-shell"
+                        >
+                            <SquareTerminal />
+                            <span>Shell</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

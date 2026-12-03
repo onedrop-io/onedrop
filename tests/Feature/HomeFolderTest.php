@@ -92,7 +92,7 @@ test("someone else's project never reaches this user's home folder", function ()
     $this->getJson(route('home-sync.state', $this->sandbox))->assertForbidden();
 })->group('DRIVE-005');
 
-test('a project gets all, some or none of the home folder; a computer never gets it', function () {
+test('a project gets all, some or none of the home folder; a computer always gets all of it', function () {
     $this->project->update(['home_folder' => HomeFolder::Some, 'home_items' => ['.claude', '.gitconfig']]);
     fromHomeDaemon($this, $this->sandbox)->getJson(route('home-sync.state', $this->sandbox))
         ->assertJsonPath('places.0.only', ['.claude', '.gitconfig']);
@@ -100,9 +100,12 @@ test('a project gets all, some or none of the home folder; a computer never gets
     $this->project->update(['home_folder' => HomeFolder::None, 'home_items' => null]);
     fromHomeDaemon($this, $this->sandbox)->getJson(route('home-sync.state', $this->sandbox))->assertJsonPath('places', []);
 
-    $computer = Sandbox::factory()->for(Project::factory()->for($this->user)->create(['organization_id' => $this->organization->id, 'kind' => ProjectKind::Computer]))->create();
-    fromHomeDaemon($this, $computer)->getJson(route('home-sync.state', $computer))->assertJsonPath('places', []);
-})->group('DRIVE-005');
+    // Only its owner can open a computer, so a project's choice doesn't apply to it (DRIVE-006).
+    $computer = Sandbox::factory()->for(Project::factory()->for($this->user)->create(['organization_id' => $this->organization->id, 'kind' => ProjectKind::Computer, 'home_folder' => HomeFolder::None]))->create();
+    fromHomeDaemon($this, $computer)->getJson(route('home-sync.state', $computer))
+        ->assertJsonPath('places.0.key', $this->home->key())
+        ->assertJsonPath('places.0.only', null);
+})->group('DRIVE-005', 'DRIVE-006');
 
 test('in the home folder the newest change wins, with no conflicted copy, and a file keeps its permissions', function () {
     $claude = $this->drive->createFolder($this->home, null, '.claude', null);

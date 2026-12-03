@@ -94,7 +94,11 @@ class CreateSandbox implements ShouldQueue
         $connection = $this->project->user->agentConnections()->firstWhere('is_default', true);
 
         return new SandboxSpec(
-            name: ($this->project->isComputer() ? 'onedrop-computer-' : 'onedrop-project-')."{$this->project->id}-".($this->task ? "task-{$this->task->id}-" : '').strtolower(str()->random(6)),
+            name: match (true) {
+                $this->project->isComputer() => 'onedrop-computer-',
+                $this->project->isShell() => 'onedrop-shell-',
+                default => 'onedrop-project-',
+            }."{$this->project->id}-".($this->task ? "task-{$this->task->id}-" : '').strtolower(str()->random(6)),
             env: [
                 'APP_PROJECT_NAME' => $this->project->name,
                 // Where the file watcher reports added, removed or renamed files (FILE-004).
@@ -106,6 +110,8 @@ class CreateSandbox implements ShouldQueue
                 ...DriveSync::environment($sandbox, $this->project),
                 // A computer runs a desktop (CMP-001).
                 ...($this->project->isComputer() ? ['ONEDROP_DESKTOP' => '1'] : []),
+                // A Shell's terminal starts in the home folder: it has no app (DRIVE-006).
+                ...($this->project->isShell() ? ['ONEDROP_SHELL_HOME' => '1'] : []),
             ],
             port: $port,
             shellPort: config('sandbox.shell_port'),

@@ -79,7 +79,7 @@ class OrganizationSecrets
     {
         $owner = $project->user;
 
-        if ($owner === null || $project->isComputer() || ! $owner->belongsToOrganization($project->organization_id)) {
+        if ($owner === null || $project->isPersonal() || ! $owner->belongsToOrganization($project->organization_id)) {
             return null;
         }
 
@@ -106,7 +106,7 @@ class OrganizationSecrets
      */
     public function sync(Sandbox $sandbox): void
     {
-        if ($sandbox->external_id === null || $sandbox->project->isComputer()) {
+        if ($sandbox->external_id === null || $sandbox->project->isPersonal()) {
             return;
         }
 

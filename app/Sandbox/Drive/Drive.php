@@ -82,7 +82,7 @@ class Drive
 
     /**
      * The places a project's sandbox syncs: the organization's drive and its owner's groups' drives, plus the owner's
-     * My Drive for their computer (DRIVE-003, DRIVE-004). Nothing once the owner has left the organization.
+     * My Drive for their computer or Shell (DRIVE-003, DRIVE-004, DRIVE-006). Nothing once the owner has left the organization.
      *
      * @return Collection<int, DriveSpace>
      */
@@ -97,7 +97,7 @@ class Drive
 
         $groups = $owner->groups()->where('groups.organization_id', $organization->id)->orderBy('name')->get();
 
-        return collect($project->isComputer() ? [new DriveSpace(DriveSpaceKind::Personal, $organization->id, userId: $owner->id, name: self::MY_DRIVE)] : [])
+        return collect($project->isPersonal() ? [new DriveSpace(DriveSpaceKind::Personal, $organization->id, userId: $owner->id, name: self::MY_DRIVE)] : [])
             ->push(new DriveSpace(DriveSpaceKind::Organization, $organization->id, name: $organization->name))
             ->concat($groups->map(fn (Group $group) => new DriveSpace(DriveSpaceKind::Group, $organization->id, groupId: $group->id, name: $group->name)));
     }

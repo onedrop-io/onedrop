@@ -49,18 +49,19 @@ test('a first-time user picks Simple and starts with less, but nothing is out of
         ->assertDontSee('resources/js/pages/orders')
         ->assertVisible('@git-actions')
         ->assertVisible('@agent-pickers')
-        ->assertDontSee('Shell')
+        // The workspace's Shell tab; the sidebar's own Shell (DRIVE-006) is always there.
+        ->assertMissing('@tab-shell')
         ->assertMissing('@files-panel');
 
     // Not open to begin with, but never out of reach, and remembered (PRJ-013).
     $page->click('@add-tab')
         ->click('@add-tab-shell')
-        ->assertSee('Shell')
+        ->assertVisible('@tab-shell')
         ->click('@toggle-files')
         ->assertVisible('@files-panel');
 
     $page->navigate("/projects/{$project->id}")
-        ->assertSee('Shell')
+        ->assertVisible('@tab-shell')
         ->assertVisible('@files-panel');
 
     // Both steps are "Building the orders page", so it shows once.
@@ -70,7 +71,7 @@ test('a first-time user picks Simple and starts with less, but nothing is out of
         ->click('@mode-menu')
         ->click('@mode-menu-advanced')
         ->assertVisible('@git-actions')
-        ->assertSee('Shell')
+        ->assertVisible('@tab-shell')
         ->assertSee('Editing resources/js/pages/orders/index.tsx')
         ->assertNoJavaScriptErrors();
 
