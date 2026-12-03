@@ -73,7 +73,10 @@ class DeviceSweep
                 ->where('provider', 'device')
                 ->where('status', SandboxStatus::Running)
                 ->whereIn('external_id', $listed->all())
-                ->each(fn (Sandbox $sandbox) => $this->reconciler->apply($sandbox));
+                // A block, not an arrow: apply() returns false when nothing woke, and false stops each().
+                ->each(function (Sandbox $sandbox): void {
+                    $this->reconciler->apply($sandbox);
+                });
         }
 
         return ['computers' => $computers, 'removed' => $removed];

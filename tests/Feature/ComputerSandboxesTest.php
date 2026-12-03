@@ -138,14 +138,23 @@ test('the sweep keeps containers a move still needs, and ones made in the last h
 })->group('DESK-010');
 
 test('the sweep hands each sandbox on the computer its deadline again, so one a restarted app forgot still sleeps', function () {
+    $others = collect(['onedrop-project-1-task-1-a', 'onedrop-project-1-task-2-b'])->map(fn (string $name) => Sandbox::factory()->for($this->project)->create([
+        'status' => SandboxStatus::Running,
+        'provider' => 'device',
+        'external_id' => "{$this->computer}:{$name}",
+        'used_at' => now()->subMinutes(20),
+    ]));
     Http::fake([
-        '*/rpc/list' => Http::response(computerLists(['onedrop-project-1-main' => 600])),
+        '*/rpc/list' => Http::response(computerLists(['onedrop-project-1-main' => 600, 'onedrop-project-1-task-1-a' => 600, 'onedrop-project-1-task-2-b' => 600])),
         '*/rpc/*' => Http::response([]),
     ]);
 
     $this->artisan('sandbox:sweep-computers')->assertSuccessful();
 
-    expect(collect(computerCalls())->pluck('operation')->all())->toBe(['list', 'suspend']);
+    // Every one of them, not just the first.
+    expect(collect(computerCalls())->where('operation', 'suspend')->pluck('body.id')->sort()->values()->all())
+        ->toBe(['onedrop-project-1-main', 'onedrop-project-1-task-1-a', 'onedrop-project-1-task-2-b'])
+        ->and($others)->toHaveCount(2);
 })->group('DESK-010', 'SBX-007');
 
 test('the sweep skips a computer whose app is closed, or too old to list its containers', function (int $status, array $body) {
