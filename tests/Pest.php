@@ -556,3 +556,47 @@ function fakeSandboxImages(): void
     ]);
     Process::fake(['*docker*image*inspect*' => Process::result('sha256:abc')]);
 }
+
+/**
+ * Visit a page for the docs (FIXTURE-002): `$steps` gets the page in light mode (and asserts what it should show). With
+ * `DOCS_SCREENSHOTS=1` (`composer docs:screenshots`) it's photographed into `docs/images/screenshots/<name>.png`, then
+ * visited again in dark mode for `<name>-dark.png`. Otherwise it's an ordinary browser test and writes nothing.
+ *
+ * @param  Closure(mixed): mixed  $steps  takes the page and returns it, ready to photograph
+ */
+function visitForDocs(string $url, string $name, Closure $steps): mixed
+{
+    $page = $steps(docsPage(visit($url)->inLightMode(), $url));
+
+    if (! getenv('DOCS_SCREENSHOTS')) {
+        return $page;
+    }
+
+    saveDocsScreenshot($page, $name);
+    saveDocsScreenshot($steps(docsPage(visit($url)->inDarkMode(), $url)), "{$name}-dark");
+
+    return $page;
+}
+
+/**
+ * The page as the docs show it: following the browser's light or dark mode (the app's own default is dark), at a
+ * laptop's size, without the desktop app's offer in the sidebar.
+ */
+function docsPage(mixed $page, string $url): mixed
+{
+    $page->script("document.cookie = 'appearance=system; path=/'; localStorage.setItem('appearance', 'system'); localStorage.setItem('onedrop.desktop-app-offer-dismissed', '1');");
+
+    return $page->resize(1440, 900)->navigate($url);
+}
+
+/**
+ * Photograph the page's viewport and move the picture into the docs.
+ */
+function saveDocsScreenshot(mixed $page, string $name): void
+{
+    $page->screenshot(false, "docs-{$name}");
+
+    $target = base_path("docs/images/screenshots/{$name}.png");
+    File::ensureDirectoryExists(dirname($target));
+    File::move(base_path("tests/Browser/Screenshots/docs-{$name}.png"), $target);
+}

@@ -9,6 +9,11 @@ description: "See your app's addresses, open ports and resource use, and open it
 
 **Addresses** shows the preview URL and, once the project is [published](/guides/publish), the published URL. Each has a copy button. The published URL also has a QR code for opening it on a phone.
 
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/developer-networking.png" alt="The Networking page: the preview and published addresses, with a QR code for the published one, and the ports listening in the sandbox" />
+  <img className="hidden dark:block" src="/images/screenshots/developer-networking-dark.png" alt="The Networking page: the preview and published addresses, with a QR code for the published one, and the ports listening in the sandbox" />
+</Frame>
+
 On a laptop, the preview address (`http://127.0.0.1:…`) only works in a browser on that machine, so it has no QR code. Publish the app to open it on other devices. On a server, the preview address works for anyone who can open the project, and it has a QR code too.
 
 **Ports** lists the programs listening inside the sandbox: address, process name, PID, and what each is used for.

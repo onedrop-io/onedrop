@@ -81,6 +81,11 @@
         "types:check": [
             "phpstan analyse"
         ],
+        "docs:screenshots": [
+            "Composer\\Config::disableProcessTimeout",
+            "@putenv DOCS_SCREENSHOTS=1",
+            "@php vendor/bin/pest --group=FIXTURE-002"
+        ],
         "test": [
             "@php artisan config:clear --ansi",
             "@lint:check",

@@ -10,7 +10,7 @@ The rules for working on OneDrop live in `AGENTS.md` at the repo root, and apply
 1. Add it to `SPEC.md` first, as "User should be able to…" acceptance criteria with an ID like `AUTH-001`
 2. Write Pest unit or feature tests, tagged with the spec ID: `->group('AUTH-001')`
 3. Add a Pest browser test for big features
-4. Update these docs in `./docs`
+4. Update these docs in `./docs`, with a screenshot from a [scenario](/development/scenarios) for anything with a screen
 5. For major features, add a manual test checklist under `docs/testing/` (a hidden tab, for things the fakes can't prove, like real agents and publishing)
 6. Run the tests before calling it done
 
@@ -26,6 +26,8 @@ The rules for working on OneDrop live in `AGENTS.md` at the repo root, and apply
 | Lint and format front end | `npx vp check --fix`                                   |
 | Type-check front end      | `npm run types:check`                                  |
 | Preview these docs        | `cd docs && npx mint dev`                              |
+| Add dev data              | `php artisan scenario:load`                            |
+| Retake docs screenshots   | `npm run build && composer docs:screenshots`           |
 
 ## When CI fails
 
@@ -37,7 +39,7 @@ It needs Copilot cloud agent turned on for the repository, and a `COPILOT_TOKEN`
 
 ## Dev user
 
-The database seeder creates `dev@example.com` / `password` (an admin), `sam@example.com` / `password`, and an "Engineering" group, in local and testing environments only.
+The database seeder creates `dev@example.com` / `password` (an admin), `sam@example.com` / `password`, and an "Engineering" group, in local and testing environments only. Locally it also loads every [scenario](/development/scenarios): projects with chats, tasks and usage to try things on.
 
 ## Stack
 

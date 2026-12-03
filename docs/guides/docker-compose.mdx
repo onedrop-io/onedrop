@@ -32,6 +32,11 @@ If the stack can't start, `init` says why: no compose file, a missing env file (
 
 The workspace's [Services tab](/guides/workspace#services) shows each service's state and ports, its latest logs, and buttons to restart, stop or start it. **Restart** picks up changes to `.env` and the compose files: a service whose config changed is recreated, any other is just restarted. A stopped service stays stopped until you start it or restart the preview.
 
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/services-compose.png" alt="The Services tab running a compose stack of app, postgres, queue and redis, with the app container's logs open" />
+  <img className="hidden dark:block" src="/images/screenshots/services-compose-dark.png" alt="The Services tab running a compose stack of app, postgres, queue and redis, with the app container's logs open" />
+</Frame>
+
 <Note>
 Some images only read settings like an admin password the first time they start, and keep them in a volume. Changing those in `.env` has no effect until you change them in the app or remove the volume.
 </Note>

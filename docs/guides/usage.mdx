@@ -1,9 +1,14 @@
 ---
 title: 'Usage'
-description: 'See how many tokens your agents used, and what you spent on them.'
+description: 'See how many tokens your agents used, what you spent on them, and how long your sandboxes ran.'
 ---
 
 Open **Usage** from the account menu (click your name at the bottom of the sidebar) to see what your agents used over the past 24 hours, 7, 30, or 90 days.
+
+<Frame>
+    <img className="block dark:hidden" src="/images/screenshots/usage.png" alt="The Usage page: a month of cost per agent, a daily cost chart, token totals and a breakdown by model." />
+    <img className="hidden dark:block" src="/images/screenshots/usage-dark.png" alt="The Usage page: a month of cost per agent, a daily cost chart, token totals and a breakdown by model." />
+</Frame>
 
 ## What you see
 
@@ -13,6 +18,7 @@ Open **Usage** from the account menu (click your name at the bottom of the sideb
 - **Chart**: cost per day (per hour for the past 24 hours), one line per agent. Hover to see each day's numbers, or open **Show data table**.
 - **Totals**: processed tokens, cached input, uncached input, output, and how much of the input came from the cache.
 - **Breakdown**: cost, share, and tokens by **Model**, **Project**, or **Day**. Each model says what paid for it: **AI credits**, **Your plan**, **API key**, or **Your server**.
+- **Sandbox time**: about how long your projects' sandboxes ran in the period, and each project's hours and share. See [Sandbox time](#sandbox-time).
 
 Switch between **Cost** and **Tokens** at the top to change the headline number, the chart, and the shares.
 
@@ -29,3 +35,15 @@ After each run, the agent reports the tokens each model used and their cost: Cla
 </Note>
 
 You see the runs your own AI connections paid for: the ones in projects you own, even when teammates sent the messages. Usage stays after a project is deleted and shows as **Deleted project**. Owners and admins of an organization also see its usage across everyone's projects; see [Organization usage](/guides/organizations#organization-usage). Usage is recorded from the moment this feature arrived; earlier runs aren't included.
+
+## Sandbox time
+
+Each project runs in its own sandbox, which pauses by itself when nobody's using it. **Sandbox time** is an estimate of how long your projects' sandboxes were running. OneDrop counts a sandbox as running while it sees it used: an open workspace, a visit to its preview or Shell, the agent working, or network traffic. After the last use, it counts the time the sandbox waits before pausing (about a minute on most providers).
+
+- A task's copy of the app counts toward its project.
+- Work OneDrop does in the sandbox by itself (updates, snapshots) isn't counted, so the real time can be a little higher.
+- Sandboxes on your own computer aren't counted.
+- Your [computer](/guides/computer) is counted like a project, as **Computer**.
+- Like AI usage, it's charged to the project's owner, and stays after a project is deleted.
+
+Organization owners and admins see the sandbox time of every project in the organization on its usage page.

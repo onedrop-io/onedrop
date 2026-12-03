@@ -5,6 +5,11 @@ description: 'Give the agent reusable instructions for how your team does things
 
 A skill is a set of instructions the agent loads when a task calls for it: how your team writes release notes, reviews code, or names database migrations. **Tools → Agent Skills** lists the skills you can use in a project and lets you turn each one on or off.
 
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/agent-skills.png" alt="Tools → Agent Skills listing your skills, ones shared with you and a project skill, each with its switch" />
+  <img className="hidden dark:block" src="/images/screenshots/agent-skills-dark.png" alt="Tools → Agent Skills listing your skills, ones shared with you and a project skill, each with its switch" />
+</Frame>
+
 Skills use the open [Agent Skills](https://agentskills.io) format: a folder with a `SKILL.md` file, plus any scripts or reference files it needs. OpenCode, Claude Code and Codex all read the same format, so a skill works whichever agent the project uses.
 
 There are two kinds:

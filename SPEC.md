@@ -1784,6 +1784,15 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The platform should record what paid for each run: AI credits, the user's Claude or ChatGPT plan, their API key, or their own Ollama server.
 - User should see cost as money spent: runs on AI credits and API keys, at API prices. Runs on a Claude or ChatGPT plan should say "Included" (with what they'd have cost at API prices, in small type) and count nothing toward the total or the chart; runs on their own server should say "Free". Each model in the breakdown should say what paid for it.
 
+## USAGE-002: Sandbox time
+
+- The platform should estimate how long each sandbox ran, task copies included, from what it sees of it: a person's open workspace, visits through the gateway, the agent's events and network traffic. A stretch of use counts until the last activity plus the time its provider waits before pausing an idle sandbox (a minute on Docker and Runtime, `E2B_IDLE_SECONDS` on E2B, a few seconds on Blaxel).
+- Sandboxes on a person's own computer (DESK-010) should not be counted.
+- A person's computer (CMP-001) should be counted like a project, shown as "Computer".
+- Each stretch should be charged to the project's owner and organization, so a deleted project's or task's time still counts.
+- User should see, on the Usage page, about how many hours their projects' sandboxes ran in the chosen period, labelled as an estimate, with each project's hours and share.
+- Organization owners and admins should see the same for every project in the organization on its Usage page.
+
 ## PUB-002: Publish to the server's own domain
 
 - On a server install (INSTALL-002), user should be able to choose where to publish in the Publish panel: Your domain or Tailscale. The domain is the default; on a laptop only Tailscale is offered.
@@ -2424,3 +2433,21 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - An app's owner and the organization's owners and admins should be able to hide it from Apps, from its tile or the Publish panel, and list it again. Hidden apps should only show to them, in a "Hidden" section.
 - Organization owners and admins should be able to feature an app, so it's listed first for everyone, and unfeature it.
 - Members who aren't its owner or an admin should not be able to hide, feature or group an app.
+
+## FIXTURE-001: Named scenarios on the dev login
+
+- Developer should be able to list the scenarios with `php artisan scenario:load --list`: each one's name, project and what it shows.
+- Developer should be able to add one or more scenarios (or all of them) to the dev user with `php artisan scenario:load [names]`, in a database that already has data. Nothing is removed, and loading a scenario again changes nothing.
+- `php artisan migrate:fresh --seed` should load every scenario locally. The testing seed should load none, so each test loads the ones it needs.
+- Each scenario should build the same thing every time it's loaded: times relative to now, no random values.
+- With a real sandbox provider, scenarios should leave the sandbox to the app (made when the project is opened); with the fake provider they should add a running one.
+- `scenario:load` should refuse to run outside local and testing, and say so for a name it doesn't know.
+- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page).
+
+## FIXTURE-002: Screenshots for the docs from the scenarios
+
+- Browser tests should be able to visit a page "for the docs" (`visitForDocs`), asserting what it shows.
+- With `DOCS_SCREENSHOTS=1` (`composer docs:screenshots`), each such page should be saved as a light and a dark picture in `docs/images/screenshots`, at 1440×900, without the desktop app's offer.
+- A normal test run should write no pictures.
+- The docs should show the light picture in light mode and the dark one in dark mode.
+- Every docs page about a screen in the app should show a picture of it.

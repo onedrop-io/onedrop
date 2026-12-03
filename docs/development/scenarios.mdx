@@ -1,0 +1,92 @@
+---
+title: 'Scenarios and screenshots'
+description: 'Named dev data you can load locally, reuse in browser tests, and photograph for these docs.'
+---
+
+A scenario is a realistic state of the app (a project with a finished agent run, a full task board, a month of usage) built on the [dev user](/development/contributing#dev-user). One set of scenarios is used in three places:
+
+- **Locally**, so the app isn't empty when you click around
+- **In browser tests**, in place of each test's own setup
+- **In these docs**, as screenshots taken from them
+
+## Load scenarios locally
+
+`php artisan migrate:fresh --seed` loads every scenario. To add them to a database you already use, without removing anything:
+
+```bash
+php artisan scenario:load --list          # what there is
+php artisan scenario:load chat tasks      # add some
+php artisan scenario:load                 # add all of them
+```
+
+Each scenario is one project of the dev user's, found by its name, so loading it again changes nothing (`apps` adds a few more around it, since the Apps page needs several). Delete the project to load a fresh copy. The command only runs in `local` and `testing` environments.
+
+| Scenario         | Project         | What it shows                                                                          |
+| ---------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `chat`           | Time Tracker    | The agent's first run: thinking, edits, a passing test run, reply                      |
+| `tasks`          | Recipe Box      | Tasks to do, in progress, waiting for review and done                                  |
+| `usage`          | Habit Tracker   | A month of AI usage on Claude Code and OpenCode, and sandbox time                      |
+| `failed-sandbox` | Weather Station | A sandbox that didn't start, with the error and **Try again**                          |
+| `tested`         | Plant Pal       | Requirements with their tests, test recordings and a demo video                        |
+| `tools`          | Plant Shop      | A published shop, for its Tools: users, secrets, flags, storage, ports, Docker Compose |
+| `github`         | Hiking Log      | A GitHub repository, pull requests and the agent's uncommitted changes                 |
+| `skills`         | Support Inbox   | Your skills, Sam's shared ones and a project skill, some turned on                     |
+| `bakery`         | Corner Bakery   | A public app on its own domains, with a share page                                     |
+| `hosted`         | Book Club       | An app on Hosting, with earlier deploys and changes waiting to go out                  |
+| `apps`           | Team Directory  | Six published apps from you and Sam: featured, pinned and in groups                    |
+
+Locally, projects get a real sandbox when you open them. Scenarios only add a sandbox themselves in tests, where sandboxes are faked; the failed one is on your install's own provider, so **Try again** starts a real one.
+
+## Use one in a test
+
+```php
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\Scenarios\TaskBoard;
+
+$this->seed(DatabaseSeeder::class);
+$dev = User::where('email', 'dev@example.com')->sole();
+$project = (new TaskBoard)->load($dev);
+```
+
+The testing seed creates only the dev users, so each test loads the scenarios it needs.
+
+## Add a scenario
+
+1. Add a class in `database/seeders/Scenarios` that extends `Scenario`, with a `name()`, `description()`, `projectName()` and `build()`.
+2. List it in `Scenario::all()`.
+3. Keep it the same on every load: times relative to `now()`, no random values.
+4. Add a browser test for it in `tests/Browser/ScenariosTest.php`.
+
+## Screenshots for the docs
+
+Browser tests that call `visitForDocs()` assert what the page shows. When `DOCS_SCREENSHOTS=1`, they also save a light and a dark picture of it to `docs/images/screenshots`:
+
+```bash
+npm run build
+composer docs:screenshots
+```
+
+```php
+visitForDocs("/projects/{$project->id}", 'task-board', fn ($page) => $page
+    ->click('@open-project-board')
+    ->assertSeeIn('@board-column-todo', 'Import recipes from a link'));
+```
+
+The pictures are 1440×900, follow the browser's light or dark mode, and hide the desktop app's offer. Tag the test with `FIXTURE-002` so the command includes it, then show both pictures on the page:
+
+```mdx
+<Frame>
+    <img
+        className="block dark:hidden"
+        src="/images/screenshots/task-board.png"
+        alt="A project's board"
+    />
+    <img
+        className="hidden dark:block"
+        src="/images/screenshots/task-board-dark.png"
+        alt="A project's board"
+    />
+</Frame>
+```
+
+Run the command again after changing a page the docs show, and commit the pictures that changed. A normal test run writes no pictures.
