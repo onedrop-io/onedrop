@@ -12,6 +12,7 @@ use App\Jobs\UpdateSandbox;
 use App\Sandbox\AwakeReconciler;
 use App\Sandbox\Providers\DeviceSandboxProvider;
 use App\Sandbox\SandboxException;
+use App\Sandbox\SandboxTime;
 use Carbon\CarbonImmutable;
 use Database\Factories\SandboxFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -280,6 +281,7 @@ class Sandbox extends Model
         }
 
         $this->forceFill(['last_active_at' => now()])->saveQuietly();
+        app(SandboxTime::class)->record($this);
         $this->updateWhenIdle();
     }
 

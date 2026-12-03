@@ -7,6 +7,7 @@ use App\Enums\UsagePayer;
 use App\Models\AgentUsage;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Models\SandboxSession;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Closure;
@@ -43,7 +44,9 @@ class UsageReport
      */
     public function for(User $user, string $range): array
     {
-        return $this->report(fn (): HasMany => $user->agentUsages(), $range);
+        $report = $this->report(fn (): HasMany => $user->agentUsages(), $range);
+
+        return [...$report, 'sandboxes' => $this->sandboxTime(SandboxSession::query()->where('user_id', $user->id), $report)];
     }
 
     /**
@@ -59,7 +62,7 @@ class UsageReport
         $personRows = $usages->selectRaw('user_id, '.self::SUMS)->groupBy('user_id')->toBase()->get();
         $names = User::query()->whereKey($personRows->pluck('user_id'))->pluck('name', 'id');
 
-        return [...$report, 'people' => $personRows
+        return [...$report, 'sandboxes' => $this->sandboxTime(SandboxSession::query()->where('organization_id', $organization->id), $report), 'people' => $personRows
             ->map(fn (object $row) => ['id' => $row->user_id, 'name' => $names[$row->user_id] ?? 'Deleted account', ...$this->sums($row)])
             ->sortByDesc('cost')->values()];
     }
@@ -101,6 +104,43 @@ class UsageReport
             'models' => $models,
             'projects' => $projects,
             'series' => $this->series($usages(), $since, $until, $hourly),
+        ];
+    }
+
+    /**
+     * About how long the sandboxes ran in the report's range (USAGE-002), in all and per project (task copies counted
+     * with their project). A stretch still going counts up to now.
+     *
+     * @param  Builder<SandboxSession>  $sessions
+     * @param  array<string, mixed>  $report
+     * @return array{seconds: int, projects: list<array{id: int|null, name: string, seconds: int}>}
+     */
+    protected function sandboxTime(Builder $sessions, array $report): array
+    {
+        $since = Carbon::parse($report['since']);
+        $until = Carbon::parse($report['until']);
+        $perProject = [];
+
+        $rows = $sessions->where('ended_at', '>', $since)->where('started_at', '<', $until)
+            ->toBase()->select(['project_id', 'started_at', 'ended_at'])->cursor();
+
+        foreach ($rows as $row) {
+            $start = Carbon::parse($row->started_at)->max($since);
+            $end = Carbon::parse($row->ended_at)->min($until);
+            $key = $row->project_id ?? 0;
+            $perProject[$key] = ($perProject[$key] ?? 0) + max(0, (int) $start->diffInSeconds($end));
+        }
+
+        $names = Project::query()->whereKey(array_keys($perProject))->pluck('name', 'id');
+        arsort($perProject);
+
+        return [
+            'seconds' => array_sum($perProject),
+            'projects' => array_map(
+                fn (int $id, int $seconds) => ['id' => $id ?: null, 'name' => $names[$id] ?? 'Deleted project', 'seconds' => $seconds],
+                array_keys($perProject),
+                array_values($perProject),
+            ),
         ];
     }
 

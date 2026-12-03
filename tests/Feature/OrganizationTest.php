@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Models\SandboxSession;
 use App\Models\Skill;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -335,6 +336,17 @@ describe('managing an organization', function () {
 
         $this->actingAs($this->member)->get(route('organizations.usage', $this->acme))->assertForbidden();
     })->group('ORG-005');
+
+    test("owners and admins see the sandbox time of every project in the organization, and no other's", function () {
+        $project = Project::factory()->for($this->member)->create(['organization_id' => $this->acme->id, 'name' => 'Shop']);
+        SandboxSession::factory()->create(['user_id' => $this->member->id, 'project_id' => $project->id, 'started_at' => now()->subHours(3), 'ended_at' => now()->subHour()]);
+        SandboxSession::factory()->create(['user_id' => $this->member->id, 'organization_id' => Organization::factory()->create()->id, 'started_at' => now()->subHours(3), 'ended_at' => now()->subHour()]);
+
+        $this->actingAs($this->admin)->get(route('organizations.usage', $this->acme))
+            ->assertInertia(fn ($page) => $page
+                ->where('sandboxes.seconds', 2 * 3600)
+                ->where('sandboxes.projects.0.name', 'Shop'));
+    })->group('USAGE-002');
 });
 
 test('on a self-hosted install nobody leaves or is removed from its organization', function () {

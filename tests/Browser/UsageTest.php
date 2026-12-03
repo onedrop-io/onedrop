@@ -3,6 +3,7 @@
 use App\Models\AgentConnection;
 use App\Models\AgentUsage;
 use App\Models\Project;
+use App\Models\SandboxSession;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 
@@ -37,3 +38,18 @@ test('the dev user opens Usage from their menu and switches metric, period and b
         ->assertDontSee('OpenCode')
         ->assertNoJavaScriptErrors();
 })->group('USAGE-001');
+
+test('the dev user sees about how long their sandboxes ran, per project', function () {
+    $this->seed(DatabaseSeeder::class);
+    $dev = User::where('email', 'dev@example.com')->sole();
+    AgentConnection::factory()->for($dev)->claudeLogin()->create();
+    $project = Project::factory()->for($dev)->create(['name' => 'Timer app']);
+    SandboxSession::factory()->create(['user_id' => $dev->id, 'project_id' => $project->id, 'started_at' => now()->subHours(4), 'ended_at' => now()->subHours(1)->subMinutes(30)]);
+    $this->actingAs($dev);
+
+    visit('/usage')
+        ->assertSeeIn('@usage-sandbox-total', '~2.5 h')
+        ->assertSeeIn('@usage-sandboxes', 'Timer app')
+        ->assertSeeIn('@usage-sandboxes', 'estimated from activity')
+        ->assertNoJavaScriptErrors();
+})->group('USAGE-002');

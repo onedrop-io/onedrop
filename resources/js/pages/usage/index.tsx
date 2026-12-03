@@ -69,6 +69,11 @@ type Props = {
     creditsFor?: string;
     /** Deferred; null when they can't be checked right now. */
     credits?: AiCreditsSummary | null;
+    /** About how long the sandboxes ran (USAGE-002), estimated from activity. */
+    sandboxes: {
+        seconds: number;
+        projects: { id: number | null; name: string; seconds: number }[];
+    };
     series: {
         t: number;
         cost: Partial<Record<AgentHarness, number>>;
@@ -252,6 +257,72 @@ function CreditsCard({
     );
 }
 
+/** Sandbox time as minutes under an hour, else hours to one decimal. */
+function formatDuration(seconds: number): string {
+    if (seconds < 3600) {
+        return `${Math.round(seconds / 60)} min`;
+    }
+
+    return `${(seconds / 3600).toLocaleString(undefined, { maximumFractionDigits: 1 })} h`;
+}
+
+/** About how long the projects' sandboxes ran (USAGE-002). */
+function SandboxTime({ sandboxes }: { sandboxes: Props['sandboxes'] }) {
+    return (
+        <section data-test="usage-sandboxes">
+            <h2 className="font-medium">Sandbox time</h2>
+            <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span
+                    className="text-3xl font-medium tabular-nums"
+                    data-test="usage-sandbox-total"
+                >
+                    {sandboxes.seconds > 0 ? '~' : ''}
+                    {formatDuration(sandboxes.seconds)}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                    estimated from activity: sandboxes count as running while
+                    they're used, until they pause for sitting idle
+                </span>
+            </div>
+            <table className="mt-4 w-full text-sm">
+                <thead className="text-muted-foreground">
+                    <tr className="border-b">
+                        <th className="py-3 text-left font-normal">Project</th>
+                        <th className="py-3 text-right font-normal">Time</th>
+                        <th className="py-3 text-right font-normal">Share</th>
+                    </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                    {sandboxes.projects.map((project) => (
+                        <tr key={project.id ?? 'deleted'} className="border-b">
+                            <td className="py-3">{project.name}</td>
+                            <td className="py-3 text-right">
+                                {formatDuration(project.seconds)}
+                            </td>
+                            <td className="py-3 text-right text-muted-foreground">
+                                {formatShare(
+                                    project.seconds,
+                                    sandboxes.seconds,
+                                )}
+                            </td>
+                        </tr>
+                    ))}
+                    {sandboxes.projects.length === 0 && (
+                        <tr>
+                            <td
+                                colSpan={3}
+                                className="py-6 text-center text-muted-foreground"
+                            >
+                                No sandbox time in this period.
+                            </td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </section>
+    );
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
     return (
         <div>
@@ -275,6 +346,7 @@ export default function Usage({
     creditsOn,
     creditsFor,
     credits,
+    sandboxes,
     series,
 }: Props) {
     const [metric, setMetric] = useState<Metric>('cost');
@@ -659,6 +731,8 @@ export default function Usage({
                         </tbody>
                     </table>
                 </section>
+
+                <SandboxTime sandboxes={sandboxes} />
             </div>
         </>
     );
