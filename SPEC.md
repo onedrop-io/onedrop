@@ -1081,6 +1081,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told that connecting accounts takes an organization owner or admin, that anything not connected uses OneDrop's, and that keys never reach the app.
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), with a real deploy against faked providers.
 
+## RECIPE-007: Recipe: share it from your computer, no hosting needed
+
+- Visitor should see, in plain words, how a project already running on their computer with the desktop app (DESK-010) is published through Tailscale (DESK-012): pick Private or Public, click Publish, approve it in Tailscale once, and share its ts.net address, with no hosting and nothing to pay.
+- Visitor should be told it needs the desktop app, a Tailscale account (the free plan is enough), Funnel for links anyone can open, and the computer on and awake while people use it.
+- Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), with the real publishing against a sandbox that answers as Tailscale would.
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
@@ -2401,6 +2407,15 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to start a new project from anywhere with a keyboard shortcut (⌘⌥O on Mac, Ctrl+Alt+O elsewhere), which opens the app on the new-project page with the prompt focused, and turn it off from the icon's menu.
 - User should see the number of projects waiting for them on the app's Dock icon (Mac) or taskbar (Windows).
 - User should be able to open `onedrop://` links (a project, the new-project page) in the app, and find "Open in the desktop app" in a project's menu in the browser once the app is signed in on any computer.
+
+## DESK-012: Publish a project on your computer through Tailscale
+
+- User should be able to publish a project that runs on their computer (DESK-010) through Tailscale from the Publish panel, on any install, onedrop.io included: Private for people on their tailnet (Tailscale Serve), Public for anyone with the URL (Tailscale Funnel), at the project's own `https://<project>.<tailnet>.ts.net` address. A project in the cloud on the hosted install still can't.
+- User should approve the project in their own Tailscale account once, through the sign-in link in the Publish panel; the install's Tailscale auth key is never used for it, and approving isn't needed again, after a move or a republish included.
+- User should see the same waits and errors as Tailscale publishing elsewhere: Approve in Tailscale, turn on HTTPS certificates or Funnel, and why it failed.
+- The project should stay awake while it's published this way, and come back at the same address on its own after the computer or the desktop app restarts (within the hour, or as soon as the project is opened).
+- Unpublishing should stop serving it and take it off the tailnet. Moving it back to the cloud should unpublish it, saying why, where the cloud can't publish through Tailscale.
+- Tailscale should install itself in the sandbox the first time, with nothing for the user to install.
 
 ## DESK-004: The desktop app keeps itself up to date
 

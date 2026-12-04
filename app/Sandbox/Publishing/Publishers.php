@@ -10,7 +10,8 @@ use App\Sandbox\Hosting\HostingProviders;
 /**
  * The places a project can be published, and who can open it there. On a server both its own domain and Tailscale
  * are offered; elsewhere, Tailscale. Hosting (HOST-001) is offered wherever an admin or the project's organization set
- * up a hosting provider.
+ * up a hosting provider. A project on the user's own computer (DESK-010) publishes through Tailscale from inside its
+ * sandbox (DESK-012), on any install.
  */
 class Publishers
 {
@@ -31,7 +32,18 @@ class Publishers
      */
     public function forProject(Project $project): Publisher
     {
-        return $this->for($project->publish_target ?? PublishTarget::Tailscale);
+        $target = $project->publish_target ?? PublishTarget::Tailscale;
+
+        return $target === PublishTarget::Tailscale ? $this->tailscale($project) : $this->for($target);
+    }
+
+    /**
+     * Who publishes the project through Tailscale: from inside its sandbox when it's on the user's computer
+     * (DESK-012), otherwise a Tailscale container beside it in the install's own Docker.
+     */
+    public function tailscale(?Project $project): Publisher
+    {
+        return $project?->device_id !== null ? app(SandboxTailscalePublisher::class) : $this->for(PublishTarget::Tailscale);
     }
 
     /**
@@ -63,7 +75,7 @@ class Publishers
             'label' => 'Tailscale',
             'private' => __("People on your team's tailnet"),
             'public' => __('Anyone on the internet with the URL'),
-            'unavailable' => $this->for(PublishTarget::Tailscale)->unavailableReason(),
+            'unavailable' => $this->tailscale($project)->unavailableReason(),
         ]];
     }
 
@@ -78,7 +90,7 @@ class Publishers
                 : "Hosting isn't set up on this install.";
         }
 
-        return $this->for($target)->unavailableReason();
+        return $target === PublishTarget::Tailscale ? $this->tailscale($project)->unavailableReason() : $this->for($target)->unavailableReason();
     }
 
     /**

@@ -173,6 +173,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-007, recorded by tests/Browser/Videos/ShareFromYourComputerTest.php.
+            new Recipe(
+                slug: 'share-it-from-your-computer',
+                title: 'Share it from your computer, no hosting needed',
+                summary: 'Your app already runs on your computer. Publish it through Tailscale and your team opens it at its own address, with nothing to host and nothing to pay.',
+                level: 'Advanced',
+                time: 'About 5 minutes',
+                description: 'Once a project runs on your computer with the OneDrop desktop app, you don’t need hosting to share it. Publish it through Tailscale and it gets its own https address: private to your team’s tailnet, or open to anyone with the link. It runs on your computer the whole time, so there’s no server to set up and no bill. You approve it in Tailscale once, and it keeps its address from then on.',
+                needs: [
+                    'A project running on your computer with the OneDrop desktop app (see Run it on your computer)',
+                    'A Tailscale account; the free plan is enough',
+                    'For links anyone can open: Funnel turned on for your tailnet',
+                ],
+                steps: [
+                    [
+                        'title' => 'Open the project on your computer',
+                        'body' => 'Open a project you’ve moved to your computer. It works as before: the agent, the preview and the Shell.',
+                    ],
+                    [
+                        'title' => 'Click Publish',
+                        'body' => 'Choose who can open it: Private, for people on your team’s tailnet, or Public, for anyone with the link. Then click Publish.',
+                    ],
+                    [
+                        'title' => 'Approve it in Tailscale, once',
+                        'body' => 'Click Approve in Tailscale and sign in. The panel updates by itself, and the app is live at its ts.net address. You only do this once per project.',
+                    ],
+                    [
+                        'title' => 'Send your team the link',
+                        'body' => 'Copy the address and share it. Keep your computer on and awake while people use it; when the project wakes after a break, it comes back at the same address.',
+                    ],
+                ],
+            ),
         ];
     }
 

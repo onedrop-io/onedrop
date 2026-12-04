@@ -768,6 +768,8 @@ class SandboxMover
         $republishAs = $main && $project->publish_status === PublishStatus::Live && $project->publish_target !== PublishTarget::Hosting
             ? $project->publish_visibility
             : null;
+        // Where it's going may not publish there: Tailscale from a computer (DESK-012) back to a cloud that has none.
+        $unavailable = $republishAs ? $this->publishers->unavailableReason($project->publish_target ?? PublishTarget::Tailscale, $project) : null;
 
         // The publish sidecar shares the old sandbox's network, so it goes too; republished below.
         if ($main && $project->publish_status && $project->publish_target !== PublishTarget::Hosting) {
@@ -795,7 +797,9 @@ class SandboxMover
             }
         }
 
-        if ($republishAs) {
+        if ($republishAs && $unavailable !== null) {
+            $move->note(__('It isn\'t published any more: :reason', ['reason' => $unavailable]));
+        } elseif ($republishAs) {
             $project->update(['publish_status' => PublishStatus::Publishing, 'publish_visibility' => $republishAs, 'publish_error' => null]);
             PublishProject::dispatch($project);
             $move->note(__('Publishing it again.'));

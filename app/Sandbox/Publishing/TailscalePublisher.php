@@ -5,7 +5,6 @@ namespace App\Sandbox\Publishing;
 use App\Enums\PublishVisibility;
 use App\Jobs\ConfirmPublication;
 use App\Models\Project;
-use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -65,7 +64,7 @@ class TailscalePublisher implements Publisher
         $result = Process::env(array_filter(['TS_AUTHKEY' => $this->config['authkey']]))->timeout(60)->run($command);
 
         if ($result->failed()) {
-            throw new PublishException($this->explain($result));
+            throw new PublishException($this->explain($result->errorOutput()."\n".$result->output()));
         }
     }
 
@@ -78,21 +77,11 @@ class TailscalePublisher implements Publisher
             return null;
         }
 
-        $state = json_decode($status->output(), true) ?: [];
+        $dnsName = $this->readyName(json_decode($status->output(), true) ?: [], $visibility);
 
-        if (($state['BackendState'] ?? null) === 'NeedsLogin' && ! empty($state['AuthURL'] ?? null)) {
-            throw $this->usesAuthKey()
-                ? new PublishException('Tailscale rejected the auth key. Create a new reusable auth key and update TAILSCALE_AUTHKEY.')
-                : new PublishNeedsLogin($state['AuthURL']);
-        }
-
-        $dnsName = rtrim((string) ($state['Self']['DNSName'] ?? ''), '.');
-
-        if (($state['BackendState'] ?? null) !== 'Running' || $dnsName === '') {
+        if ($dnsName === null) {
             return null;
         }
-
-        $this->ensureFeatures($state['Self'], $visibility);
 
         Process::timeout(15)->run(['docker', 'exec', $name, 'tailscale', 'serve', 'reset']);
 
@@ -105,7 +94,7 @@ class TailscalePublisher implements Publisher
         }
 
         if ($result->failed()) {
-            throw new PublishException($this->explain($result));
+            throw new PublishException($this->explain($result->errorOutput()."\n".$result->output()));
         }
 
         return "https://{$dnsName}";
@@ -138,6 +127,35 @@ class TailscalePublisher implements Publisher
     }
 
     /**
+     * The node's name on the tailnet once it's joined and can serve as asked, from `tailscale status --json`; null
+     * while it's still joining.
+     *
+     * @param  array<string, mixed>  $state
+     *
+     * @throws PublishNeedsLogin when someone must approve the node first
+     * @throws PublishNeedsFeature when the tailnet has HTTPS certificates or Funnel turned off
+     * @throws PublishException when Tailscale rejected the auth key
+     */
+    protected function readyName(array $state, PublishVisibility $visibility): ?string
+    {
+        if (($state['BackendState'] ?? null) === 'NeedsLogin' && ! empty($state['AuthURL'] ?? null)) {
+            throw $this->usesAuthKey()
+                ? new PublishException('Tailscale rejected the auth key. Create a new reusable auth key and update TAILSCALE_AUTHKEY.')
+                : new PublishNeedsLogin($state['AuthURL']);
+        }
+
+        $dnsName = rtrim((string) ($state['Self']['DNSName'] ?? ''), '.');
+
+        if (($state['BackendState'] ?? null) !== 'Running' || $dnsName === '') {
+            return null;
+        }
+
+        $this->ensureFeatures($state['Self'], $visibility);
+
+        return $dnsName;
+    }
+
+    /**
      * With Funnel or HTTPS certificates off for the tailnet, `tailscale funnel`/`serve` print an "enable it" link and
      * block until someone does, so check the node's capabilities first and wait for them instead.
      *
@@ -167,9 +185,12 @@ class TailscalePublisher implements Publisher
         return $result->successful() && trim($result->output()) === 'true';
     }
 
-    protected function explain(ProcessResult $result): string
+    /**
+     * Why publishing failed, in words, from what Tailscale (or Docker) printed.
+     */
+    protected function explain(string $output): string
     {
-        $error = trim($result->errorOutput()."\n".$result->output());
+        $error = trim($output);
 
         return match (true) {
             Str::contains($error, ['Funnel not available', 'funnel is not enabled', 'nodeAttrs'], ignoreCase: true) => 'Public publishing needs Tailscale Funnel enabled for this tailnet (add the "funnel" node attribute for the tag in your access policy). Private publishing still works.',

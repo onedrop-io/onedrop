@@ -80,6 +80,8 @@ sam=1.166.2
 stripe=1.53.0
 # renovate: datasource=github-releases depName=supabase/cli
 supabase=2.119.0
+# renovate: datasource=github-releases depName=tailscale/tailscale extractVersion=^v(?<version>.+)$
+tailscale=1.106.4
 # renovate: datasource=github-releases depName=hashicorp/terraform
 terraform=1.16.5
 # renovate: datasource=github-releases depName=opentofu/opentofu
@@ -124,6 +126,7 @@ TOOLS=(
     'sam|sam|AWS SAM'
     'stripe|stripe|Stripe'
     'supabase|supabase|Supabase'
+    'tailscale|tailscale tailscaled|Tailscale'
     'terraform|terraform|Terraform'
     'tofu|tofu|OpenTofu'
     'turso|turso|Turso'
@@ -258,6 +261,7 @@ install_sam() {
 }
 install_stripe() { untar "https://github.com/stripe/stripe-cli/releases/download/v$v/stripe_${v}_linux_${arch/aarch64/arm64}.tar.gz" stripe; }
 install_supabase() { untar "https://github.com/supabase/cli/releases/download/v$v/supabase_linux_$goarch.tar.gz" supabase; }
+install_tailscale() { untar "https://pkgs.tailscale.com/stable/tailscale_${v}_$goarch.tgz" --strip-components=1 "tailscale_${v}_$goarch/tailscale" "tailscale_${v}_$goarch/tailscaled"; }
 install_terraform() { unzip_to "https://releases.hashicorp.com/terraform/$v/terraform_${v}_linux_$goarch.zip" "$dir/bin"; rm -f "$dir/bin/LICENSE.txt"; }
 install_tofu() { untar "https://github.com/opentofu/opentofu/releases/download/v$v/tofu_${v}_linux_$goarch.tar.gz" tofu; }
 install_turso() { untar "https://github.com/tursodatabase/turso-cli/releases/download/v$v/turso-cli_Linux_${arch/aarch64/arm64}.tar.gz" turso; }

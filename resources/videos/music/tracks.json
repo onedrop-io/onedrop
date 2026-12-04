@@ -342,5 +342,71 @@
                 "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
+    },
+    "share-it-from-your-computer": {
+        "styles": [
+            "laid-back sunny hip hop",
+            "warm bass",
+            "bright guitar licks",
+            "playful clean male rap vocal on the verses",
+            "relaxed and confident",
+            "92 bpm",
+            "a sweet female singer for the opening call and the closing tag"
+        ],
+        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal", "easy flow"],
+                "lines": [
+                    "My app's on my laptop, it's running right here,",
+                    "the desk booking's ready, the floor plan is clear.",
+                    "No server to rent and no bill in the mail,",
+                    "just a click on Publish, and we're setting sail."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal", "easy flow", "a little more bounce"],
+                "lines": [
+                    "Pick private for the team, or public for the town,",
+                    "approve it in Tailscale, once, then settle down.",
+                    "A link of its own, with the lock up top,",
+                    "my teammate's on her phone, and she's booking her spot."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook", "guitar answers"],
+                "lines": [
+                    "No hosting needed, baby, it runs from my place,",
+                    "share it from your computer, at your own pace."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
     }
 }

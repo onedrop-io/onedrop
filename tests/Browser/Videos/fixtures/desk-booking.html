@@ -126,6 +126,23 @@
                 color: #fff;
                 font: 600 14px system-ui;
             }
+            /* On a phone (RECIPE-007): the days wrap under the name and the bookings go below the floor. */
+            @media (max-width: 640px) {
+                .wrap {
+                    padding: 20px 16px;
+                }
+                header {
+                    flex-wrap: wrap;
+                }
+                .days {
+                    margin-left: 0;
+                    width: 100%;
+                    overflow-x: auto;
+                }
+                main {
+                    grid-template-columns: 1fr;
+                }
+            }
         </style>
     </head>
     <body>

@@ -6,6 +6,7 @@ use App\Concerns\BroadcastsProjectChanges;
 use App\Enums\PublishStatus;
 use App\Enums\PublishTarget;
 use App\Enums\SandboxStatus;
+use App\Jobs\ResumeTailscale;
 use App\Jobs\SyncGitOrigin;
 use App\Jobs\SyncOrganizationSecrets;
 use App\Jobs\UpdateSandbox;
@@ -107,6 +108,9 @@ class Sandbox extends Model
     /** How long a person's use (SBX-007) keeps the sandbox awake after it: input in its workspace, a visit through the gateway. */
     public const USE_SECONDS = 30;
 
+    /** How long a computer keeps a sandbox published through Tailscale awake (DESK-012): past the hourly sweep. */
+    public const PUBLISHED_ON_COMPUTER_SECONDS = 2 * 3600;
+
     /** How often a person's use is written down, and so how often it moves the sandbox's deadline (one provider call). */
     public const USE_EVERY_SECONDS = 10;
 
@@ -146,8 +150,10 @@ class Sandbox extends Model
 
         // An app published from it over Tailscale is served straight from it, past the gateway, so its visitors could
         // never wake it: it stays awake while that's live. Published through the gateway (a domain), a visit wakes it.
+        // On a computer the desktop app keeps the time, and only hears it again when something changes or the hourly
+        // sweep comes round (DESK-012), so it's told longer than that; Docker's sweep asks every few seconds anyway.
         if ($this->task_id === null && $this->project?->publish_status === PublishStatus::Live && $this->project->publish_target === PublishTarget::Tailscale) {
-            return CarbonImmutable::now()->addSeconds(self::USE_SECONDS);
+            return CarbonImmutable::now()->addSeconds($this->provider === 'device' ? self::PUBLISHED_ON_COMPUTER_SECONDS : self::USE_SECONDS);
         }
 
         $until = collect([
@@ -328,6 +334,10 @@ class Sandbox extends Model
         $this->forceFill(['catch_up_at' => null])->saveQuietly();
         SyncOrganizationSecrets::dispatch($this->project->organization, $this);
         SyncGitOrigin::dispatch($this);
+
+        if ($this->task_id === null && $this->project && ResumeTailscale::needed($this->project)) {
+            ResumeTailscale::dispatch($this->project);
+        }
     }
 
     /**

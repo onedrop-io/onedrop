@@ -129,7 +129,8 @@ async function render(name) {
         ...browser,
     });
 
-    // The poster: the moment the app goes live, at the end of the last scene in a browser window.
+    // The poster: the moment the app goes live, at the end of the last scene in a browser or desktop app window (not on
+    // a phone, nor the opening title, which every video shares).
     const fps = composition.fps;
     const sceneFrames = (scene) =>
         Math.max(30, Math.ceil((scene.durationMs / 1000) * fps) + 10);
@@ -138,7 +139,7 @@ async function render(name) {
     let picture = null;
 
     for (const scene of film.scenes) {
-        if (scene.kind === 'browser') {
+        if (scene.kind === 'browser' || scene.kind === 'app') {
             poster = from + sceneFrames(scene) - 14;
             picture = scene.frames.at(-1)?.src ?? picture;
         }

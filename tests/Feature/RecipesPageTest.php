@@ -225,3 +225,13 @@ test('recipes have unique slugs and at least one step each', function () {
     expect($recipes->map->slug->unique())->toHaveCount($recipes->count())
         ->and($recipes->every(fn (Recipe $recipe) => count($recipe->steps) > 0 && count($recipe->needs) > 0))->toBeTrue();
 })->group('RECIPE-001');
+
+test('the sixth recipe shares a project from your computer through Tailscale, with no hosting', function () {
+    $this->get(route('recipes.show', 'share-it-from-your-computer'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'Share it from your computer, no hosting needed')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.2.title', 'Approve it in Tailscale, once')
+            ->where('recipe.needs.1', 'A Tailscale account; the free plan is enough'));
+})->group('RECIPE-007');

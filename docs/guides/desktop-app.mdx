@@ -75,6 +75,16 @@ Click **Run it on this computer** to move the project into your computer's Docke
 
 Everything works as before while the app is open: the agent, the preview (teammates still open it through OneDrop), the Shell, Files, Tools and publishing. While it's closed, the project shows *Waiting for your computer*. Like a project in the cloud, it sleeps when nobody uses it: the app freezes its container a moment after you stop using the project and stops it a few minutes later, so it doesn't take your computer's memory; opening the project wakes it. Containers left behind by a task or project removed while the app was closed are cleaned up within an hour of opening it again. Click **Move back to the cloud** to move it back, files and tasks included. It only works with OneDrop at onedrop.io, or an install whose previews go through Cloudflare.
 
+### Publish it from your computer, through Tailscale
+
+A project on your computer can be published through [Tailscale](https://tailscale.com), with no hosting at all: it's served straight from your computer, at its own address on your tailnet like `https://desk-booking-12.your-tailnet.ts.net`.
+
+1. Click **Publish**, choose **Tailscale**, then **Private** (people on your tailnet) or **Public** (anyone with the link, through Tailscale Funnel).
+2. The first time, click **Approve in Tailscale** and approve it in your own Tailscale account. You only do this once per project.
+3. It's live in a few seconds. Send the address to your team.
+
+Tailscale installs itself in the project; there's nothing to set up on your computer. While it's published, the project stays awake, so the address keeps working while the desktop app is open (closing its window is fine: it stays in your menu bar). If your computer or the app restarts, the address comes back on its own within the hour, or as soon as you open the project. **Unpublish** takes it off your tailnet. Moving the project back to the cloud unpublishes it, since cloud projects can't be published through Tailscale.
+
 ## In your menu bar
 
 The app keeps running in your menu bar (system tray on Windows and Linux) when you close its window, so forwards, your network and projects on your computer keep working. Its icon lists the projects that are working or waiting for you; its Dock icon shows how many are waiting. Quit from the icon's menu.
@@ -91,3 +101,8 @@ If the app says your OneDrop is older than the app, some pages may not work unti
 ## Sign out
 
 Click **Log out** in the account menu at the bottom of the sidebar. To sign the app out on a computer you no longer have, open **Settings → Desktop app** and click **Sign out** next to it.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/desktop-app-settings.png" alt="Settings → Desktop app listing three computers the app is signed in on, each with Sign out" />
+  <img className="hidden dark:block" src="/images/screenshots/desktop-app-settings-dark.png" alt="Settings → Desktop app listing three computers the app is signed in on, each with Sign out" />
+</Frame>

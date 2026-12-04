@@ -82,6 +82,20 @@ The Pest suite checks the server's side (tickets, the gateway, the device provid
 - [ ] **Move back to the cloud** moves it back with its files, then its tasks' copies, and removes every container.
 - [ ] A move with Docker stopped halfway leaves the project where it was, with the reason in the panel.
 
+## Publish through Tailscale from your computer (DESK-012)
+
+1. Move a project to your computer (above), and have a Tailscale account with MagicDNS and HTTPS certificates on.
+
+- [ ] The Publish panel offers **Tailscale** for it on onedrop.io; a cloud project's Publish panel still says Tailscale only works with local Docker.
+- [ ] **Private**, **Publish**: the panel shows **Approve in Tailscale**. The link opens Tailscale's page for *your* account; approving it lists the project's machine in your tailnet, and the panel turns live at `https://<project>.<tailnet>.ts.net` within a few seconds.
+- [ ] The address opens the app from another device on your tailnet, and not from one that isn't.
+- [ ] **Public** (with Funnel allowed in your tailnet's policy): it opens from a phone off the tailnet. With Funnel not allowed, the panel says to turn it on and continues once you have.
+- [ ] Republish (Private to Public and back): no second approval.
+- [ ] Left untouched for 10 minutes, the address still answers and `docker ps` shows the container running, not paused.
+- [ ] Quit and reopen the desktop app (or restart the computer): within the hour, or as soon as you open the project, the same address answers again without approving again.
+- [ ] **Unpublish**: the address stops answering, and the machine shows offline in your Tailscale admin console.
+- [ ] **Move back to the cloud** while it's published there: the move's log says it isn't published any more, and why.
+
 ## Menu bar (DESK-011)
 
 - [ ] Closing the window leaves the icon in the menu bar; clicking **Open OneDrop** (or the Dock icon on a Mac) brings it back.

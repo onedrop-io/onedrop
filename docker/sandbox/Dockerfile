@@ -176,6 +176,9 @@ COPY compose dockerd forward.mjs /opt/onedrop/
 # tunnel.mjs is the desktop app's way in: its ports on the user's computer, SSH for their editor, and hosts on their
 # network (DESK-007..009), through host-proxy.mjs. The platform starts it with `tunnel ensure`.
 COPY tunnel tunnel.mjs /opt/onedrop/
+# tailnet publishes a project on the user's computer through Tailscale from inside its sandbox (DESK-012), with
+# Tailscale installed on first use by onedrop-tool.
+COPY tailnet /opt/onedrop/
 # tests.mjs runs the app's Playwright tests with playwright.config.mjs, recording each, for the Tests tab; run-tests
 # is the agent's way in (TEST-001..003). test-steps.mjs, loaded into the test workers, records each test's steps and
 # stops one at a step for browser.mjs, the browser the user takes over (with browser-viewer.html, and `browser` for

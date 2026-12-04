@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Publishes the project from inside its own sandbox through Tailscale (DESK-012): for sandboxes on the user's computer,
+# where the platform can't start a Tailscale container beside it as it does with local Docker (TailscalePublisher).
+# tailscaled runs as the sandbox user in userspace networking, so it needs no TUN device and no root; its state is in
+# ~/.onedrop/tailscale, which the project keeps, so the node is approved once and keeps its name.
+#
+#   tailnet up HOSTNAME          start tailscaled and join the tailnet as HOSTNAME (with $TS_AUTHKEY when it's set,
+#                                otherwise Tailscale gives a sign-in link, shown by `status`)
+#   tailnet status               `tailscale status --json`: BackendState, AuthURL, Self.DNSName and capabilities
+#   tailnet serve private|public PORT
+#                                serve http://127.0.0.1:PORT on the node's https address: to the tailnet (serve), or
+#                                to anyone (funnel)
+#   tailnet resume               start tailscaled again after the sandbox restarted, when it was serving; its state
+#                                keeps the sign-in and what it serves, so the address comes back as it was
+#   tailnet down                 stop serving and stop tailscaled; its state stays for next time
+#
+# Tailscale itself installs on first use (onedrop-tool). Run by the platform with exec.
+set -euo pipefail
+
+# Tailscale runs as the sandbox user, like the Shell, whoever the platform's exec runs as.
+if [ "$(id -u)" = 0 ] && id sandbox >/dev/null 2>&1; then
+    exec runuser --preserve-environment -u sandbox -- "$0" "$@"
+fi
+
+# The user's real home when the platform started us with none or the workspace (Runtime; see start.sh).
+if [ -z "${HOME:-}" ] || [ "$HOME" = /workspace ] || [ "$HOME" = /root ]; then
+    HOME="$(getent passwd "$(id -un)" | cut -d: -f6)"
+    export HOME
+fi
+
+dir="$HOME/.onedrop/tailscale"
+socket="$dir/tailscaled.sock"
+log="$dir/tailscaled.log"
+tool="$(dirname "$0")/onedrop-tool"
+
+tailscale() { "$tool" run tailscale --socket="$socket" "$@"; }
+
+running() { tailscale status --json >/dev/null 2>&1; }
+
+# Start tailscaled in the background and wait for it to answer.
+start_daemon() {
+    umask 077
+    mkdir -p "$dir"
+
+    if [ -f "$log" ] && [ "$(wc -c <"$log")" -gt 1000000 ]; then
+        mv -f "$log" "$log.1"
+    fi
+
+    # Installs Tailscale now, rather than in the background where nobody would see it fail.
+    "$tool" install tailscale
+
+    if command -v setsid >/dev/null; then
+        setsid nohup "$tool" run tailscaled --tun=userspace-networking --statedir="$dir" --socket="$socket" >>"$log" 2>&1 </dev/null &
+    else
+        nohup "$tool" run tailscaled --tun=userspace-networking --statedir="$dir" --socket="$socket" >>"$log" 2>&1 </dev/null &
+    fi
+
+    for _ in $(seq 1 100); do
+        running && return 0
+        sleep 0.1
+    done
+
+    echo "Tailscale didn't start. Logs: $log" >&2
+    tail -n 20 "$log" >&2 || true
+    exit 1
+}
+
+usage() {
+    echo "Usage: tailnet up HOSTNAME | status | serve private|public PORT | resume | down" >&2
+    exit 2
+}
+
+case "${1:-}" in
+    up)
+        hostname="${2:-}"
+        [ -n "$hostname" ] || usage
+        running || start_daemon
+
+        # Joins in the background: without a key, Tailscale waits for someone to open the sign-in link it puts in
+        # `status` (AuthURL); with one, it joins by itself.
+        args=(up --hostname="$hostname" --accept-dns=false --reset)
+        if [ -n "${TS_AUTHKEY:-}" ]; then
+            args+=(--auth-key="$TS_AUTHKEY")
+        fi
+
+        if command -v setsid >/dev/null; then
+            setsid nohup "$tool" run tailscale --socket="$socket" "${args[@]}" >>"$log" 2>&1 </dev/null &
+        else
+            nohup "$tool" run tailscale --socket="$socket" "${args[@]}" >>"$log" 2>&1 </dev/null &
+        fi
+        ;;
+    status)
+        running || { echo "Tailscale isn't running." >&2; exit 1; }
+        tailscale status --json
+        ;;
+    serve)
+        visibility="${2:-}"
+        port="${3:-}"
+        [[ "$visibility" =~ ^(private|public)$ && "$port" =~ ^[0-9]+$ ]] || usage
+        tailscale serve reset >/dev/null 2>&1 || true
+
+        if [ "$visibility" = public ]; then
+            tailscale funnel --bg "$port"
+        else
+            tailscale serve --bg "$port"
+        fi
+
+        touch "$dir/serving"
+        ;;
+    resume)
+        if [ -f "$dir/serving" ] && ! running; then
+            start_daemon
+        fi
+        ;;
+    down)
+        if running; then
+            tailscale serve reset >/dev/null 2>&1 || true
+            tailscale down >/dev/null 2>&1 || true
+        fi
+
+        rm -f "$dir/serving"
+        pkill -u "$(id -u)" -f "tailscaled --tun=userspace-networking --statedir=$dir" 2>/dev/null || true
+        ;;
+    *)
+        usage
+        ;;
+esac
