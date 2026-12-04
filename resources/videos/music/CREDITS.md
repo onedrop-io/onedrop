@@ -1,5 +1,5 @@
-# Music credits
+# Music
 
-The music under OneDrop's recipe videos (VIDEO-001). Credit it wherever a video is shown.
+The music under OneDrop's recipe videos (VIDEO-001): one track per video, `<video name>.mp3`, made with [ElevenLabs Music](https://elevenlabs.io/music) on a paid plan, which allows commercial use and asks for no credit.
 
-- `daily-beetle.mp3`: "Daily Beetle" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), the first 90 seconds, re-encoded. Licensed under [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+Each track's styles and lyrics are in `tracks.json`. Change them there and run `composer videos:music <name>` (it needs `ELEVENLABS_API_KEY`), then render the video again.

@@ -1085,8 +1085,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
 - Developer should be able to render the recordings with `composer videos:render [name]` into an MP4, a poster picture and a link-preview card under `storage/app/videos/rendered`, in the sandbox image (Remotion and Chromium are already there).
 - Developer should be able to publish them with `composer videos:publish [name]`: each file is uploaded to the marketing bucket under a name made from its contents and listed in `resources/videos/published.json`, which is how the site finds them. Videos are never committed.
-- The video should open on a title card and end on the OneDrop mark with where to start, show each scene in a browser window (or a phone) with its caption, and glide a cursor to each click, zooming towards it, over upbeat music that fades in and out.
-- Visitor should see the music credited under a recipe's video (its licence asks for it).
+- The video should open on a title card and end on the OneDrop mark with where to start, show each scene in a browser window (or a phone, or a desktop app's window) with its caption, and glide a cursor to each click, zooming towards it, over upbeat music that fades in and out.
+- Each recipe's video should have its own track, light rap about what the recipe does, timed to the video: an instrumental intro under the title card, verses under the scenes, an instrumental outro under the end card.
+- Developer should be able to make a video's track with `composer videos:music <name>` from its styles and lyrics in `resources/videos/music/tracks.json` (ElevenLabs Music, `ELEVENLABS_API_KEY`), and render it again.
 - Each video should say on its title card and link-preview card who it's for, and its phone scene should show its own messages with the live address.
 
 ## AGT-002: Choose the model and reasoning level

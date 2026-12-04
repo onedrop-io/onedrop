@@ -1,0 +1,240 @@
+{
+    "first-app-with-your-ai": {
+        "styles": [
+            "light playful hip hop",
+            "sunny bouncy beat",
+            "acoustic guitar riff",
+            "hand claps",
+            "friendly clean male rap vocal",
+            "feel-good",
+            "92 bpm"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": ["instrumental", "guitar riff builds"],
+                "lines": []
+            },
+            {
+                "name": "Verse 1",
+                "ms": 14000,
+                "styles": ["rap vocal", "relaxed flow"],
+                "lines": [
+                    "You pay for the AI, so put it to work,",
+                    "plug in your plan, now that's a nice perk.",
+                    "Say what you want in a sentence or two,",
+                    "a potluck sign-up? Yeah, that'll do."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 14000,
+                "styles": ["rap vocal", "a little more energy"],
+                "lines": [
+                    "It plans it, it builds it, it checks what it made,",
+                    "watch it come together, no code to trade.",
+                    "Your app's in the preview, click around and see,",
+                    "want something different? Just ask, easy."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["catchy rap hook", "claps up front"],
+                "lines": [
+                    "Hit publish, get a link, send it to the crew,",
+                    "everybody's bringing something, now they all know who.",
+                    "One idea, one app, done in ten,",
+                    "got another idea? Do it again."
+                ]
+            },
+            {
+                "name": "Outro",
+                "ms": 7000,
+                "styles": ["instrumental", "guitar riff winds down"],
+                "lines": []
+            }
+        ]
+    },
+    "make-an-open-source-app-yours": {
+        "styles": [
+            "laid-back lo-fi hip hop",
+            "warm mellow keys",
+            "vinyl crackle",
+            "smooth clean male rap vocal",
+            "cozy",
+            "86 bpm"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": ["instrumental", "keys and soft drums"],
+                "lines": []
+            },
+            {
+                "name": "Verse 1",
+                "ms": 13000,
+                "styles": ["rap vocal", "smooth flow"],
+                "lines": [
+                    "Found an app on GitHub, open and free,",
+                    "type the owner's name, pick it, that's the key.",
+                    "Somebody built it, now you make it yours,",
+                    "same good bones with some brand new doors."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 14000,
+                "styles": ["rap vocal", "smooth flow"],
+                "lines": [
+                    "Call it Nana's Kitchen, warm colors on the page,",
+                    "a print button on each recipe, put it on the stage.",
+                    "The AI reads it, edits, builds it right,",
+                    "check it in the preview, yeah, it looks tight."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["catchy rap hook", "warm"],
+                "lines": [
+                    "Host it where you like, Vercel's on the list,",
+                    "hit publish and it's live, that's the gist.",
+                    "Your copy, your rules, change it any day,",
+                    "open source, made yours, on its way."
+                ]
+            },
+            {
+                "name": "Outro",
+                "ms": 8000,
+                "styles": ["instrumental", "keys fade"],
+                "lines": []
+            }
+        ]
+    },
+    "a-live-link-for-every-task": {
+        "styles": [
+            "upbeat modern boom bap",
+            "crisp drums",
+            "funky bass line",
+            "confident clean male rap vocal",
+            "teamwork energy",
+            "96 bpm"
+        ],
+        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": ["instrumental", "drum fill into the beat"],
+                "lines": []
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal", "quick confident flow"],
+                "lines": [
+                    "Three things to do? Hit start on all three,",
+                    "dark mode, some colors, and a bug fix, see.",
+                    "Each one gets its own copy of the app,",
+                    "its own little address, put it on the map."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal", "quick confident flow"],
+                "lines": [
+                    "Side by side, nobody colliding,",
+                    "send the link to the team, no hiding.",
+                    "They open it up, say ship it tonight,",
+                    "apply it to Main, and the card moves right."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook"],
+                "lines": [
+                    "A live link for every task, every fix,",
+                    "still running with your laptop shut, that's the trick."
+                ]
+            },
+            {
+                "name": "Outro",
+                "ms": 6000,
+                "styles": ["instrumental", "beat rides out"],
+                "lines": []
+            }
+        ]
+    },
+    "run-it-on-your-computer": {
+        "styles": [
+            "chill synth hip hop",
+            "late-night drive",
+            "soft analog synths",
+            "laid-back clean male rap vocal",
+            "nerdy and fun",
+            "90 bpm"
+        ],
+        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": ["instrumental", "synth pad swells"],
+                "lines": []
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal", "laid-back flow"],
+                "lines": [
+                    "OneDrop on the desktop, right on my machine,",
+                    "run it on this computer, Docker in between.",
+                    "Download the image, move it with a click,",
+                    "same chat, same preview, and it's quick."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal", "laid-back flow"],
+                "lines": [
+                    "Postgres on localhost, five four three two,",
+                    "psql, TablePlus, whatever you do.",
+                    "Open it in your editor, reach your own network,",
+                    "costs nothing to run, now that's a nice perk."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 5000,
+                "styles": ["catchy rap hook"],
+                "lines": ["Run it on your computer, yeah, it's all yours."]
+            },
+            {
+                "name": "Outro",
+                "ms": 6000,
+                "styles": ["instrumental", "synths fade"],
+                "lines": []
+            }
+        ]
+    }
+}

@@ -68,28 +68,6 @@ export default function RecipePage({ recipe }: { recipe: Recipe }) {
                                 ) : (
                                     <RecipePicture recipe={recipe} />
                                 )}
-                                {recipe.video && (
-                                    <p
-                                        className="mt-3 text-xs text-[#7D7068]"
-                                        data-test="recipe-music-credit"
-                                    >
-                                        Music: “Daily Beetle” by{' '}
-                                        <a
-                                            href="https://incompetech.com"
-                                            className="underline-offset-2 hover:text-[#B3A69C] hover:underline"
-                                        >
-                                            Kevin MacLeod
-                                        </a>
-                                        , under{' '}
-                                        <a
-                                            href="https://creativecommons.org/licenses/by/4.0/"
-                                            className="underline-offset-2 hover:text-[#B3A69C] hover:underline"
-                                        >
-                                            CC BY 4.0
-                                        </a>
-                                        .
-                                    </p>
-                                )}
                             </div>
                         </div>
                     </section>

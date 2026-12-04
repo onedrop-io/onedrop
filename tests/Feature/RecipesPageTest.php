@@ -6,6 +6,7 @@ use App\Marketing\Recipes;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function recipeForTest(string $slug = 'test-recipe-xyz'): Recipe
@@ -146,6 +147,48 @@ test('publishing uploads each rendered file under a name from its contents, and 
             && $request->body() === 'video');
     } finally {
         File::delete([$manifest, "{$rendered}/test-recipe-xyz.mp4", "{$rendered}/test-recipe-xyz.jpg", "{$rendered}/test-recipe-xyz-card.jpg"]);
+    }
+})->group('VIDEO-001');
+
+test('videos:music makes a video\'s track from its styles and lyrics, asking again while ElevenLabs is busy', function () {
+    Sleep::fake();
+    config(['services.elevenlabs.api_key' => 'el-key']);
+    $path = resource_path('videos/music/run-it-on-your-computer.mp3');
+    $original = File::get($path);
+    Http::fakeSequence('api.elevenlabs.io/*')
+        ->push(['detail' => ['code' => 'system_busy']], 429)
+        ->push('the-track', 200, ['Content-Type' => 'audio/mpeg']);
+
+    try {
+        $this->artisan('videos:music', ['names' => ['run-it-on-your-computer']])->assertSuccessful();
+
+        expect(File::get($path))->toBe('the-track');
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request->hasHeader('xi-api-key', 'el-key')
+            && $request['model_id'] === 'music_v1'
+            && $request['composition_plan']['sections'][1]['lines'][0] === 'OneDrop on the desktop, right on my machine,'
+            && array_sum(array_column($request['composition_plan']['sections'], 'duration_ms')) === 39000);
+    } finally {
+        File::put($path, $original);
+    }
+})->group('VIDEO-001');
+
+test('videos:music needs an ElevenLabs key and a track for the video', function () {
+    config(['services.elevenlabs.api_key' => null]);
+    $this->artisan('videos:music')->assertFailed();
+
+    config(['services.elevenlabs.api_key' => 'el-key']);
+    Http::fake();
+    $this->artisan('videos:music', ['names' => ['no-such-video']])->assertFailed();
+    Http::assertNothingSent();
+})->group('VIDEO-001');
+
+test('every recipe\'s video has its own track', function () {
+    $tracks = json_decode(File::get(resource_path('videos/music/tracks.json')), true);
+
+    foreach (app(Recipes::class)->all() as $recipe) {
+        expect($tracks)->toHaveKey($recipe->slug)
+            ->and(resource_path("videos/music/{$recipe->slug}.mp3"))->toBeFile();
     }
 })->group('VIDEO-001');
 

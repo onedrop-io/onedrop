@@ -94,6 +94,10 @@
             "Composer\\Config::disableProcessTimeout",
             "docker run --rm -v \"$PWD\":/repo -w /repo --entrypoint node ${SANDBOX_DOCKER_IMAGE:-onedrop-sandbox:latest} resources/videos/render.mjs"
         ],
+        "videos:music": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan videos:music --ansi"
+        ],
         "videos:publish": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan videos:publish --ansi"

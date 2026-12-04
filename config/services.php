@@ -156,6 +156,10 @@ return [
 
     // The marketing videos and their pictures (VIDEO-001): an R2 bucket on the hosting Cloudflare account, served at
     // its public address. `composer videos:publish` uploads to it with CLOUDFLARE_API_TOKEN; the site only reads.
+    'elevenlabs' => [
+        'api_key' => env('ELEVENLABS_API_KEY'),
+    ],
+
     'marketing_media' => [
         'url' => env('MARKETING_MEDIA_URL', 'https://media.onedrop.io'),
         'bucket' => env('MARKETING_MEDIA_BUCKET', 'onedrop-media'),

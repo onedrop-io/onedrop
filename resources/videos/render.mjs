@@ -66,11 +66,20 @@ async function render(name) {
     const dir = join(RECORDINGS, name);
     const film = JSON.parse(readFileSync(join(dir, 'film.json'), 'utf8'));
     copyFonts(dir);
-    // The music under every video (VIDEO-001): see resources/videos/music/CREDITS.md for its licence.
-    copyFileSync(
-        join(ROOT, 'resources/videos/music', film.music ?? 'daily-beetle.mp3'),
-        join(dir, 'music.mp3'),
+    // Each video's own track (VIDEO-001), made by `composer videos:music`: see resources/videos/music/CREDITS.md.
+    const music = join(
+        ROOT,
+        'resources/videos/music',
+        film.music ?? `${name}.mp3`,
     );
+
+    if (!existsSync(music)) {
+        throw new Error(
+            `${name}: no music at ${music}. Add its track to resources/videos/music/tracks.json and run composer videos:music ${name}.`,
+        );
+    }
+
+    copyFileSync(music, join(dir, 'music.mp3'));
     mkdirSync(OUT, { recursive: true });
 
     console.log(`${name}: bundling…`);
