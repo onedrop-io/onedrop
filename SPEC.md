@@ -2140,6 +2140,13 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Recordings should not contain what people type into fields, or the bodies of requests and responses, or auth headers.
 - With `LOGROCKET_PROXY_URL` set, LogRocket's script and uploads should go through that address on our own domain (the `edge.onedrop.io` Worker), so ad blockers that block LogRocket's domains don't stop recordings.
 
+## ADMIN-009: Error reporting (hosted install)
+
+- The hosted install should report server errors and logs to Sentry when `SENTRY_LARAVEL_DSN` is set, and browser errors and page-load traces when `SENTRY_FRONTEND_DSN` is set.
+- Installs without those DSNs (every self-hosted install, and the published images) should never send Sentry anything, and browsers should never download Sentry's library.
+- Reports should carry the signed-in user's id only, never their name, email, cookies or request bodies.
+- Production browser errors should show readable stack traces: the hosted build uploads its source maps to Sentry and doesn't publish them.
+
 ## SKILL-001: Agent Skills in Tools
 
 - User should see an Agent Skills section under Tools listing the skills they can use in this project: their own, the ones others shared, and the project's own skills.

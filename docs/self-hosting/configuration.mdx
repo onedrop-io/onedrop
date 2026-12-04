@@ -148,6 +148,18 @@ Recordings leave out what people type into fields, request and response bodies, 
 
 To keep ad blockers from stopping recordings, set `LOGROCKET_PROXY_URL` to a proxy on your own domain. Then LogRocket's script loads from `<proxy>/r.js` and its uploads go to `<proxy>/i` and `<proxy>/s`. `infra/cloudflare/session-proxy` is a Cloudflare Worker that does this; the hosted install runs it at `https://edge.onedrop.io`. Deploy it with `npx wrangler deploy --config infra/cloudflare/session-proxy/wrangler.toml` after changing its route to your own name.
 
+## Error reporting
+
+| Variable              | Default | Description |
+| --------------------- | ------- | ----------- |
+| `SENTRY_LARAVEL_DSN`  | empty   | A [Sentry](https://sentry.io) DSN for server errors and logs. Leave it empty when self-hosting: then nothing is sent. |
+| `SENTRY_FRONTEND_DSN` | empty   | A Sentry DSN for browser errors and page-load traces. When empty, browsers never load Sentry. |
+| `SENTRY_TRACES_SAMPLE_RATE` | `1.0`, or `0.1` when `APP_ENV=production` | The share of requests traced, server and browser. |
+| `SENTRY_RELEASE`      | empty   | A release name (such as the commit) to tag reports with. |
+| `SENTRY_AUTH_TOKEN`   | empty   | Set at build time to upload source maps to Sentry, so browser stack traces are readable. The maps are deleted from `public/build` after the upload. `SENTRY_ORG` and `SENTRY_FRONTEND_PROJECT` name where they go. |
+
+Reports carry the signed-in user's id, not their name or email. To send logs too, add `sentry_logs` to `LOG_STACK` (for example `LOG_STACK=single,sentry_logs`); `SENTRY_LOG_LEVEL` sets the lowest level sent.
+
 ## Link previews
 
 Links to your install show a preview card in Slack, Facebook, X, and other apps. The tags live in `resources/views/app.blade.php` and point to `public/images/og.png`. The image URL is built from the request, so serve the app over HTTPS behind a trusted proxy (the server install's Caddy setup already does this).

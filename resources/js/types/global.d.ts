@@ -35,6 +35,13 @@ declare module '@inertiajs/core' {
             exposeSource: boolean;
             /** LogRocket session recording (ADMIN-008); null unless the install sets `LOGROCKET_APP_ID`. */
             logRocket: { appId: string; proxyUrl: string | null } | null;
+            /** Sentry browser error reporting (ADMIN-009); null unless the install sets `SENTRY_FRONTEND_DSN`. */
+            sentry: {
+                dsn: string;
+                environment: string;
+                release: string | null;
+                tracesSampleRate: number;
+            } | null;
             /** The admin signed in as this user (USR-003); null when nobody is impersonating. */
             impersonator: { id: number; name: string } | null;
             sidebarOpen: boolean;

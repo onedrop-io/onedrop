@@ -1,11 +1,19 @@
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import babel from '@rolldown/plugin-babel';
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+
+/**
+ * Source maps go to Sentry (ADMIN-009) only when the build has a Sentry auth token, which only the hosted install's
+ * build sets. They're deleted after the upload, so the published build never serves them. Every other build, self-hosted
+ * or the published images, makes no source maps and sends nothing.
+ */
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
@@ -30,7 +38,22 @@ export default defineConfig({
         wayfinder({
             formVariants: true,
         }),
+        // Last, so it sees the final bundles.
+        sentryAuthToken &&
+            sentryVitePlugin({
+                org: process.env.SENTRY_ORG ?? 'newnewmedia',
+                project:
+                    process.env.SENTRY_FRONTEND_PROJECT ?? 'onedrop-frontend',
+                authToken: sentryAuthToken,
+                sourcemaps: {
+                    filesToDeleteAfterUpload: ['public/build/**/*.map'],
+                },
+                telemetry: false,
+            }),
     ]),
+    build: {
+        sourcemap: sentryAuthToken ? 'hidden' : false,
+    },
     server: {
         watch: {
             ignored: [

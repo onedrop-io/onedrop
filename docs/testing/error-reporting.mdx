@@ -1,0 +1,19 @@
+---
+title: 'Error reporting'
+description: 'Manual tests for Sentry error reporting, which the test suite turns off.'
+noindex: true
+---
+
+The Pest suite runs with both Sentry DSNs set to null, so it can only check the settings a page carries. These checks send real events to the `newnewmedia` org's `onedrop-server` and `onedrop-frontend` projects. The [Sentry CLI](https://cli.sentry.dev) (`sentry issue list`) shows what arrived.
+
+## ADMIN-009: Error reporting
+
+Set `SENTRY_LARAVEL_DSN` and `SENTRY_FRONTEND_DSN` in `.env` (from `sentry dsn list newnewmedia/onedrop-server` and `…/onedrop-frontend`).
+
+- [ ] A route that throws (add one for the test, then remove it) shows up in `onedrop-server` within a minute, with environment `local` and a readable frame in `routes/web.php`.
+- [ ] Throwing an error in the browser console's page context (`setTimeout(() => { throw new Error('test') })`) shows up in `onedrop-frontend`.
+- [ ] Signed in, the browser event's user is the id only: no name or email.
+- [ ] With both DSNs empty, no request goes to `*.sentry.io` from the browser (Network tab), and no `sentry-*.js` chunk loads.
+- [ ] `npm run build` without `SENTRY_AUTH_TOKEN` leaves no `.map` files in `public/build/assets`.
+- [ ] `SENTRY_AUTH_TOKEN=… npm run build` uploads source maps (the build says so) and leaves no `.map` files behind; a production browser error then shows original file names and lines.
+- [ ] On the hosted install, a server error shows up in `onedrop-server` with environment `production`, and logs at info and above appear under **Logs**.

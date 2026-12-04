@@ -184,7 +184,8 @@
                             "testing/domains",
                             "testing/sign-in",
                             "testing/desktop",
-                            "testing/computers"
+                            "testing/computers",
+                            "testing/error-reporting"
                         ]
                     }
                 ]

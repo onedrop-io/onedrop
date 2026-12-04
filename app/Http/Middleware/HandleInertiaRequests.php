@@ -78,6 +78,13 @@ class HandleInertiaRequests extends Middleware
                 'appId' => config('services.logrocket.app_id'),
                 'proxyUrl' => config('services.logrocket.proxy_url') ? rtrim(config('services.logrocket.proxy_url'), '/') : null,
             ] : null,
+            // Browser error reporting (ADMIN-009), only where the install sets a DSN.
+            'sentry' => config('services.sentry_frontend.dsn') ? [
+                'dsn' => config('services.sentry_frontend.dsn'),
+                'environment' => config('sentry.environment') ?? app()->environment(),
+                'release' => config('sentry.release'),
+                'tracesSampleRate' => (float) config('sentry.traces_sample_rate'),
+            ] : null,
             'impersonator' => fn () => $request->user() && $request->session()->has(Impersonation::SESSION_KEY)
                 ? Impersonation::current()?->admin?->only('id', 'name')
                 : null,

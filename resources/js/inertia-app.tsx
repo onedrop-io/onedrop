@@ -7,6 +7,7 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import OnboardingLayout from '@/layouts/onboarding-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { reportErrors } from '@/lib/error-reporting';
 import {
     preserveStateOnSamePageOnly,
     trackCurrentComponent,
@@ -110,4 +111,5 @@ export function startApp(
     markUnseenReloads();
     trackCurrentComponent();
     recordSessions();
+    reportErrors();
 }

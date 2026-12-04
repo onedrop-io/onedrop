@@ -58,5 +58,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="SENTRY_LARAVEL_DSN" value="null"/>
+        <env name="SENTRY_FRONTEND_DSN" value="null"/>
     </php>
 </phpunit>

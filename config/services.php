@@ -139,6 +139,11 @@ return [
         'proxy_url' => env('LOGROCKET_PROXY_URL'),
     ],
 
+    // Browser error reporting on the hosted install (ADMIN-009). The server's DSN is SENTRY_LARAVEL_DSN, in config/sentry.php.
+    'sentry_frontend' => [
+        'dsn' => env('SENTRY_FRONTEND_DSN'),
+    ],
+
     // The public skills directory that Tools → Agent Skills → Browse searches (SKILL-005).
     'skills_sh' => [
         'url' => env('SKILLS_SH_URL', 'https://skills.sh'),
