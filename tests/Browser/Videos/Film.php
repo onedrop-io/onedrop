@@ -61,7 +61,8 @@ final class Film
 
     /**
      * Start a scene with its caption and its step's one-word name (the video's progress bar): 'browser' shows the
-     * page in a browser window, 'phone' in a phone, with $address in its bar.
+     * page in a browser window, 'phone' in a phone, with $address in its bar, and 'app' in a desktop app's window
+     * (the desktop app, or another app on the computer), with $address as its title.
      */
     public function scene(string $caption, string $step, string $kind = 'browser', ?string $address = null): self
     {

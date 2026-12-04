@@ -37,6 +37,7 @@ abstract class Scenario
             new PotluckSignup,
             new Cookbook,
             new ShiftPlanner,
+            new DeskBooking,
         ];
     }
 

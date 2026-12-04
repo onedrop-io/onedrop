@@ -21,22 +21,23 @@ php artisan scenario:load                 # add all of them
 
 Each scenario is one project of the dev user's, found by its name, so loading it again changes nothing (`apps` adds a few more around it, since the Apps page needs several). Delete the project to load a fresh copy. The command only runs in `local` and `testing` environments.
 
-| Scenario         | Project         | What it shows                                                                          |
-| ---------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `chat`           | Time Tracker    | The agent's first run: thinking, edits, a passing test run, reply                      |
-| `tasks`          | Recipe Box      | Tasks to do, in progress, waiting for review and done                                  |
-| `usage`          | Habit Tracker   | A month of AI usage on Claude Code and OpenCode, and sandbox time                      |
-| `failed-sandbox` | Weather Station | A sandbox that didn't start, with the error and **Try again**                          |
-| `tested`         | Plant Pal       | Requirements with their tests, test recordings and a demo video                        |
-| `tools`          | Plant Shop      | A published shop, for its Tools: users, secrets, flags, storage, ports, Docker Compose |
-| `github`         | Hiking Log      | A GitHub repository, pull requests and the agent's uncommitted changes                 |
-| `skills`         | Support Inbox   | Your skills, Sam's shared ones and a project skill, some turned on                     |
-| `bakery`         | Corner Bakery   | A public app on its own domains, with a share page                                     |
-| `hosted`         | Book Club       | An app on Hosting, with earlier deploys and changes waiting to go out                  |
-| `apps`           | Team Directory  | Six published apps from you and Sam: featured, pinned and in groups                    |
-| `potluck`        | Potluck Sign-up | The first recipe's app: built from one sentence and published publicly                |
-| `cookbook`       | Cookbook        | The second recipe's app: imported from GitHub, changed, and hosted on Vercel          |
-| `shifts`         | Shift Planner   | The third recipe's start: three cards to do, ready to run side by side               |
+| Scenario         | Project         | What it shows                                                                             |
+| ---------------- | --------------- | ----------------------------------------------------------------------------------------- |
+| `chat`           | Time Tracker    | The agent's first run: thinking, edits, a passing test run, reply                         |
+| `tasks`          | Recipe Box      | Tasks to do, in progress, waiting for review and done                                     |
+| `usage`          | Habit Tracker   | A month of AI usage on Claude Code and OpenCode, and sandbox time                         |
+| `failed-sandbox` | Weather Station | A sandbox that didn't start, with the error and **Try again**                             |
+| `tested`         | Plant Pal       | Requirements with their tests, test recordings and a demo video                           |
+| `tools`          | Plant Shop      | A published shop, for its Tools: users, secrets, flags, storage, ports, Docker Compose    |
+| `github`         | Hiking Log      | A GitHub repository, pull requests and the agent's uncommitted changes                    |
+| `skills`         | Support Inbox   | Your skills, Sam's shared ones and a project skill, some turned on                        |
+| `bakery`         | Corner Bakery   | A public app on its own domains, with a share page                                        |
+| `hosted`         | Book Club       | An app on Hosting, with earlier deploys and changes waiting to go out                     |
+| `apps`           | Team Directory  | Six published apps from you and Sam: featured, pinned and in groups                       |
+| `potluck`        | Potluck Sign-up | The first recipe's app: built from one sentence and published publicly                    |
+| `cookbook`       | Cookbook        | The second recipe's app: imported from GitHub, changed, and hosted on Vercel              |
+| `shifts`         | Shift Planner   | The third recipe's start: three cards to do, ready to run side by side                    |
+| `desks`          | Desk Booking    | The fourth recipe's app: a desk-booking app with Postgres, ready to move to your computer |
 
 Locally, projects get a real sandbox when you open them. Scenarios only add a sandbox themselves in tests, where sandboxes are faked; the failed one is on your install's own provider, so **Try again** starts a real one.
 

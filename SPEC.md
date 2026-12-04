@@ -1064,6 +1064,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told that a task made from a pull request also gets a preview link anyone can open (GIT-027).
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001).
 
+## RECIPE-005: Recipe: run it on your computer, with OneDrop Desktop
+
+- Visitor should see, in plain words, how the desktop app moves a project into their own computer's Docker and what that gives them: open the project in the desktop app (DESK-001, DESK-002), click Run it on this computer in Tools → This computer (DESK-006, DESK-010), reach its database at localhost and open it in their editor (DESK-007, DESK-008), and reach their network directly (DESK-009), at no cost to run.
+- Visitor should be told it works while the app is open, that the AI still uses their plan or AI credits, and that a project can reach their network from the cloud too.
+- Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), with the app in a desktop window rather than a browser.
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
@@ -2494,7 +2500,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each scenario should build the same thing every time it's loaded: times relative to now, no random values.
 - With a real sandbox provider, scenarios should leave the sandbox to the app (made when the project is opened); with the fake provider they should add a running one.
 - `scenario:load` should refuse to run outside local and testing, and say so for a name it doesn't know.
-- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel), `shifts` (the third recipe's start: three cards to do on a board).
+- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel), `shifts` (the third recipe's start: three cards to do on a board), `desks` (the fourth recipe's app, with Postgres, ready to move to your computer).
 
 ## FIXTURE-002: Screenshots for the docs from the scenarios
 

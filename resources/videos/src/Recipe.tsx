@@ -61,7 +61,8 @@ type Address = { t: number; address: string };
 export type Scene = {
     caption: string;
     step: string;
-    kind: 'browser' | 'phone';
+    /** 'app' is a desktop app's window: no address bar, its title (the scene's address) instead. */
+    kind: 'browser' | 'phone' | 'app';
     durationMs: number;
     frames: Frame[];
     mouse: Mouse[];
@@ -645,24 +646,37 @@ function BrowserScene({ scene, index }: { scene: Scene; index: number }) {
                             }}
                         />
                     ))}
-                    <div
-                        style={{
-                            margin: '0 auto',
-                            width: 560,
-                            height: 30,
-                            borderRadius: 9,
-                            background: 'rgba(255,255,255,0.07)',
-                            color: 'rgba(245,239,234,0.75)',
-                            fontSize: 17,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 8,
-                        }}
-                    >
-                        <Lock />
-                        {address}
-                    </div>
+                    {scene.kind === 'app' ? (
+                        <div
+                            style={{
+                                margin: '0 auto',
+                                color: 'rgba(245,239,234,0.8)',
+                                fontSize: 18,
+                                fontWeight: 600,
+                            }}
+                        >
+                            {address}
+                        </div>
+                    ) : (
+                        <div
+                            style={{
+                                margin: '0 auto',
+                                width: 560,
+                                height: 30,
+                                borderRadius: 9,
+                                background: 'rgba(255,255,255,0.07)',
+                                color: 'rgba(245,239,234,0.75)',
+                                fontSize: 17,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 8,
+                            }}
+                        >
+                            <Lock />
+                            {address}
+                        </div>
+                    )}
                     <div style={{ width: 57 }} />
                 </div>
                 <div

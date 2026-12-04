@@ -72,6 +72,16 @@ test('the third recipe gives every task its own copy of the app at its own addre
             ->where('recipe.steps.3.title', 'Ship the one you like'));
 })->group('RECIPE-004');
 
+test('the fourth recipe moves a project to your computer with the desktop app', function () {
+    $this->get(route('recipes.show', 'run-it-on-your-computer'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.level', 'Advanced')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.1.title', 'Run it on this computer')
+            ->where('recipe.needs.1', 'Docker on your computer: Docker Desktop, OrbStack, Colima or Docker Engine'));
+})->group('RECIPE-005');
+
 test('logged-in users see a recipe with their account', function () {
     $user = User::factory()->create();
 

@@ -9,6 +9,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DevUserSeeder;
 use Database\Seeders\Scenarios\ChatHistory;
 use Database\Seeders\Scenarios\Cookbook;
+use Database\Seeders\Scenarios\DeskBooking;
 use Database\Seeders\Scenarios\FailedSandbox;
 use Database\Seeders\Scenarios\PotluckSignup;
 use Database\Seeders\Scenarios\Scenario;
@@ -67,6 +68,10 @@ test('the scenarios hold what they say', function () {
     expect($shifts->tasks()->orderBy('position')->pluck('title')->all())->toBe(array_column(ShiftPlanner::TASKS, 0))
         ->and($shifts->tasks()->where('stage', '!=', 'todo')->exists())->toBeFalse()
         ->and(ShiftPlanner::run(2)[2][1])->toBe(ShiftPlanner::TASKS[2][3]);
+
+    $desks = (new DeskBooking)->load($dev);
+    expect($desks->device_id)->toBeNull()
+        ->and($desks->messages()->where('role', 'assistant')->value('content'))->toBe(DeskBooking::REPLY);
 })->group('FIXTURE-001');
 
 test('a scenario builds the same thing every time', function () {

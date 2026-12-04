@@ -109,6 +109,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-005, recorded by tests/Browser/Videos/RunOnYourComputerTest.php.
+            new Recipe(
+                slug: 'run-it-on-your-computer',
+                title: 'Run it on your computer, with OneDrop Desktop',
+                summary: 'Move a project into your own computer’s Docker with one click. Its database on localhost, your editor, your network, and nothing to pay to run it.',
+                level: 'Advanced',
+                time: 'About 10 minutes',
+                description: 'OneDrop runs your projects in the cloud, but some work belongs on your own computer: a database you want to open in your own tools, a server only your network can reach, or a project you’d rather not pay to run. The OneDrop desktop app moves a project into your computer’s Docker with one click, files and tasks included. The agent, the preview and the Shell work as before, and teammates still open the preview through OneDrop.',
+                needs: [
+                    'The OneDrop desktop app, for macOS, Windows or Linux',
+                    'Docker on your computer: Docker Desktop, OrbStack, Colima or Docker Engine',
+                    'A project in OneDrop that you own',
+                ],
+                steps: [
+                    [
+                        'title' => 'Open the project in the desktop app',
+                        'body' => 'Install the OneDrop desktop app and sign in with your browser. Your projects are all there, the same as on the web.',
+                    ],
+                    [
+                        'title' => 'Run it on this computer',
+                        'body' => 'Open Tools, then This computer, and click Run it on this computer. The app checks for Docker, downloads the sandbox image the first time, and moves the project over with its files and tasks.',
+                    ],
+                    [
+                        'title' => 'Use it with your own tools',
+                        'body' => 'Under Ports on this computer, click Postgres (or any port) to reach it at localhost, then open it in TablePlus, DBeaver or psql. Click Open in VS Code or Cursor to edit its files directly.',
+                    ],
+                    [
+                        'title' => 'Reach your network',
+                        'body' => 'On your computer, the project reaches whatever your computer can: an intranet, a database behind your VPN, a service on your own localhost. It works while the app is open, sleeps when you’re not using it, and costs nothing to run. Move it back to the cloud whenever you like.',
+                    ],
+                ],
+            ),
         ];
     }
 
