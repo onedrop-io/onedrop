@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Desk Booking</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    sans-serif;
+                background: #f4f6f5;
+                color: #17221d;
+            }
+            .wrap {
+                max-width: 1100px;
+                margin: 0 auto;
+                padding: 24px 28px;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            .logo {
+                width: 38px;
+                height: 38px;
+                border-radius: 11px;
+                background: #1f8a5b;
+                color: #fff;
+                display: grid;
+                place-items: center;
+                font-weight: 800;
+            }
+            h1 {
+                margin: 0;
+                font-size: 23px;
+            }
+            .days {
+                margin-left: auto;
+                display: flex;
+                gap: 6px;
+            }
+            .day {
+                padding: 7px 12px;
+                border-radius: 9px;
+                background: #fff;
+                border: 1px solid #dfe5e2;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            .day.on {
+                background: #17221d;
+                border-color: #17221d;
+                color: #fff;
+            }
+            main {
+                margin-top: 20px;
+                display: grid;
+                grid-template-columns: 1fr 260px;
+                gap: 18px;
+            }
+            .floor {
+                background: #fff;
+                border: 1px solid #dfe5e2;
+                border-radius: 16px;
+                padding: 18px;
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+            }
+            .desk {
+                border-radius: 12px;
+                padding: 14px 12px;
+                font-weight: 700;
+                font-size: 15px;
+                background: #e3f5ec;
+                color: #17643f;
+                border: 2px solid transparent;
+            }
+            .desk small {
+                display: block;
+                font-weight: 500;
+                font-size: 12px;
+                margin-top: 3px;
+            }
+            .desk.taken {
+                background: #eef0ef;
+                color: #8a948f;
+            }
+            .desk.mine {
+                border-color: #1f8a5b;
+                background: #c9eedb;
+            }
+            aside {
+                background: #fff;
+                border: 1px solid #dfe5e2;
+                border-radius: 16px;
+                padding: 16px;
+            }
+            aside h2 {
+                margin: 0 0 10px;
+                font-size: 15px;
+            }
+            .booking {
+                padding: 10px 0;
+                border-top: 1px solid #eef0ef;
+                font-size: 14px;
+            }
+            .booking b {
+                display: block;
+            }
+            .btn {
+                margin-top: 12px;
+                width: 100%;
+                border: 0;
+                border-radius: 10px;
+                padding: 10px;
+                background: #1f8a5b;
+                color: #fff;
+                font: 600 14px system-ui;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header>
+                <div class="logo">D</div>
+                <h1>Desk Booking</h1>
+                <div class="days">
+                    <span class="day">Mon 9</span>
+                    <span class="day on">Tue 10</span>
+                    <span class="day">Wed 11</span>
+                    <span class="day">Thu 12</span>
+                    <span class="day">Fri 13</span>
+                </div>
+            </header>
+            <main>
+                <div class="floor">
+                    <div class="desk">A1<small>Free</small></div>
+                    <div class="desk taken">A2<small>Maya</small></div>
+                    <div class="desk mine">A3<small>You</small></div>
+                    <div class="desk">A4<small>Free</small></div>
+                    <div class="desk taken">B1<small>Jonah</small></div>
+                    <div class="desk">B2<small>Free</small></div>
+                    <div class="desk taken">B3<small>Priya</small></div>
+                    <div class="desk">B4<small>Free</small></div>
+                    <div class="desk">C1<small>Free</small></div>
+                    <div class="desk">C2<small>Free</small></div>
+                    <div class="desk taken">C3<small>Leo</small></div>
+                    <div class="desk">C4<small>Free</small></div>
+                </div>
+                <aside>
+                    <h2>Your bookings</h2>
+                    <div class="booking">
+                        <b>Tue 10 · Desk A3</b>By the window
+                    </div>
+                    <div class="booking">
+                        <b>Thu 12 · Desk B2</b>Near the kitchen
+                    </div>
+                    <button class="btn">Book a desk</button>
+                </aside>
+            </main>
+        </div>
+    </body>
+</html>

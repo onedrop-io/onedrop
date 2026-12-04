@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Terminal</title>
+        <style>
+            body {
+                margin: 0;
+                background: #15120f;
+                color: #e9e2da;
+                font:
+                    500 21px/1.55 ui-monospace,
+                    'SF Mono',
+                    Menlo,
+                    monospace;
+            }
+            pre {
+                margin: 0;
+                padding: 34px 40px;
+                white-space: pre-wrap;
+                font: inherit;
+            }
+            .p {
+                color: #ff7a45;
+            }
+            .c {
+                color: #fff;
+                font-weight: 700;
+            }
+            .d {
+                color: #9c928a;
+            }
+            .g {
+                color: #6fd39a;
+            }
+            .cursor {
+                display: inline-block;
+                width: 12px;
+                height: 24px;
+                background: #ffb020;
+                vertical-align: text-bottom;
+            }
+        </style>
+    </head>
+    <body>
+        <pre id="screen"></pre>
+        <script>
+            // The test fills in one line at a time, like typing (window.show(n)).
+            const lines = [
+                '<span class="p">~ $</span> <span class="c">psql postgres://onedrop@localhost:5432/app</span>',
+                '<span class="d">psql (17.2) · connected to localhost:5432</span>',
+                '',
+                '<span class="p">app=#</span> <span class="c">select desk, name, day from bookings order by day limit 4;</span>',
+                ' desk │ name  │    day',
+                '──────┼───────┼────────────',
+                ' A3   │ You   │ 2026-03-10',
+                ' A2   │ Maya  │ 2026-03-10',
+                ' B3   │ Priya │ 2026-03-10',
+                ' B2   │ You   │ 2026-03-12',
+                '<span class="g">(4 rows)</span>',
+                '',
+                '<span class="p">app=#</span> <span class="cursor"></span>',
+            ];
+            window.show = (count) => {
+                document.getElementById('screen').innerHTML = lines
+                    .slice(0, count)
+                    .join('\n');
+            };
+            window.show(1);
+        </script>
+    </body>
+</html>

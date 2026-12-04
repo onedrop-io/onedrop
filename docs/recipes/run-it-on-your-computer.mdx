@@ -1,0 +1,61 @@
+---
+title: 'Run it on your computer, with OneDrop Desktop'
+sidebarTitle: 'Run it on your computer'
+description: "Move a project into your own computer's Docker with one click. Its database on localhost, your editor, your network, and nothing to pay to run it."
+---
+
+OneDrop runs your projects in the cloud, but some work belongs on your own computer: a database you want to open in your own tools, a server only your network can reach, or a project you'd rather not pay to run. The OneDrop desktop app moves a project into your computer's Docker with one click, files and tasks included. The agent, the preview and the Shell work as before, and teammates still open the preview through OneDrop.
+
+<video
+    controls
+    playsInline
+    preload="metadata"
+    className="aspect-video w-full rounded-xl"
+    poster="/images/recipes/run-it-on-your-computer.jpg"
+    src="https://media.onedrop.io/recipes/run-it-on-your-computer-8611f9a737.mp4"
+></video>
+
+<sub>
+    Music: "Daily Beetle" by [Kevin MacLeod](https://incompetech.com), under [CC
+    BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+</sub>
+
+**You need:** the OneDrop desktop app, for macOS, Windows or Linux; Docker on your computer (Docker Desktop, OrbStack, Colima or Docker Engine); and a project in OneDrop that you own. It takes about 10 minutes.
+
+<Steps>
+    <Step title="Open the project in the desktop app">
+        Install the [OneDrop desktop app](/guides/desktop-app) and sign in with
+        your browser. Your projects are all there, the same as on the web.
+    </Step>
+    <Step title="Run it on this computer">
+        Open **Tools**, then **This computer**, and click **Run it on this
+        computer**. The app checks for Docker, downloads the sandbox image the
+        first time, and moves the project over with its files and tasks.
+    </Step>
+    <Step title="Use it with your own tools">
+        Under **Ports on this computer**, click **Postgres** (or any port) to
+        reach it at `localhost`, then open it in TablePlus, DBeaver or `psql`.
+        Click **Open in VS Code** or **Open in Cursor** to edit its files
+        directly.
+    </Step>
+    <Step title="Reach your network">
+        On your computer, the project reaches whatever your computer can: an
+        intranet, a database behind your VPN, a service on your own `localhost`.
+        It works while the app is open, sleeps when you're not using it, and
+        costs nothing to run. Click **Move back to the cloud** whenever you
+        like.
+    </Step>
+</Steps>
+
+<Note>
+    While the desktop app is closed, the project shows *Waiting for your
+    computer* and the agent waits too. Closing the app's window doesn't close
+    it: it keeps running in your menu bar. The AI itself still uses your Claude
+    or ChatGPT plan, or OneDrop's AI credits.
+</Note>
+
+<Tip>
+    Want the project to stay in the cloud but still reach your network? Leave it
+    where it is and list the hosts under **Your network** in **This computer**
+    instead. See [the desktop app](/guides/desktop-app#reach-your-network).
+</Tip>
