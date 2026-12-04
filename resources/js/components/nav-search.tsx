@@ -34,7 +34,7 @@ import { show as shell } from '@/routes/shells';
 type SearchResult = { id: number; name: string; archived: boolean };
 
 /**
- * The sidebar's Search row (opens a dialog that searches all the user's projects) under a full-width New project row,
+ * The sidebar's New project row with a Search button beside it (opens a dialog that searches all the user's projects),
  * then the organization's Apps (APPS-001), the user's own Computer (CMP-001), Drive (DRIVE-001) and Shell (DRIVE-006).
  */
 export function NavSearch() {
@@ -43,13 +43,13 @@ export function NavSearch() {
     const currentUrl = usePage().url;
 
     return (
-        <SidebarGroup className="px-2 pt-px pb-0">
+        <SidebarGroup className="px-2 pt-px pb-3">
             <SidebarMenu>
-                <SidebarMenuItem>
+                <SidebarMenuItem className="flex gap-1 group-data-[collapsible=icon]:flex-col">
                     <SidebarMenuButton
                         asChild
                         tooltip={{ children: 'New project' }}
-                        className="bg-orange-500/10 font-medium text-orange-700 ring-1 ring-orange-500/20 hover:bg-orange-500/15 hover:text-orange-700 active:bg-orange-500/20 active:text-orange-700 dark:text-orange-300 dark:hover:text-orange-300 dark:active:text-orange-300"
+                        className="min-w-0 flex-1 bg-background font-medium shadow-xs ring-1 ring-sidebar-border hover:bg-background/60"
                     >
                         <Link
                             href={home(organization.slug)}
@@ -60,16 +60,15 @@ export function NavSearch() {
                             <span>New project</span>
                         </Link>
                     </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
                     <SidebarMenuButton
                         onClick={() => setOpen(true)}
-                        tooltip={{ children: 'Search' }}
-                        className="bg-background text-muted-foreground shadow-xs ring-1 ring-sidebar-border hover:bg-background/60"
+                        tooltip={{ children: 'Search projects' }}
+                        aria-label="Search projects"
+                        title="Search projects"
+                        className="w-8 shrink-0 justify-center bg-background text-muted-foreground shadow-xs ring-1 ring-sidebar-border hover:bg-background/60"
                         data-test="sidebar-search"
                     >
                         <Search />
-                        <span>Search</span>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>

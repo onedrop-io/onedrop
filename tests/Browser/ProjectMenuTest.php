@@ -109,6 +109,9 @@ test('the sidebar searches projects and starts new ones', function () {
     $invoices = Project::factory()->for($this->user)->create(['name' => 'Invoice Tracker', 'read_at' => now(), 'archived_at' => now()]);
 
     $page = visit('/dashboard')
+        // Search is a button on the New project row, not a row of its own.
+        ->assertScript("document.querySelector('[data-test=sidebar-search]').closest('li') === document.querySelector('[data-test=sidebar-new-project]').closest('li')", true)
+        ->assertAttribute('@sidebar-search', 'aria-label', 'Search projects')
         ->click('@sidebar-search')
         ->assertScript('document.activeElement?.dataset.test', 'project-search-input')
         ->fill('@project-search-input', 'invoice')

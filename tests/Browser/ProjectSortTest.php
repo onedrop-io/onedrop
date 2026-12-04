@@ -24,9 +24,13 @@ test('projects can be sorted from the sidebar and dragged into place', function 
 
     $page = visit('/dashboard')
         ->assertScript($names, 'Todo App,Blog')
+        ->assertSeeIn('[data-sidebar="group-label"]', 'Projects')
+        ->assertDontSeeIn('[data-sidebar="sidebar"]', 'Recent')
+        ->assertAttribute('@sidebar-sort', 'title', 'Sort: Last updated')
         ->click('@sidebar-sort')
         ->click('@sidebar-sort-created')
-        ->assertScript($names, 'Blog,Todo App');
+        ->assertScript($names, 'Blog,Todo App')
+        ->assertAttribute('@sidebar-sort', 'title', 'Sort: Created');
 
     expect($this->user->fresh()->project_sort)->toBe(ProjectSort::Created);
 

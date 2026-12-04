@@ -4,7 +4,6 @@ import {
     ArrowUpDown,
     ChevronRight,
     CircleDot,
-    Clock,
     Folder,
     Pin,
     Plus,
@@ -169,7 +168,6 @@ function useRefreshWhenSeen(
 export function NavProjects({ projects }: { projects: SidebarProjects }) {
     const [showArchived, setShowArchived] = useState(false);
     const organization = useOrganization();
-    const manual = projects.sort === 'manual';
     // Dropping a project saves the list's new order and sorts by it from now on (PRJ-010).
     const reorder = (ids: number[], done: () => void) =>
         router.put(
@@ -194,8 +192,8 @@ export function NavProjects({ projects }: { projects: SidebarProjects }) {
                 action={projects.recent.length === 0 ? sortMenu : undefined}
             />
             <ProjectGroup
-                label={manual ? 'Projects' : 'Recent'}
-                icon={manual ? Folder : Clock}
+                label="Projects"
+                icon={Folder}
                 projects={projects.recent}
                 onReorder={reorder}
                 action={sortMenu}
@@ -283,7 +281,7 @@ function SortMenu({ sort }: { sort: ProjectSort }) {
                 <SidebarGroupAction
                     className="top-1.5 right-3"
                     aria-label="Sort projects"
-                    title="Sort projects"
+                    title={`Sort: ${SORTS.find((option) => option.value === sort)?.label}`}
                     data-test="sidebar-sort"
                 >
                     <ArrowUpDown />

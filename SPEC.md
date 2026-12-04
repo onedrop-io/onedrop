@@ -267,7 +267,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## PRJ-003: Project menu in the sidebar
 
 - User should be able to open a "⋮" menu on any project in the sidebar, and press the letter shown next to an action to run it while the menu is open.
-- User should be able to pin and unpin a project (P); pinned projects are listed under "Pinned" above "Recent".
+- User should be able to pin and unpin a project (P); pinned projects are listed under "Pinned" above "Projects".
 - User should see a project as unread (dot, bold name) when the agent has replied since they last opened it, and be able to mark it unread or read (U). Marking the open project unread takes them to the new-project page.
 - User should be able to rename a project (R) in a dialog with the name focused; an empty name shows an error.
 - User should be able to regenerate a project's title: the project's AI reads the chat and suggests a short title, in the background, with a spinner in the sidebar until it's ready. If the AI can't be asked (sandbox not running, no usable AI), the name stays as it was.
@@ -278,7 +278,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Background work still queued for a deleted project (or its tasks and sandboxes) should be dropped quietly, not run or recorded as failed jobs.
 - User should still land on the next page when its code can't be fetched (a new build was deployed, or the dev server restarted): the app loads that page in full instead of staying on the old one, so deleting the open project never leaves them on its "not found" address.
 - A deleted project's sandbox is removed from the provider it was created on, even if the configured provider has changed since.
-- Renaming, regenerating the title, pinning, marking, and archiving should not change a project's place in "Recent".
+- Renaming, regenerating the title, pinning, marking, and archiving should not change a project's place in the sidebar's "Projects" list.
 - Admins opening someone's project should not mark it read for its owner.
 - User should not be able to change or delete someone else's project.
 
@@ -305,11 +305,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## PRJ-005: Search projects from the sidebar
 
-- User should see a full-width "New project" row tinted orange (pencil icon) at the top of the sidebar, with a "Search" row under it.
-- User should be able to click Search to open a dialog, type part of a project's name, and see their matching projects (archived ones included), most recently updated first.
+- User should see a raised "New project" row (pencil icon) at the top of the sidebar, in the theme's own colors like the search button beside it, filling it but for a small search button (magnifier, "Search projects") at its end; collapsed to icons, the search button sits under it.
+- User should see a little space between the sidebar's links (Apps, Computer, Drive, Shell) and its project lists.
+- User should be able to click the search button to open a dialog, type part of a project's name, and see their matching projects (archived ones included), most recently updated first.
 - User should be able to pick a result with the arrow keys and Enter, or click it, to open the project.
 - User should only find their own projects.
-- User should see icons beside the "Pinned", "Recent", and "Archived" headings.
+- User should see icons beside the "Pinned", "Projects", and "Archived" headings.
 
 ## PRJ-006: See what each project is doing from the sidebar
 
@@ -368,10 +369,10 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## PRJ-010: Sort the sidebar's projects
 
-- User should be able to sort their pinned and recent projects by "Last updated" (the default), "Created", or "Manual" from a sort menu next to the "Recent" heading (or "Pinned" when there are no recent ones).
+- User should be able to sort their pinned and recent projects by "Last updated" (the default), "Created", or "Manual" from a sort menu next to the "Projects" heading (or "Pinned" when there are no unpinned ones); hovering the sort button says the current sort ("Sort: Last updated").
 - User should be able to drag a pinned or recent project up or down to reorder it; dropping it switches the sort to "Manual" and keeps the new order.
 - User should see projects they haven't placed yet (new ones) at the top of a manual order.
-- Under "Manual", the "Recent" heading should read "Projects", since the list isn't by date anymore.
+- User should see the unpinned projects under "Projects" whatever the sort, never "Recent".
 - The sort and the order should be remembered on their account, across devices.
 - User should not be able to reorder someone else's projects.
 
