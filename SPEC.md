@@ -306,7 +306,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## PRJ-005: Search projects from the sidebar
 
 - User should see a raised "New project" row (pencil icon) at the top of the sidebar, in the theme's own colors like the search button beside it, filling it but for a small search button (magnifier, "Search projects") at its end; collapsed to icons, the search button sits under it.
-- User should see a little space between the sidebar's links (Apps, Computer, Drive, Shell) and its project lists.
+- User should see only "New project" (with Search) above the project lists, with a little space before them; Apps and their own Computer, Drive and Shell are a quiet row of icons at the bottom of the sidebar, above their account, each named on hover (stacked when the sidebar is collapsed to icons).
 - User should be able to click the search button to open a dialog, type part of a project's name, and see their matching projects (archived ones included), most recently updated first.
 - User should be able to pick a result with the arrow keys and Enter, or click it, to open the project.
 - User should only find their own projects.
@@ -2434,7 +2434,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## CMP-001: Your own computer
 
-- User should see "Computer" in the sidebar, under "New project" and "Search", and open their own computer at `/o/<slug>/computer`.
+- User should see a Computer icon at the bottom of the sidebar, above their account (PRJ-005), and open their own computer at `/o/<slug>/computer`.
 - User should get a computer the first time they open it: a Linux desktop in the page with a dock (Chromium, Files, Terminal), a wallpaper, Documents, Downloads and Drive on the desktop, and Chromium saving downloads to Downloads.
 - User should be able to use the desktop with their mouse and keyboard, copy and paste between it and their own computer, and have it fill the space it's shown in (it resizes with the window).
 - User should keep their computer between visits: files in its Home, Chromium's sign-ins, bookmarks and history, and what was open while it slept.
@@ -2465,7 +2465,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## DRIVE-001: Drive
 
-- User should see "Drive" in the sidebar and open it at `/o/<slug>/drive`.
+- User should see a Drive icon at the bottom of the sidebar, beside Computer (PRJ-005), and open it at `/o/<slug>/drive`.
 - User should see places on the left: My Drive (only theirs), the organization's shared drive (everyone in it), and a drive for each group they're in (its members); organization owners and admins should also see every group's drive.
 - User should be able to browse folders, with a path they can click back through, and see each item's name, size, who changed it last and when.
 - User should be able to upload files and whole folders (button or drag and drop), with progress, create folders, rename, move (drag onto a folder, or Move to…), download a file, download a folder as a zip, and delete.
@@ -2506,7 +2506,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## DRIVE-006: Your own Shell
 
-- User should see "Shell" in the sidebar, under "Drive", and open their own Shell at `/o/<slug>/shell`.
+- User should see a Shell icon at the bottom of the sidebar, beside Drive (PRJ-005), and open their own Shell at `/o/<slug>/shell`.
 - User should get a Shell the first time they open it: a terminal filling the page, in a sandbox of its own, starting in their home folder (`~`).
 - User's home folder (DRIVE-005) should be synced into it, both ways, so what they set up there (Claude Code's sign-in, `gh auth login`, cloud CLIs' credentials, MCP servers, dotfiles) works in every project, task copy and their computer, and what they set up there shows up in the Shell.
 - User should be able to run anything there, as in a project's Shell: the agents (`claude`, `codex`, `opencode`), `ask`, the service CLIs that install on first use, and their Drive at `~/drive` (My Drive, the organization's and their groups').
@@ -2520,7 +2520,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## APPS-001: An Apps page for the organization's apps
 
-- User should see "Apps" in the sidebar and open it at `/o/<slug>/apps`, without having set up an AI.
+- User should see an Apps icon at the bottom of the sidebar, first in the row above their account (PRJ-005), and open it at `/o/<slug>/apps`, without having set up an AI.
 - User should see a tile for every app published in the organization that they can open: published to Your domain or Hosting (private or public), or publicly on Tailscale. A private app on Tailscale, an app waiting for a review, failed or unpublished, and a computer should not be listed.
 - Each tile should show the app's icon (or its initial), name, owner, its groups, whether it's private (the organization) or public, and when it was published.
 - Clicking a tile should open the app at its address (the primary custom domain when there is one) in a new tab.

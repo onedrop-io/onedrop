@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import AppLogo from '@/components/app-logo';
 import { NavDesktopApp } from '@/components/nav-desktop-app';
 import { NavOpenProject } from '@/components/nav-open-project';
+import { NavPersonal } from '@/components/nav-personal';
 import { NavProjects, useSidebarUpdates } from '@/components/nav-projects';
 import { NavSearch } from '@/components/nav-search';
 import { NavUser } from '@/components/nav-user';
@@ -107,6 +108,7 @@ export function AppSidebar() {
 
             <SidebarFooter>
                 <NavDesktopApp />
+                <NavPersonal />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

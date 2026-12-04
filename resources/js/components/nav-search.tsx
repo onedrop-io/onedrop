@@ -1,13 +1,5 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import {
-    Archive,
-    HardDrive,
-    LayoutGrid,
-    Monitor,
-    Search,
-    SquarePen,
-    SquareTerminal,
-} from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { Archive, Search, SquarePen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
@@ -24,23 +16,18 @@ import {
 } from '@/components/ui/sidebar';
 import { jsonRequest } from '@/lib/json-request';
 import { useOrganization } from '@/hooks/use-organization';
-import { index as apps } from '@/routes/apps';
-import { show as computer } from '@/routes/computers';
-import { index as drive } from '@/routes/drive';
 import { home } from '@/routes/organizations';
 import { search, show } from '@/routes/projects';
-import { show as shell } from '@/routes/shells';
 
 type SearchResult = { id: number; name: string; archived: boolean };
 
 /**
- * The sidebar's New project row with a Search button beside it (opens a dialog that searches all the user's projects),
- * then the organization's Apps (APPS-001), the user's own Computer (CMP-001), Drive (DRIVE-001) and Shell (DRIVE-006).
+ * The sidebar's New project row with a Search button beside it (opens a dialog that searches all the user's projects).
+ * Apps, Computer, Drive and Shell sit in the footer (`NavPersonal`).
  */
 export function NavSearch() {
     const [open, setOpen] = useState(false);
     const organization = useOrganization();
-    const currentUrl = usePage().url;
 
     return (
         <SidebarGroup className="px-2 pt-px pb-3">
@@ -69,78 +56,6 @@ export function NavSearch() {
                         data-test="sidebar-search"
                     >
                         <Search />
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        tooltip={{ children: 'Apps' }}
-                        isActive={currentUrl.startsWith(
-                            apps.url(organization.slug),
-                        )}
-                    >
-                        <Link
-                            href={apps(organization.slug)}
-                            prefetch
-                            data-test="sidebar-apps"
-                        >
-                            <LayoutGrid />
-                            <span>Apps</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                {organization.computers && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            tooltip={{ children: 'Computer' }}
-                            isActive={currentUrl.startsWith(
-                                computer.url(organization.slug),
-                            )}
-                        >
-                            <Link
-                                href={computer(organization.slug)}
-                                data-test="sidebar-computer"
-                            >
-                                <Monitor />
-                                <span>Computer</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        tooltip={{ children: 'Drive' }}
-                        isActive={currentUrl.startsWith(
-                            drive.url(organization.slug),
-                        )}
-                    >
-                        <Link
-                            href={drive(organization.slug)}
-                            prefetch
-                            data-test="sidebar-drive"
-                        >
-                            <HardDrive />
-                            <span>Drive</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        tooltip={{ children: 'Shell' }}
-                        isActive={currentUrl.startsWith(
-                            shell.url(organization.slug),
-                        )}
-                    >
-                        <Link
-                            href={shell(organization.slug)}
-                            data-test="sidebar-shell"
-                        >
-                            <SquareTerminal />
-                            <span>Shell</span>
-                        </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>

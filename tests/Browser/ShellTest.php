@@ -13,7 +13,7 @@ beforeEach(function () {
     AgentConnection::factory()->for($this->user)->create();
 });
 
-test('the dev user opens their Shell from the sidebar, under Drive, and sees it start', function () {
+test('the dev user opens their Shell from the foot of the sidebar, beside Drive, and sees it start', function () {
     visit('/login')
         ->fill('email', 'dev@example.com')
         ->fill('password', 'password')
