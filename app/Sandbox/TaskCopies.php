@@ -36,6 +36,60 @@ class TaskCopies
         git diff --name-only "$base" "$incoming"
         SH;
 
+    /**
+     * In a copy of Main about to take another branch: Main's own work goes (uncommitted changes and new files), and
+     * what git ignores (dependencies, databases, settings) stays. Prints Main's commit, then the files that differed
+     * from it, for STALE_DEPENDENCIES.
+     */
+    protected const DISCARD_MAIN_WORK = <<<'SH'
+        cd "${ONEDROP_WORKSPACE:-/workspace}" || exit 1
+        export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"
+        [ -d .git ] || exit 0
+        rm -f .git/index.lock
+        git rev-parse -q --verify HEAD || echo
+        git rev-parse -q --verify HEAD >/dev/null || exit 0
+        git diff --name-only HEAD
+        git ls-files --others --exclude-standard
+        git merge --abort >/dev/null 2>&1
+        git reset -q --hard || exit 1
+        git clean -fdq || true
+        SH;
+
+    /**
+     * After the checkout: a dependency folder whose lockfile changed from Main's (in the new commit, or in Main's
+     * discarded work) was installed for Main's code, so it goes and the app's start script installs it again, as for a
+     * fresh clone. A manifest counts only where there's no lockfile beside it. $1 is Main's commit; the files Main had
+     * changed come in ONEDROP_CHANGED. Prints each folder removed.
+     */
+    protected const STALE_DEPENDENCIES = <<<'SH'
+        cd "${ONEDROP_WORKSPACE:-/workspace}" || exit 1
+        export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"
+        has_lock() { for lock in "$@"; do [ -e "$dir/$lock" ] && return 0; done; return 1; }
+        { printf '%s\n' "$ONEDROP_CHANGED"; [ -n "$1" ] && git diff --name-only "$1" HEAD; } | sort -u | while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            dir=$(dirname "$file")
+            stale=
+            case "$(basename "$file")" in
+                package-lock.json|npm-shrinkwrap.json|yarn.lock|pnpm-lock.yaml|bun.lock|bun.lockb) stale=node_modules ;;
+                package.json) has_lock package-lock.json npm-shrinkwrap.json yarn.lock pnpm-lock.yaml bun.lock bun.lockb || stale=node_modules ;;
+                composer.lock) stale=vendor ;;
+                composer.json) has_lock composer.lock || stale=vendor ;;
+                poetry.lock|uv.lock|Pipfile.lock) stale=.venv ;;
+                pyproject.toml|requirements.txt) has_lock poetry.lock uv.lock Pipfile.lock || stale=.venv ;;
+            esac
+            [ -n "$stale" ] && [ -d "$dir" ] || continue
+            # A workspace's packages each have their own node_modules, all installed from the one lockfile.
+            if [ "$stale" = node_modules ]; then
+                find "$dir" -path "$dir/.git" -prune -o -type d -name node_modules -prune -print
+            else
+                [ -d "$dir/$stale" ] && echo "$dir/$stale"
+            fi
+        done | sort -u | while IFS= read -r folder; do
+            rm -rf "$folder" && echo "${folder#./}"
+        done
+        true
+        SH;
+
     /** How long to wait for Main's sandbox to finish copying itself, in seconds. */
     public const SNAPSHOT_TIMEOUT = 600;
 
@@ -71,9 +125,30 @@ class TaskCopies
     public function fork(Task $task, ?Task $from = null): array
     {
         return $this->held(function () use ($task, $from) {
-            $project = $task->project;
             // Copied from the other task's copy, its files, uncommitted changes and data as they are now.
-            $main = $from !== null ? $this->sourceCopy($from) : $this->mainSandbox($project);
+            $source = $from !== null ? $this->sourceCopy($from) : $this->mainSandbox($task->project);
+
+            return $this->copyFrom($task, $source, function (Sandbox $copy) use ($task): array {
+                $head = trim($this->run($copy, ['/opt/onedrop/fork', 'branch', self::branch($task)]));
+
+                return ['base_commit' => $head ?: null, 'branch' => self::branch($task)];
+            });
+        });
+    }
+
+    /**
+     * A copy of $main's sandbox (its files, dependencies, data and Docker images), with $checkOut putting the task's
+     * code in place before its app starts; $checkOut returns what to record on the task.
+     *
+     * @param  callable(Sandbox): array<string, mixed>  $checkOut
+     * @return list<string> the data services the app's settings point at outside the sandbox
+     *
+     * @throws SandboxException
+     */
+    protected function copyFrom(Task $task, Sandbox $main, callable $checkOut): array
+    {
+        return $this->held(function () use ($task, $main, $checkOut) {
+            $project = $task->project;
             $local = storage_path('framework/task-copy-'.uniqid());
             $copy = null;
             // With signed links, the files go from Main to storage to the copy, never through the platform: a large app
@@ -107,19 +182,11 @@ class TaskCopies
 
                 $this->provider->exec($copy->external_id, ['bash', '-c', SandboxUpdater::USE_IMAGE_SHELL_SETUP]);
                 $this->carryImages($project, $main, $copy);
-                // A pull request's task works on the pull request's own branch, at its newest commit (GIT-014).
-                $branch = $task->isPullRequest()
-                    ? $this->checkOut($task, $copy)
-                    : $this->run($copy, ['/opt/onedrop/fork', 'branch', self::branch($task)]);
+                $attributes = $checkOut($copy);
                 // The app's dev server (.onedrop/dev) and its services came with the files; start them.
                 $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
 
-                $task->update([
-                    'base_commit' => trim($branch) ?: null,
-                    'applied_at' => null,
-                    'branch' => $task->isPullRequest() ? $task->pull_request_branch : self::branch($task),
-                    ...($task->isPullRequest() ? ['pull_request_head_sha' => trim($branch) ?: null] : []),
-                ]);
+                $task->update(['applied_at' => null, ...$attributes]);
 
                 return $this->externalServices($copy);
             } catch (Throwable $e) {
@@ -141,16 +208,45 @@ class TaskCopies
     }
 
     /**
-     * A pull request's task's own sandbox, fresh: the pull request's branch checked out into a new, empty sandbox, then
-     * its app started (.onedrop/dev sets it up, as after an import). Nothing comes from Main, so it's quick whatever
-     * Main holds, and its databases start as the app makes them (GIT-014). Returns the data services the app's settings
-     * point at outside the sandbox.
+     * A pull request's task's own sandbox (GIT-014): a copy of Main, so the app's dependencies, data and images are
+     * already there, with the pull request's branch checked out at its newest commit in place of Main's code
+     * (checkOutOverMain). Without a running Main, a fresh sandbox instead (checkOutFresh). Returns the data services the
+     * app's settings point at outside the sandbox.
      *
      * @return list<string>
      *
      * @throws SandboxException
      */
-    public function checkOutFresh(Task $task): array
+    public function checkOutPullRequest(Task $task): array
+    {
+        return $this->held(function () use ($task) {
+            $main = $this->runningMain($task->project);
+
+            if ($main === null) {
+                return $this->checkOutFresh($task);
+            }
+
+            return $this->copyFrom($task, $main, fn (Sandbox $copy) => $this->checkOutOverMain($copy, function () use ($task, $copy): string {
+                $project = $task->project;
+
+                // The copy fetches it itself from a GitHub App repository, only what Main's history lacks; otherwise the
+                // platform fetches the pull request and hands it over.
+                return $this->remote->fetchesInSandbox($project)
+                    ? $this->remote->checkOutPullRequestInSandbox($project, $copy, (int) $task->pull_request_number, (string) $task->pull_request_branch, (string) $task->pull_request_base)
+                    : trim($this->checkOut($task, $copy));
+            }, fn (string $sha) => ['base_commit' => $sha ?: null, 'branch' => $task->pull_request_branch, 'pull_request_head_sha' => $sha ?: null]));
+        });
+    }
+
+    /**
+     * A pull request's task's own sandbox, fresh: the pull request's branch checked out into a new, empty sandbox, then
+     * its app started (.onedrop/dev sets it up, as after an import), for when Main isn't running to copy (GIT-014).
+     *
+     * @return list<string>
+     *
+     * @throws SandboxException
+     */
+    protected function checkOutFresh(Task $task): array
     {
         return $this->held(function () use ($task) {
             $project = $task->project;
@@ -193,10 +289,11 @@ class TaskCopies
     }
 
     /**
-     * A task's own sandbox, fresh from a branch of the project's remote (TASK-005): the task's chosen branch (or the
-     * remote's default one) checked out into a new, empty sandbox, then its app started (.onedrop/dev sets it up, as
-     * after an import). Nothing comes from Main. The copy works on that branch, or on a branch of its own off it
-     * (workBranch). Returns the data services the app's settings point at outside the sandbox.
+     * A task's own sandbox on a branch of the project's remote (TASK-005): a copy of Main, so the app's dependencies,
+     * data and images are already there, with the task's chosen branch (or the remote's default one) checked out at its
+     * newest commit in place of Main's code (checkOutOverMain). Without a running Main, a fresh sandbox instead. The
+     * copy works on that branch, or on a branch of its own off it (workBranch). Returns the data services the app's
+     * settings point at outside the sandbox.
      *
      * @return list<string>
      *
@@ -206,7 +303,6 @@ class TaskCopies
     {
         return $this->held(function () use ($task) {
             $project = $task->project;
-            $copy = null;
 
             try {
                 $heads = $this->remote->heads($project);
@@ -215,9 +311,54 @@ class TaskCopies
                 if (! in_array($from, $heads['branches'], true)) {
                     throw new GitException(__('The repository has no branch called :branch any more.', ['branch' => $from]));
                 }
+            } catch (GitException $e) {
+                throw new SandboxException($e->getMessage(), previous: $e);
+            }
 
-                $branch = self::workBranch($task, $from, $heads['default']);
+            $branch = self::workBranch($task, $from, $heads['default']);
+            $main = $this->runningMain($project);
 
+            if ($main === null) {
+                return $this->checkOutBranchFresh($task, $from, $branch);
+            }
+
+            return $this->copyFrom($task, $main, fn (Sandbox $copy) => $this->checkOutOverMain($copy, function () use ($project, $copy, $from, $branch): string {
+                if ($this->remote->fetchesInSandbox($project)) {
+                    return $this->remote->checkOutBranchInSandbox($project, $copy, $from, $branch);
+                }
+
+                // A token remote's branch is fetched on the platform and handed over.
+                $local = storage_path('framework/task-bundle-'.uniqid());
+                $dir = '/tmp/onedrop-bundle-'.Str::lower(Str::random(8));
+
+                try {
+                    $this->remote->fetchBranch($project, $from, $local);
+                    $this->provider->copyIn($copy->external_id, $local, $dir);
+
+                    return trim($this->run($copy, ['/opt/onedrop/fork', 'checkout', "{$dir}/pull.bundle", $branch]));
+                } finally {
+                    File::deleteDirectory($local);
+                    $this->clearUp($copy, $dir);
+                }
+            }, fn (string $sha) => ['base_commit' => $sha ?: null, 'start_branch' => $from, 'branch' => $branch]));
+        });
+    }
+
+    /**
+     * A task's own sandbox, fresh from a branch of the remote: $from checked out as $branch into a new, empty sandbox,
+     * then its app started (.onedrop/dev sets it up, as after an import), for when Main isn't running to copy.
+     *
+     * @return list<string>
+     *
+     * @throws SandboxException
+     */
+    protected function checkOutBranchFresh(Task $task, string $from, string $branch): array
+    {
+        return $this->held(function () use ($task, $from, $branch) {
+            $project = $task->project;
+            $copy = null;
+
+            try {
                 CreateSandbox::dispatchSync($project, $task);
                 $copy = $task->sandbox()->firstOrFail();
 
@@ -922,6 +1063,45 @@ class TaskCopies
             File::deleteDirectory($local);
             $this->clearUp($copy, $dir);
         }
+    }
+
+    /**
+     * Main's sandbox to copy for a task on another branch, or null when there's none running (a fresh sandbox then).
+     *
+     * @throws SandboxException
+     */
+    protected function runningMain(Project $project): ?Sandbox
+    {
+        $main = $project->sandbox()->first();
+
+        if ($main?->status !== SandboxStatus::Running || $main->external_id === null) {
+            return null;
+        }
+
+        return $this->mainSandbox($project);
+    }
+
+    /**
+     * In a copy of Main: drop Main's own work, check the task's branch out with $fetch (which returns its commit),
+     * then clear the dependencies its lockfiles no longer match. Returns $attributes for that commit.
+     *
+     * @param  callable(): string  $fetch
+     * @param  callable(string): array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     *
+     * @throws SandboxException|GitException
+     */
+    protected function checkOutOverMain(Sandbox $copy, callable $fetch, callable $attributes): array
+    {
+        $lines = explode("\n", $this->run($copy, ['bash', '-c', self::DISCARD_MAIN_WORK]));
+        $mainCommit = trim(array_shift($lines));
+
+        $sha = $fetch();
+
+        // As root: a dependency folder installed by one of the app's containers belongs to the container's user.
+        $this->provider->exec($copy->external_id, ['bash', '-c', self::STALE_DEPENDENCIES, 'dependencies', $mainCommit], ['ONEDROP_CHANGED' => implode("\n", $lines)], root: true);
+
+        return $attributes($sha);
     }
 
     /**

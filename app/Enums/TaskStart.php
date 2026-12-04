@@ -7,7 +7,7 @@ namespace App\Enums;
  */
 enum TaskStart: string
 {
-    /** A fresh clone of a branch on the project's remote: the code alone, and the app sets itself up. */
+    /** A branch on the project's remote, at its newest commit, in a copy of Main: Main's dependencies, data and images, not its code or uncommitted changes. */
     case Branch = 'branch';
 
     /** A copy of Main's sandbox: its files, uncommitted changes, dependencies and data. */

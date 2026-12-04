@@ -30,7 +30,11 @@ class OrganizationSecrets
     /** The tool files that read the file, which only need bash: copied into a sandbox that doesn't have them yet. */
     public const READERS = ['org-secrets', 'bashrc', 'lazy/docker-credential-onedrop'];
 
-    /** Writes the file only when it changed (an empty one is left out), and says so, for a restart; then points Docker and npm at GITHUB_TOKEN while it has one. */
+    /**
+     * Writes the file only when it changed (an empty one is left out), and says so: "changed" for a restart, or
+     * "token" when only GITHUB_TOKEN's value did (a new sign-in's token, as good as the old one: no restart, GIT-016).
+     * Then points Docker and npm at GITHUB_TOKEN while it has one.
+     */
     protected const WRITE = <<<'SH'
         umask 077
         new="$1.$$"
@@ -38,7 +42,9 @@ class OrganizationSecrets
         if [ ! -s "$new" ] && [ ! -e "$1" ] || cmp -s "$new" "$1"; then
             rm -f "$new"
         else
-            mv -f "$new" "$1" && echo changed || exit 1
+            masked() { sed 's/^GITHUB_TOKEN .*/GITHUB_TOKEN/' "$1"; }
+            if [ -e "$1" ] && [ "$(masked "$new")" = "$(masked "$1")" ]; then what=token; else what=changed; fi
+            mv -f "$new" "$1" && echo "$what" || exit 1
         fi
 
         # GitHub's registries use GITHUB_TOKEN while there is one (GIT-016), and stop when it's gone.
@@ -99,7 +105,8 @@ class OrganizationSecrets
     }
 
     /**
-     * Bring a sandbox's copy up to date, and restart its app when it changed so the app has them too. What each
+     * Bring a sandbox's copy up to date, and restart its app when it changed so the app has them too (not for a new
+     * GITHUB_TOKEN alone: restarting can cost an app minutes of setup, and the old token still works). What each
      * sandbox was last given is remembered, so a sandbox that's up to date (or never had any) isn't asked again.
      *
      * @throws SandboxException

@@ -21,6 +21,7 @@ use App\Sandbox\GitRemote;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\TaskCopies;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 
@@ -112,8 +113,15 @@ test('the start points list the remote\'s branches, default first, with the open
     $this->getJson(route('projects.tasks.start-points', $this->project))->assertOk()->assertJsonPath('error', "GitHub didn't accept the token.");
 })->group('TASK-005');
 
-test('a task started from a branch is a fresh clone of it: on that branch, or its own off the default branch or a busy one', function (?string $picked, ?string $busy, string $expected) {
+test('a task started from a branch is a copy of Main with the branch checked out: on that branch, or its own off the default branch or a busy one', function (?string $picked, ?string $busy, string $expected) {
     Queue::fake([RunAgentTask::class]);
+    $mainCommit = str_repeat('b', 40);
+    $this->provider->execUsing = fn (array $command) => match (true) {
+        $command[0] === 'bash' && ($command[3] ?? null) === 'check' => new ExecResult(0, "done\n"),
+        // Main's commit, then the files Main had changed but not committed.
+        $command[0] === 'bash' && str_contains($command[2] ?? '', 'git clean -fdq') => new ExecResult(0, "{$mainCommit}\nui/pnpm-lock.yaml\n"),
+        default => new ExecResult(0, ''),
+    };
 
     if ($busy !== null) {
         Task::factory()->for($this->project)->create(['branch' => $busy]);
@@ -128,12 +136,25 @@ test('a task started from a branch is a fresh clone of it: on that branch, or it
 
     (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
+    $copy = $task->sandbox()->first();
+    $inCopy = collect($this->provider->executed)->where('id', $copy->external_id)->values();
+    $discard = $inCopy->search(fn (array $exec) => str_contains($exec['command'][2] ?? '', 'git clean -fdq'));
+    $stale = $inCopy->search(fn (array $exec) => ($exec['command'][3] ?? null) === 'dependencies');
+    $restart = $inCopy->search(fn (array $exec) => $exec['command'] === ['/opt/onedrop/restart']);
+
     expect($task->fresh()->only('branch', 'start_branch', 'base_commit'))->toBe(['branch' => $branch, 'start_branch' => $from, 'base_commit' => $this->sha])
-        ->and($task->sandbox()->first()->status)->toBe(SandboxStatus::Running)
-        // Main isn't snapshotted or copied.
-        ->and(collect($this->provider->executed)->where('id', 'main-1'))->toBeEmpty()
+        ->and($copy->status)->toBe(SandboxStatus::Running)
+        // Main is copied: its dependencies, data and images come along.
+        ->and(collect($this->provider->executed)->where('id', 'main-1')->pluck('command')->contains(fn (array $command) => ($command[1] ?? null) === 'snapshot'))->toBeTrue()
+        // Main's work goes before the checkout; stale dependencies after it, as root, against Main's commit; then the app starts.
+        ->and($discard)->toBeInt()
+        ->and($stale)->toBeGreaterThan($discard)
+        ->and($restart)->toBeGreaterThan($stale)
+        ->and($inCopy[$stale]['root'])->toBeTrue()
+        ->and($inCopy[$stale]['command'][4])->toBe($mainCommit)
+        ->and($inCopy[$stale]['env']['ONEDROP_CHANGED'])->toBe("ui/pnpm-lock.yaml\n")
         ->and($task->messages()->pluck('content')->all())->toContain(
-            'Checking out '.($picked ?? "the repository's default branch").' in a fresh sandbox for this task',
+            'Copying the app and checking out '.($picked ?? "the repository's default branch").' for this task',
             $branch === $from ? "Working on {$branch}" : "Working on {$branch}, a new branch off {$from}",
         );
 })->with([
@@ -142,19 +163,43 @@ test('a task started from a branch is a fresh clone of it: on that branch, or it
     'a branch another task works on' => ['onedrop-dev', 'onedrop-dev', 'own'],
 ])->group('TASK-005');
 
-test('a token remote\'s branch is fetched on the platform, and a branch gone from the remote says so', function () {
+test('a task started from a branch is a fresh clone when Main isn\'t running to copy', function () {
     Queue::fake([RunAgentTask::class]);
-    $this->remote->shouldReceive('fetchesInSandbox')->andReturn(false);
-    $this->provider->execUsing = fn (array $command, array $env) => new ExecResult(0, isset($env['APP_GIT_REQUEST'])
-        ? json_encode(['ok' => true, 'data' => ['initialized' => true, 'branch' => 'x', 'branches' => [], 'head' => $this->sha, 'staged' => [], 'changes' => [], 'more_changes' => false, 'tracking' => null, 'state' => null]])
-        : '');
-    $task = startingTask($this->project, ['title' => 'Dark mode', 'start_from' => TaskStart::Branch]);
-    $this->remote->shouldReceive('pull')->once()->withArgs(fn (Project $project, string $branch, Sandbox $into) => $branch === '2.x' && $into->task_id === $task->id);
+    $this->main->update(['status' => SandboxStatus::Failed]);
+    $task = startingTask($this->project, ['title' => 'Dark mode', 'start_from' => TaskStart::Branch, 'start_branch' => 'onedrop-dev']);
+    $this->remote->shouldReceive('checkOutBranchInSandbox')->once()->andReturn($this->sha);
 
     (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
-    expect($task->fresh()->branch)->toBe("onedrop/task-{$task->id}-dark-mode")
-        ->and(collect($this->provider->executed)->pluck('env.APP_GIT_REQUEST')->filter()->map(fn (string $json) => json_decode($json, true))->contains(['op' => 'rename_branch', 'branch' => "onedrop/task-{$task->id}-dark-mode"]))->toBeTrue();
+    expect($task->fresh()->only('branch', 'base_commit'))->toBe(['branch' => 'onedrop-dev', 'base_commit' => $this->sha])
+        ->and($task->sandbox()->first()->status)->toBe(SandboxStatus::Running)
+        ->and(collect($this->provider->executed)->where('id', 'main-1'))->toBeEmpty();
+})->group('TASK-005');
+
+test('a token remote\'s branch is fetched on the platform, and a branch gone from the remote says so', function () {
+    Queue::fake([RunAgentTask::class]);
+    $this->remote->shouldReceive('fetchesInSandbox')->andReturn(false);
+    $this->provider->execUsing = fn (array $command) => match (true) {
+        $command[0] === 'bash' && ($command[3] ?? null) === 'check' => new ExecResult(0, "done\n"),
+        $command[0] === '/opt/onedrop/fork' && $command[1] === 'checkout' => new ExecResult(0, "{$this->sha}\n"),
+        default => new ExecResult(0, ''),
+    };
+    $task = startingTask($this->project, ['title' => 'Dark mode', 'start_from' => TaskStart::Branch]);
+    $this->remote->shouldReceive('fetchBranch')->once()->withArgs(fn (Project $project, string $branch, string $directory) => $branch === '2.x')
+        ->andReturnUsing(function (Project $project, string $branch, string $directory) {
+            File::ensureDirectoryExists($directory);
+            File::put("{$directory}/pull.bundle", 'bundle');
+
+            return $this->sha;
+        });
+
+    (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    $checkout = collect($this->provider->executed)->where('id', $task->sandbox()->first()->external_id)->pluck('command')
+        ->first(fn (array $command) => $command[0] === '/opt/onedrop/fork' && $command[1] === 'checkout');
+    expect($task->fresh()->only('branch', 'base_commit'))->toBe(['branch' => "onedrop/task-{$task->id}-dark-mode", 'base_commit' => $this->sha])
+        ->and($checkout[2])->toEndWith('/pull.bundle')
+        ->and($checkout[3])->toBe("onedrop/task-{$task->id}-dark-mode");
 
     $gone = startingTask($this->project, ['start_from' => TaskStart::Branch, 'start_branch' => 'deleted']);
     $job = (new ForkTaskSandbox($gone))->withFakeQueueInteractions();
@@ -266,3 +311,39 @@ test("the new task page shows no sandbox until the task's copy is made, never Ma
     $this->get(route('projects.tasks.create', $this->project))
         ->assertInertia(fn ($page) => $page->where('newTaskCopy', false)->where('sandbox.status', 'running'));
 })->group('TASK-006');
+
+test("over a copy of Main, Main's own work goes and only the dependencies a changed lockfile no longer matches are removed", function () {
+    $root = sys_get_temp_dir().'/onedrop-task-start-'.bin2hex(random_bytes(4));
+    mkdir($root, 0777, true);
+    register_shutdown_function(fn () => exec('rm -rf '.escapeshellarg($root)));
+    $git = fn (string $commands) => exec('cd '.escapeshellarg($root).' && export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null && '.$commands.' 2>&1', $output, $status) === false || $status !== 0
+        ? throw new RuntimeException(implode("\n", $output))
+        : null;
+    $script = fn (string $name, array $arguments = [], array $env = []) => shell_exec(collect(['ONEDROP_WORKSPACE' => $root, ...$env])->map(fn ($value, $key) => $key.'='.escapeshellarg($value))->join(' ')
+        .' bash -c '.escapeshellarg((new ReflectionClassConstant(TaskCopies::class, $name))->getValue()).' '.$name.' '.implode(' ', array_map('escapeshellarg', $arguments)));
+
+    // Main: a workspace's lockfile, Composer's, and what git ignores (installed dependencies, a database).
+    $git('git init -q -b main . && mkdir -p ui/pkg && printf "node_modules/\nvendor/\ndata/\n" > .gitignore'
+        .' && echo v1 > ui/pnpm-lock.yaml && echo {} > ui/package.json && echo v1 > composer.lock && echo one > app.txt'
+        .' && git add -A && git commit -qm main'
+        .' && git checkout -qb feature && echo v2 > ui/pnpm-lock.yaml && echo two > app.txt && git commit -qam feature && git checkout -q main'
+        .' && mkdir -p ui/node_modules/a ui/pkg/node_modules/b vendor/c data && echo rows > data/db'
+        .' && echo mine > app.txt && echo new > new.txt');
+    $mainCommit = trim(shell_exec('git -C '.escapeshellarg($root).' rev-parse HEAD'));
+
+    $lines = explode("\n", trim($script('DISCARD_MAIN_WORK')));
+
+    expect($lines)->toBe([$mainCommit, 'app.txt', 'new.txt'])
+        ->and(file_get_contents("{$root}/app.txt"))->toBe("one\n")
+        ->and(file_exists("{$root}/new.txt"))->toBeFalse()
+        ->and(file_get_contents("{$root}/data/db"))->toBe("rows\n");
+
+    $git('git checkout -q -f -B feature feature');
+    $removed = trim($script('STALE_DEPENDENCIES', [$mainCommit], ['ONEDROP_CHANGED' => implode("\n", array_slice($lines, 1))]));
+
+    expect(explode("\n", $removed))->toBe(['ui/node_modules', 'ui/pkg/node_modules'])
+        ->and(is_dir("{$root}/ui/node_modules"))->toBeFalse()
+        ->and(is_dir("{$root}/vendor/c"))->toBeTrue()
+        ->and(file_get_contents("{$root}/data/db"))->toBe("rows\n")
+        ->and(file_get_contents("{$root}/app.txt"))->toBe("two\n");
+})->group('TASK-005');

@@ -41,8 +41,8 @@ export function taskStartData(
 }
 
 /**
- * "Start from" in a new task's chat box (TASK-005): a branch of the remote (a fresh clone; its default branch unless
- * picked), Main's copy, or another task's copy. A branch another open task works on is marked, and the task then gets
+ * "Start from" in a new task's chat box (TASK-005): a branch of the remote (a copy of Main with that branch's code;
+ * its default branch unless picked), Main's copy, or another task's copy. A branch another open task works on is marked, and the task then gets
  * a branch of its own off it, which the line under the picker says. Check out (TASK-006) starts the task there
  * with no message: its copy is made and its app started (.onedrop/dev), and the agent waits for one.
  */
@@ -295,7 +295,7 @@ export default function TaskStartPicker({
                 >
                     {busy
                         ? `“${busy.title}” works on ${branch}, so this task gets its own branch off it.`
-                        : 'A fresh clone, on its own branch off it.'}
+                        : 'Its latest code, on its own branch off it.'}
                 </p>
             )}
             <Button

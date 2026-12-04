@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Sandbox;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Sandbox\ExecResult;
 use App\Sandbox\OrganizationSecrets;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxProvider;
@@ -248,6 +249,41 @@ test('the sandbox points Docker and npm at GITHUB_TOKEN while it has one, withou
 
     expect(file_get_contents("{$root}/.npmrc"))->toBe("save-exact=true\n")
         ->and(json_decode(file_get_contents("{$root}/.docker/config.json"), true))->toBe(['auths' => ['registry.example.com' => []], 'credHelpers' => []]);
+})->group('GIT-016');
+
+test('a new GitHub token alone reaches the sandbox without restarting its app; gaining or losing one restarts it', function () {
+    $sandbox = Sandbox::factory()->for($this->project)->create(['external_id' => 'ctr-1']);
+    $account = SocialAccount::factory()->for($this->owner)->withPackages('gho_old')->create();
+    OrganizationSecret::factory()->for($this->organization)->create(['name' => 'AWS_REGION', 'value' => 'us-west-2']);
+    $root = sys_get_temp_dir().'/onedrop-github-token-'.bin2hex(random_bytes(4));
+    mkdir($root, 0777, true);
+    register_shutdown_function(fn () => exec('rm -rf '.escapeshellarg($root)));
+
+    // The sandbox runs the real script, so what it says decides the restart.
+    $this->provider->execUsing = function (array $command, array $env) use ($root) {
+        if (! isset($env['ONEDROP_ORG_SECRETS'])) {
+            return new ExecResult(0, '', '');
+        }
+
+        $vars = 'HOME='.escapeshellarg($root).' ONEDROP_ORG_SECRETS='.escapeshellarg($env['ONEDROP_ORG_SECRETS']);
+        exec("{$vars} bash -c ".escapeshellarg($command[2]).' org-secrets '.escapeshellarg("{$root}/secrets"), $output);
+
+        return new ExecResult(0, implode("\n", $output)."\n", '');
+    };
+    $restarts = fn () => collect($this->provider->executed)->pluck('command')->filter(fn ($command) => $command === ['/opt/onedrop/restart'])->count();
+
+    app(OrganizationSecrets::class)->sync($sandbox);
+    expect($restarts())->toBe(1);
+
+    $account->update(['token' => 'gho_new']);
+    app(OrganizationSecrets::class)->sync($sandbox);
+
+    expect($restarts())->toBe(1)
+        ->and(file_get_contents("{$root}/secrets"))->toContain('GITHUB_TOKEN '.base64_encode('gho_new'));
+
+    $account->delete();
+    app(OrganizationSecrets::class)->sync($sandbox);
+    expect($restarts())->toBe(2);
 })->group('GIT-016');
 
 test('Docker\'s credential helper signs in to ghcr.io with GITHUB_TOKEN, and has nothing without one', function () {

@@ -73,7 +73,7 @@ use Illuminate\Support\Str;
  * @property string|null $preview_error Why GitHub last refused the Deployment or comment.
  * @property array{title: string, body: string, url: string}|null $pull_request_draft A pull request being opened from the task (GIT-024): its pushed branch's text and GitHub link.
  * @property TaskStart|null $start_from Where its copy of the app starts (TASK-005); null, from before, is Main.
- * @property string|null $start_branch The remote branch a fresh clone starts from; null is the remote's default branch.
+ * @property string|null $start_branch The remote branch the task's copy checks out; null is the remote's default branch.
  * @property int|null $start_task_id The task whose copy it copies.
  * @property string|null $branch The branch its copy works on, once it has one.
  * @property string|null $last_reply_at From withLastReply().

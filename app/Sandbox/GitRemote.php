@@ -368,6 +368,25 @@ class GitRemote
      */
     public function fetchPullRequest(Project $project, int $number, string $directory): string
     {
+        return $this->fetchRef($project, "refs/pull/{$number}/head", $directory);
+    }
+
+    /**
+     * Fetch a branch's newest commits into $directory/pull.bundle, whose HEAD is the branch's head, for a task's copy
+     * of Main to check out (TASK-005). Returns that commit.
+     *
+     * @throws GitException
+     */
+    public function fetchBranch(Project $project, string $branch, string $directory): string
+    {
+        return $this->fetchRef($project, "refs/heads/{$branch}", $directory, timeout: self::FETCH_TIMEOUT);
+    }
+
+    /**
+     * @throws GitException
+     */
+    protected function fetchRef(Project $project, string $ref, string $directory, int $timeout = self::TIMEOUT): string
+    {
         $this->checkRemote($project);
         $work = storage_path('framework/git-pr-'.uniqid());
         File::ensureDirectoryExists($work);
@@ -375,7 +394,7 @@ class GitRemote
 
         try {
             $this->run($project, ['git', 'init', '--bare', '-q', 'repo.git'], $work);
-            $this->run($project, ['git', '-C', 'repo.git', 'fetch', '-q', $project->git_remote_url, "+refs/pull/{$number}/head:refs/heads/pull"], $work, remote: true);
+            $this->run($project, ['git', '-C', 'repo.git', 'fetch', '-q', $project->git_remote_url, "+{$ref}:refs/heads/pull"], $work, remote: true, timeout: $timeout);
             $this->run($project, ['git', '-C', 'repo.git', 'symbolic-ref', 'HEAD', 'refs/heads/pull'], $work);
             $this->run($project, ['git', '-C', 'repo.git', 'bundle', 'create', '-q', "{$directory}/pull.bundle", 'HEAD', 'refs/heads/pull'], $work);
 

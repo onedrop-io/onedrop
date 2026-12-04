@@ -17,9 +17,9 @@ use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Arr;
 
 /**
- * Make a task's own copy of the app before its first run (TASK-003): a fresh sandbox with a branch of the remote, or a
- * copy of Main's or another task's (TASK-005); for a pull request's task, a fresh sandbox with the pull request's branch
- * (GIT-014). Chained before
+ * Make a task's own copy of the app before its first run (TASK-003): a copy of Main's sandbox on a branch of the remote,
+ * or a copy of Main or another task as they are (TASK-005); for a pull request's task, a copy of Main on the pull
+ * request's branch (GIT-014). Chained before
  * RunAgentTask; if the copy can't be made, the chain stops and the task's chat says why. A pull request's task
  * (GIT-014) is switched to the pull request's branch; checked out without a message ($checkOutOnly), the task
  * shows as working while its copy is made, so messages sent meanwhile wait for it, then it goes idle.
@@ -48,17 +48,17 @@ class ForkTaskSandbox implements ShouldQueue
         $task->update(['sync_status' => TaskSyncStatus::Forking, 'sync_error' => null]);
         $start = $task->isPullRequest() ? null : $task->startsFrom();
         $task->messages()->create(['role' => MessageRole::Activity, 'content' => match ($start) {
-            null => "Checking out #{$task->pull_request_number} ({$task->pull_request_branch}) in a fresh sandbox for this task",
-            TaskStart::Branch => 'Checking out '.($task->start_branch ?? "the repository's default branch").' in a fresh sandbox for this task',
+            null => "Copying the app and checking out #{$task->pull_request_number} ({$task->pull_request_branch}) for this task",
+            TaskStart::Branch => 'Copying the app and checking out '.($task->start_branch ?? "the repository's default branch").' for this task',
             TaskStart::Task => 'Making a copy of "'.($task->startTask->title ?? 'another task').'" for this task',
             TaskStart::Main => 'Making a copy of the app for this task',
         }]);
         UpdatePullRequestPreview::for($task);
 
         try {
-            // A pull request's task starts fresh from the pull request's branch; any other task where it was told to.
+            // A pull request's task gets a copy of Main on the pull request's branch; any other task where it was told to.
             $shared = match ($start) {
-                null => $copies->checkOutFresh($task),
+                null => $copies->checkOutPullRequest($task),
                 TaskStart::Branch => $copies->checkOutBranch($task),
                 TaskStart::Task => $task->startTask
                     ? $copies->fork($task, $task->startTask)

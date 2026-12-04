@@ -9,7 +9,7 @@ A project's main chat runs one agent at a time. When you want several things don
 
 Under **Start from** in a new task's chat, pick where its copy of the app comes from:
 
-- **A branch of your repository** (the default when the project is connected to one). The task gets a fresh clone: the branch's latest code in a new sandbox, with nothing from Main, and your app sets itself up the way it does after an import. Its databases start empty. The repository's default branch is picked unless you choose another.
+- **A branch of your repository** (the default when the project is connected to one). The task gets a copy of Main with the branch's latest code in place of Main's: your app's data, installed dependencies and Docker images come along, so it starts quickly, but Main's uncommitted changes don't. If the branch changed a lockfile, those dependencies are installed again when the app starts. The repository's default branch is picked unless you choose another.
 - **Main.** A copy of Main's sandbox as it is now, including changes you haven't committed and its data.
 - **Another task.** A copy of that task's sandbox the same way.
 
@@ -17,7 +17,7 @@ A task started from a branch works on that branch, so its **Push** continues it.
 
 ## Check out a branch without a message
 
-To just run a branch (to try it, review it, or poke around before asking for anything), click **Check out** under the picker instead of writing a message. The task opens in **In progress**, named after the branch, and its copy of the app is made: the branch is cloned and your app sets itself up and starts (`.onedrop/dev`). Its preview appears once it's running. No agent runs until you send the task a message. With Main or another task picked, the button reads **Copy Main** or **Copy** and the task's name.
+To just run a branch (to try it, review it, or poke around before asking for anything), click **Check out** under the picker instead of writing a message. The task opens in **In progress**, named after the branch, and its copy of the app is made: Main is copied, the branch is checked out, and your app starts (`.onedrop/dev`). Its preview appears once it's running. No agent runs until you send the task a message. With Main or another task picked, the button reads **Copy Main** or **Copy** and the task's name.
 
 Until a new task has its copy, its workspace says so rather than showing Main's app.
 

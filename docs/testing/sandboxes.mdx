@@ -141,7 +141,9 @@ With **Docker inside sandboxes** on, in a project whose compose stack has a data
 
 In a project connected to a GitHub repository (with the GitHub App), with Main a few commits behind and some uncommitted changes:
 
-- [ ] A new task shows **Start from** with the repository's default branch; starting it, the chat says "Checking out the repository's default branch in a fresh sandbox", then "Working on onedrop/task-…, a new branch off …". Its Source Control shows the branch's latest commit and none of Main's uncommitted changes, and the app comes up on its own.
+- [ ] A new task shows **Start from** with the repository's default branch; starting it, the chat says "Copying the app and checking out the repository's default branch", then "Working on onedrop/task-…, a new branch off …". Its Source Control shows the branch's latest commit and none of Main's uncommitted changes, its database has Main's data, and the app comes up within moments of the copy, without setting itself up again.
+- [ ] Start a task from a branch whose lockfile (e.g. `pnpm-lock.yaml`) differs from Main's: that folder's `node_modules` is gone in the copy and `.onedrop/dev` installs it again; other dependency folders are untouched.
+- [ ] With Main's sandbox failed or deleted, a branch start still works, as a fresh clone that sets itself up.
 - [ ] Pick a branch no task uses (e.g. a feature branch): the task works on it directly ("Working on …"), and **Push** sends to that branch.
 - [ ] Pick that same branch for a second task: the picker says the first task works on it; the second task works on its own branch off it.
 - [ ] Pick **Main**: the task's copy has Main's uncommitted changes and data, as before.
@@ -153,7 +155,7 @@ In a project connected to a GitHub repository (with the GitHub App), with Main a
 In a project connected to a GitHub repository whose branch has a `.onedrop/dev`:
 
 - [ ] **New task**: the right side says the task gets its own copy of the app, not Main's preview.
-- [ ] Pick a branch and click **Check out** (it shows the branch's name): the task opens named after the branch, in In progress on the board, its chat says "Checking out" the branch "in a fresh sandbox", and no agent runs.
+- [ ] Pick a branch and click **Check out** (it shows the branch's name): the task opens named after the branch, in In progress on the board, its chat says "Copying the app and checking out" the branch, and no agent runs.
 - [ ] The preview shows "Setting up the task's app…", then the branch's app once `.onedrop/dev` has it up; Shell and Files are the task's copy.
 - [ ] Sending the task a message then runs the agent in that copy, without making another.
 - [ ] Pick **Main** and click **Copy Main**: the task is "Copy of Main" with Main's files and data.

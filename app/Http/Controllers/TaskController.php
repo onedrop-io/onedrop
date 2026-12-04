@@ -100,7 +100,7 @@ class TaskController extends Controller
             'content' => ['nullable', 'string', 'max:5000'],
             'attachments' => ['nullable', 'array', 'max:'.Attachment::MAX_FILES],
             'attachments.*' => ['file', 'max:'.Attachment::MAX_KILOBYTES],
-            // Where its copy of the app starts (TASK-005); without one, a fresh clone of the remote's default branch.
+            // Where its copy of the app starts (TASK-005); without one, the remote's default branch.
             'start_from' => ['nullable', Rule::enum(TaskStart::class)],
             'start_branch' => ['nullable', 'string', 'max:100', 'regex:'.self::BRANCH_PATTERN],
             'start_task_id' => ['nullable', 'required_if:start_from,task', Rule::exists('tasks', 'id')->where('project_id', $project->id)],

@@ -37,7 +37,7 @@ test('start a task fresh from a branch another task works on, and see it gets it
     visit("/projects/{$this->project->id}/tasks/new")
         ->assertSee('Plan a new task')
         ->assertSeeIn('@task-start', '2.x')
-        ->assertSeeIn('@task-start-note', 'A fresh clone, on its own branch off it.')
+        ->assertSeeIn('@task-start-note', 'Its latest code, on its own branch off it.')
         ->click('@task-start')
         ->assertSeeIn('@task-start-menu', 'In use by “Dark mode”')
         ->click('@task-start-branch-onedrop-dev')

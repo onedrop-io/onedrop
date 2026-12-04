@@ -353,7 +353,7 @@ test("the task's copy is switched to the pull request's branch at its newest com
     Queue::assertPushed(RunAgentTask::class);
 })->group('GIT-014');
 
-test("a GitHub App repository's pull request is checked out fresh: the new sandbox fetches it itself, nothing comes from Main", function () {
+test("a GitHub App repository's pull request is checked out over a copy of Main, fetched by the copy itself", function () {
     Queue::fake([WatchPullRequestChecks::class, RunAgentTask::class]);
     $this->project->update(['github_installation_id' => 77, 'git_remote_token' => null]);
     $remote = Mockery::mock(GitRemote::class);
@@ -368,14 +368,35 @@ test("a GitHub App repository's pull request is checked out fresh: the new sandb
     (new ForkTaskSandbox($task, checkOutOnly: true))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
     $copy = $task->sandbox()->first();
+    $commands = collect($this->provider->executed)->where('id', $copy->external_id)->pluck('command');
     expect($copy->status)->toBe(SandboxStatus::Running)
-        // Main isn't snapshotted or copied.
-        ->and(collect($this->provider->executed)->where('id', 'main-1')->pluck('command')->contains(fn (array $command) => in_array($command[1] ?? null, ['snapshot', 'put'], true)))->toBeFalse()
+        // Main is copied, so its dependencies, data and images come along.
+        ->and(collect($this->provider->executed)->where('id', 'main-1')->pluck('command')->contains(fn (array $command) => ($command[1] ?? null) === 'snapshot'))->toBeTrue()
+        // Main's own work is dropped before the checkout, and its app starts.
+        ->and($commands->contains(fn (array $command) => $command[0] === 'bash' && str_contains($command[2] ?? '', 'git clean -fdq')))->toBeTrue()
+        ->and($commands->contains(fn (array $command) => ($command[1] ?? null) === 'branch'))->toBeFalse()
+        ->and($commands->all())->toContain(['/opt/onedrop/restart'])
+        ->and($task->fresh()->only('pull_request_head_sha', 'branch', 'sync_status', 'status'))->toBe(['pull_request_head_sha' => $this->sha, 'branch' => 'fix-login', 'sync_status' => null, 'status' => ProjectStatus::Idle])
+        ->and($task->messages()->pluck('content')->all())->toContain('Copying the app and checking out #12 (fix-login) for this task', 'Checked out #12 at aaaaaaa');
+})->group('GIT-014');
+
+test('a pull request is checked out in a fresh sandbox when Main isn\'t running to copy', function () {
+    Queue::fake([WatchPullRequestChecks::class, RunAgentTask::class]);
+    $this->main->update(['status' => SandboxStatus::Failed]);
+    $this->project->update(['github_installation_id' => 77, 'git_remote_token' => null]);
+    $remote = Mockery::mock(GitRemote::class);
+    $remote->shouldReceive('fetchesInSandbox')->andReturn(true);
+    $remote->shouldReceive('checkOutPullRequestInSandbox')->once()->andReturn($this->sha);
+    app()->instance(GitRemote::class, $remote);
+    $task = Task::factory()->for($this->project)->create(['status' => ProjectStatus::Working, 'sync_status' => TaskSyncStatus::Forking, 'pull_request_number' => 12, 'pull_request_branch' => 'fix-login', 'pull_request_base' => 'main']);
+    $task->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating]);
+
+    (new ForkTaskSandbox($task, checkOutOnly: true))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    expect($task->sandbox()->first()->status)->toBe(SandboxStatus::Running)
+        ->and(collect($this->provider->executed)->where('id', 'main-1'))->toBeEmpty()
         ->and($this->provider->copied)->toBeEmpty()
-        // Its app starts, and sets itself up.
-        ->and(collect($this->provider->executed)->where('id', $copy->external_id)->pluck('command')->all())->toContain(['/opt/onedrop/restart'])
-        ->and($task->fresh()->only('pull_request_head_sha', 'sync_status', 'status'))->toBe(['pull_request_head_sha' => $this->sha, 'sync_status' => null, 'status' => ProjectStatus::Idle])
-        ->and($task->messages()->pluck('content')->all())->toContain('Checking out #12 (fix-login) in a fresh sandbox for this task', 'Checked out #12 at aaaaaaa');
+        ->and($task->fresh()->pull_request_head_sha)->toBe($this->sha);
 })->group('GIT-014');
 
 test('the sandbox fetches the pull request with a token only in its environment, and says why when it fails', function () {
