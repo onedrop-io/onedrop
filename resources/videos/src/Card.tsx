@@ -23,7 +23,12 @@ export function Card({
     tagline,
     words,
     picture,
-}: RecipeProps & { picture: string | null }) {
+    onPhone = false,
+}: RecipeProps & {
+    picture: string | null;
+    /** The picture is a phone's screen (a video all on a phone), shown in a phone. */
+    onPhone?: boolean;
+}) {
     useBrandFonts();
 
     return (
@@ -99,7 +104,32 @@ export function Card({
                     {words?.watch ?? 'Watch it in a minute. No code.'}
                 </div>
             </div>
-            {picture && (
+            {picture && onPhone && (
+                <div
+                    style={{
+                        position: 'absolute',
+                        left: 760,
+                        top: 64,
+                        padding: 10,
+                        borderRadius: 46,
+                        background: 'linear-gradient(160deg, #2a2522, #0d0b0a)',
+                        boxShadow:
+                            '0 40px 100px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.1)',
+                        transform: 'rotate(4deg)',
+                    }}
+                >
+                    <Img
+                        src={staticFile(picture)}
+                        style={{
+                            width: 300,
+                            height: 649,
+                            borderRadius: 37,
+                            display: 'block',
+                        }}
+                    />
+                </div>
+            )}
+            {picture && !onPhone && (
                 <div
                     style={{
                         position: 'absolute',

@@ -173,14 +173,22 @@ async function render(name, postersOnly) {
           }));
 
     // The picture a poster without its own design falls back to, and the card's: the last frame in a browser or desktop
-    // app window (not on a phone).
+    // app window, or, in a video all on a phone, its last frame of OneDrop on the phone (the card shows it in a phone).
     let picture = null;
+    let mobile = null;
 
     for (const scene of film.scenes) {
         if (scene.kind === 'browser' || scene.kind === 'app') {
             picture = scene.frames.at(-1)?.src ?? picture;
         }
+
+        if (scene.kind === 'mobile') {
+            mobile = scene.frames.at(-1)?.src ?? mobile;
+        }
     }
+
+    const onPhone = picture === null && mobile !== null;
+    picture ??= mobile;
 
     // The poster: its design in Thumbnail.tsx, made to sell the video's idea at a glance.
     const posterProps = {
@@ -207,13 +215,13 @@ async function render(name, postersOnly) {
     const card = await selectComposition({
         serveUrl,
         id: 'Card',
-        inputProps: { ...inputProps, picture },
+        inputProps: { ...inputProps, picture, onPhone },
         ...browser,
     });
     await renderStill({
         serveUrl,
         composition: card,
-        inputProps: { ...inputProps, picture },
+        inputProps: { ...inputProps, picture, onPhone },
         imageFormat: 'jpeg',
         jpegQuality: 88,
         output: join(OUT, `${name}-card.jpg`),

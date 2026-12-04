@@ -351,6 +351,33 @@ const liveLinksArt = (accent: string, say: Say) => (
 );
 
 const POSTERS: Record<string, Design> = {
+    // RECIPE-009: describe, build and publish an app from your phone.
+    'build-it-from-your-phone': {
+        accent: '#22C55E',
+        lines: ['Your phone.', 'Your app.'],
+        split: 1,
+        sub: 'Describe it, watch it built and publish it, all on your phone.',
+        art: (accent, say) => (
+            <>
+                <Place left={1030} top={150} rotate={-6}>
+                    <Phone frame="0042" width={340} height={700} />
+                </Place>
+                <Place left={1450} top={230} rotate={5} z={2}>
+                    <Phone frame="0045" width={360} height={740} />
+                </Place>
+                <Place left={1090} top={880} rotate={-3} z={3}>
+                    <Pill dot="#34D399" size={34}>
+                        {say('live', 'Live in one tap')}
+                    </Pill>
+                </Place>
+                <Place left={1560} top={150} rotate={4} z={3}>
+                    <Pill size={28} background={accent} color="#fff">
+                        {say('publish', 'Publish')}
+                    </Pill>
+                </Place>
+            </>
+        ),
+    },
     // RECIPE-002: build an app on the AI plan you already pay for.
     'first-app-with-your-ai': {
         accent: '#FF5A1F',

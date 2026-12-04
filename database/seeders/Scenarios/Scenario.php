@@ -39,6 +39,7 @@ abstract class Scenario
             new ShiftPlanner,
             new DeskBooking,
             new DogGroomer,
+            new PickupSoccer,
         ];
     }
 

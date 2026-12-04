@@ -45,6 +45,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-009, recorded by tests/Browser/Videos/BuildFromYourPhoneTest.php.
+            new Recipe(
+                slug: 'build-it-from-your-phone',
+                title: 'Build it from your phone',
+                summary: 'Got an idea away from your desk? Describe it on your phone, watch it get built, try it and publish it, all from the same screen.',
+                level: 'Beginner',
+                time: 'About 10 minutes',
+                description: 'Ideas don’t wait until you’re at a computer. OneDrop works the same on your phone as on a laptop: say what you want, the AI builds it while you watch, you try it with a tap, and one more tap puts it online with a link you can send to the group chat. Nothing to install, and the project is right there when you’re back at your desk.',
+                needs: [
+                    'A phone with a web browser: iPhone or Android',
+                    'A free OneDrop account',
+                    'A Claude or ChatGPT plan, or OneDrop’s AI credits',
+                ],
+                steps: [
+                    [
+                        'title' => 'Open OneDrop on your phone',
+                        'body' => 'Go to onedrop.io in your phone’s browser and sign in. Your projects are all there, the same as on your computer.',
+                    ],
+                    [
+                        'title' => 'Say what you want',
+                        'body' => 'Type your idea, or dictate it with your keyboard’s microphone: “Our Saturday pickup soccer: tap I’m in, see who’s coming, and split us into two even teams.” Then send it.',
+                    ],
+                    [
+                        'title' => 'Watch it, then try it',
+                        'body' => 'The Chat tab shows the AI planning, building and checking your app. When it’s done, tap Preview in the bar along the bottom to use it. Want a change? Tap Chat and ask.',
+                    ],
+                    [
+                        'title' => 'Publish it',
+                        'body' => 'Tap Publish at the top, choose who can open it, and tap Publish again. Copy its link and send it to the group: it opens on any phone.',
+                    ],
+                ],
+            ),
             // RECIPE-003, recorded by tests/Browser/Videos/OpenSourceAppTest.php.
             new Recipe(
                 slug: 'make-an-open-source-app-yours',

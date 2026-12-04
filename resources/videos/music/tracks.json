@@ -475,5 +475,80 @@
                 "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
+    },
+    "build-it-from-your-phone": {
+        "styles": [
+            "light playful hip hop",
+            "sunny bouncy beat",
+            "plucky synth riff",
+            "finger snaps",
+            "friendly clean male rap vocal on the verses",
+            "on-the-go feel-good",
+            "94 bpm",
+            "a sweet female singer for the opening call and the closing tag"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 14000,
+                "styles": ["rap vocal", "relaxed flow"],
+                "lines": [
+                    "Out on the field when the idea hits,",
+                    "no laptop around? Your phone is it.",
+                    "Type what you want with your thumbs on the glass,",
+                    "Saturday soccer, sign up fast."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 14000,
+                "styles": ["rap vocal", "a little more energy"],
+                "lines": [
+                    "It thinks, it builds, it tests what it made,",
+                    "right there in the chat while you sit in the shade.",
+                    "Tap on Preview, the app's in your hand,",
+                    "teams split even, just like you planned."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["catchy rap hook", "snaps up front"],
+                "lines": [
+                    "Tap publish, get a link, send it to the team,",
+                    "everybody's in, it's as easy as it seems.",
+                    "One phone, one app, no desk in sight,",
+                    "got another idea? Do it tonight."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
     }
 }

@@ -12,6 +12,7 @@ use Database\Seeders\Scenarios\Cookbook;
 use Database\Seeders\Scenarios\DeskBooking;
 use Database\Seeders\Scenarios\DogGroomer;
 use Database\Seeders\Scenarios\FailedSandbox;
+use Database\Seeders\Scenarios\PickupSoccer;
 use Database\Seeders\Scenarios\PotluckSignup;
 use Database\Seeders\Scenarios\Scenario;
 use Database\Seeders\Scenarios\ShiftPlanner;
@@ -57,6 +58,11 @@ test('the scenarios hold what they say', function () {
     expect($potluck->messages()->pluck('role')->map->value->all())->toBe(['user', 'activity', 'activity', 'activity', 'activity', 'assistant'])
         ->and($potluck->publish_visibility->value)->toBe('public')
         ->and($potluck->messages()->where('role', 'assistant')->value('content'))->toBe(PotluckSignup::REPLY);
+
+    $soccer = (new PickupSoccer)->load($dev);
+    expect($soccer->messages()->pluck('role')->map->value->all())->toBe(['user', 'activity', 'activity', 'activity', 'activity', 'assistant'])
+        ->and($soccer->publish_visibility->value)->toBe('public')
+        ->and($soccer->messages()->where('role', 'assistant')->value('content'))->toBe(PickupSoccer::REPLY);
 
     $cookbook = (new Cookbook)->load($dev);
     expect($cookbook->git_remote_url)->toBe('https://github.com/opencook/cookbook.git')

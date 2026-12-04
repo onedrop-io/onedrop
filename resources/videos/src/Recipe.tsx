@@ -61,8 +61,12 @@ type Address = { t: number; address: string };
 export type Scene = {
     caption: string;
     step: string;
-    /** 'app' is a desktop app's window: no address bar, its title (the scene's address) instead. */
-    kind: 'browser' | 'phone' | 'app';
+    /**
+     * 'app' is a desktop app's window: no address bar, its title (the scene's address) instead. 'phone' is one
+     * picture of a published app beside the messages that sent its link; 'mobile' is OneDrop itself on a phone, with
+     * taps instead of a cursor.
+     */
+    kind: 'browser' | 'phone' | 'app' | 'mobile';
     durationMs: number;
     frames: Frame[];
     mouse: Mouse[];
@@ -158,6 +162,8 @@ export function Recipe(props: RecipeProps) {
                             index={index}
                             texts={props.texts ?? null}
                         />
+                    ) : scene.kind === 'mobile' ? (
+                        <MobileScene scene={scene} index={index} />
                     ) : (
                         <BrowserScene scene={scene} index={index} />
                     )}
@@ -800,6 +806,218 @@ function Lock() {
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
+    );
+}
+
+/** A phone's screen as recorded (390×844), with a status strip above it for the Dynamic Island. */
+const MOBILE_W = 390;
+const MOBILE_H = 844;
+const MOBILE_STATUS = 44;
+const MOBILE_BEZEL = 14;
+const MOBILE_LEFT = 1190;
+const MOBILE_TOP = 52;
+
+/** How visible the finger is at `t`: only while it reaches for something and taps it. */
+function fingerAt(mouse: Mouse[], t: number) {
+    let shown = 0;
+
+    for (const m of mouse) {
+        if (m.type === 'move') {
+            continue;
+        }
+
+        shown = Math.max(
+            shown,
+            Math.min(
+                clamp01((t - (m.t - GLIDE_MS - 250)) / 200),
+                clamp01((m.t + 650 - t) / 250),
+            ),
+        );
+    }
+
+    return shown;
+}
+
+/**
+ * OneDrop itself on a phone: the recorded screen in a phone on the right, zooming towards each tap, a finger that
+ * reaches for what's tapped, and the caption large on the left.
+ */
+function MobileScene({ scene, index }: { scene: Scene; index: number }) {
+    const frame = useCurrentFrame();
+    const { fps } = useVideoConfig();
+    const t = (frame / fps) * 1000;
+    const shown = latest(scene.frames, t);
+    const finger = cursorAt(scene.mouse, t);
+    const fingerOpacity = fingerAt(scene.mouse, t);
+    const zoom = zoomAt(scene.mouse, t);
+    const enter = spring({ frame, fps, config: { damping: 200 } });
+    const badge = spring({ frame: frame - 2, fps, config: { damping: 14 } });
+    const float = Math.sin(frame / 26) * 4;
+    const ripples = scene.mouse.filter(
+        (m) => m.type === 'down' && t >= m.t && t <= m.t + RIPPLE_MS,
+    );
+
+    return (
+        <AbsoluteFill style={{ opacity: useFade(sceneFrames(scene)) }}>
+            <div
+                style={{
+                    position: 'absolute',
+                    left: 170,
+                    top: 0,
+                    bottom: 110,
+                    width: 900,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    gap: 34,
+                }}
+            >
+                <span
+                    style={{
+                        width: 84,
+                        height: 84,
+                        borderRadius: 42,
+                        background: ORANGE,
+                        color: INK,
+                        fontFamily: DISPLAY,
+                        fontSize: 48,
+                        fontWeight: 800,
+                        display: 'grid',
+                        placeItems: 'center',
+                        transform: `scale(${badge})`,
+                    }}
+                >
+                    {index + 1}
+                </span>
+                <div
+                    style={{
+                        fontFamily: DISPLAY,
+                        fontSize: 96,
+                        fontWeight: 800,
+                        letterSpacing: '-0.04em',
+                        lineHeight: 1.04,
+                    }}
+                >
+                    <Rise text={scene.caption} delay={4} stagger={2} />
+                </div>
+            </div>
+
+            <div
+                style={{
+                    position: 'absolute',
+                    left: MOBILE_LEFT,
+                    top: MOBILE_TOP,
+                    padding: MOBILE_BEZEL,
+                    borderRadius: 66,
+                    background: 'linear-gradient(160deg, #2a2522, #0d0b0a)',
+                    boxShadow:
+                        '0 60px 140px rgba(0,0,0,0.65), 0 0 0 2px rgba(255,255,255,0.08), 0 0 140px rgba(255,77,28,0.16)',
+                    transform: `translateY(${(1 - enter) * 50 + float}px)`,
+                }}
+            >
+                <div
+                    style={{
+                        position: 'relative',
+                        width: MOBILE_W,
+                        height: MOBILE_STATUS + MOBILE_H,
+                        borderRadius: 52,
+                        overflow: 'hidden',
+                        background: '#fff',
+                    }}
+                >
+                    <div
+                        style={{
+                            height: MOBILE_STATUS,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '4px 34px 0',
+                            fontSize: 16,
+                            fontWeight: 600,
+                            color: '#111',
+                        }}
+                    >
+                        <span>9:41</span>
+                        <span
+                            style={{
+                                width: 112,
+                                height: 32,
+                                borderRadius: 16,
+                                background: '#000',
+                            }}
+                        />
+                        <span style={{ letterSpacing: 2 }}>▮▮▮</span>
+                    </div>
+                    <div
+                        style={{
+                            position: 'relative',
+                            width: MOBILE_W,
+                            height: MOBILE_H,
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <div
+                            style={{
+                                position: 'absolute',
+                                inset: 0,
+                                transform: `scale(${zoom.scale})`,
+                                transformOrigin: `${zoom.x * 100}% ${zoom.y * 100}%`,
+                            }}
+                        >
+                            {shown && (
+                                <Img
+                                    src={staticFile(shown.src)}
+                                    style={{
+                                        width: MOBILE_W,
+                                        height: MOBILE_H,
+                                        display: 'block',
+                                    }}
+                                />
+                            )}
+                            {ripples.map((m) => {
+                                const p = (t - m.t) / RIPPLE_MS;
+                                const size = 16 + 52 * ease(p);
+
+                                return (
+                                    <div
+                                        key={m.t}
+                                        style={{
+                                            position: 'absolute',
+                                            left: m.x * MOBILE_W - size / 2,
+                                            top: m.y * MOBILE_H - size / 2,
+                                            width: size,
+                                            height: size,
+                                            borderRadius: '50%',
+                                            border: `3px solid ${ORANGE}`,
+                                            background: 'rgba(255,77,28,0.2)',
+                                            opacity: 1 - p,
+                                        }}
+                                    />
+                                );
+                            })}
+                            {finger && fingerOpacity > 0 && (
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        left: finger.x * MOBILE_W - 21,
+                                        top: finger.y * MOBILE_H - 21,
+                                        width: 42,
+                                        height: 42,
+                                        borderRadius: '50%',
+                                        background: 'rgba(255,255,255,0.45)',
+                                        border: '2px solid rgba(255,255,255,0.9)',
+                                        boxShadow:
+                                            '0 4px 14px rgba(0,0,0,0.35)',
+                                        opacity: fingerOpacity,
+                                        transform: `scale(${1 / zoom.scale})`,
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </AbsoluteFill>
     );
 }
 

@@ -1098,12 +1098,18 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told it needs an app in OneDrop, plus a domain and its DNS settings for the domain part.
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), each tool running for real against a sandbox the test fakes.
 
+## RECIPE-009: Recipe: build it from your phone
+
+- Visitor should see, in plain words, that an app can be described, built, tried and published from a phone, with nothing to install: the chat streams in the Chat tab, Preview in the bar along the bottom shows the app (LAYOUT-006, LAYOUT-007), and Publish puts it online (PUB-001).
+- Visitor should be told it needs a phone with a web browser, a free OneDrop account, and a Claude or ChatGPT plan or OneDrop's AI credits.
+- Visitor should see it in a video of under a minute and a picture, recorded from the real app at a phone's size (VIDEO-001), with taps instead of a cursor.
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
 - Developer should be able to render the recordings with `composer videos:render [name]` into an MP4, a poster picture and a link-preview card under `storage/app/videos/rendered`, in the sandbox image (Remotion and Chromium are already there).
 - Developer should be able to publish them with `composer videos:publish [name]`: each file is uploaded to the marketing bucket under a name made from its contents and listed in `resources/videos/published.json`, which is how the site finds them. Videos are never committed.
-- The video should open on a title card and end on the OneDrop mark with where to start, show each scene in a browser window (or a phone, or a desktop app's window) with its caption, and glide a cursor to each click, zooming towards it, over upbeat music that fades in and out.
+- The video should open on a title card and end on the OneDrop mark with where to start, show each scene in a browser window (or a phone, or a desktop app's window; OneDrop itself on a phone shows in a phone beside its caption, with taps instead of a cursor) with its caption, and glide a cursor to each click, zooming towards it, over upbeat music that fades in and out.
 - Each recipe's video should have its own track, light rap about what the recipe does, timed to the video: a female voice singing "One Drop!" under the title card, verses under the scenes, and a short sung tag under the end card ("One Drop, One Drop, ooh, One Drop"), the same in every video.
 - Developer should be able to make a video's track with `composer videos:music <name>` from its styles and lyrics in `resources/videos/music/tracks.json` (ElevenLabs Music, `ELEVENLABS_API_KEY`), and render it again.
 - Each video should say on its title card and link-preview card who it's for, and its phone scene should show its own messages with the live address.

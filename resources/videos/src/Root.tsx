@@ -32,7 +32,7 @@ export function Root() {
                 width={CARD_WIDTH}
                 height={CARD_HEIGHT}
                 durationInFrames={1}
-                defaultProps={{ ...placeholder, picture: null }}
+                defaultProps={{ ...placeholder, picture: null, onPhone: false }}
             />
             <Composition
                 id="Thumbnail"

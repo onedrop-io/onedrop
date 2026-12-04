@@ -61,8 +61,10 @@ final class Film
 
     /**
      * Start a scene with its caption and its step's one-word name (the video's progress bar): 'browser' shows the
-     * page in a browser window, 'phone' in a phone, with $address in its bar, and 'app' in a desktop app's window
-     * (the desktop app, or another app on the computer), with $address as its title.
+     * page in a browser window, 'phone' in a phone (one picture: a published app, beside the messages that sent its
+     * link), with $address in its bar, 'mobile' in a phone with taps instead of a cursor (OneDrop itself on a phone,
+     * recorded at a phone's size), and 'app' in a desktop app's window (the desktop app, or another app on the
+     * computer), with $address as its title.
      */
     public function scene(string $caption, string $step, string $kind = 'browser', ?string $address = null): self
     {

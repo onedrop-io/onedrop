@@ -310,3 +310,13 @@ test('the seventh recipe tours the tools every app already has', function () {
             ->where('recipe.steps.1.title', 'Give it your own domain')
             ->where('recipe.steps.4.title', 'Turn features on, and keep your files'));
 })->group('RECIPE-008');
+
+test('the phone recipe builds and publishes an app from a phone, for beginners', function () {
+    $this->get(route('recipes.show', 'build-it-from-your-phone'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'Build it from your phone')
+            ->where('recipe.level', 'Beginner')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.2.title', 'Watch it, then try it'));
+})->group('RECIPE-009');
