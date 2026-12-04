@@ -62,6 +62,16 @@ test('the second recipe starts from an open-source app and hosts it where you li
             ->where('recipe.video', fn (?string $video) => $video === null || str_starts_with($video, config('services.marketing_media.url'))));
 })->group('RECIPE-003');
 
+test('the third recipe gives every task its own copy of the app at its own address', function () {
+    $this->get(route('recipes.show', 'a-live-link-for-every-task'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'A live link for every task')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.1.title', 'Start them all')
+            ->where('recipe.steps.3.title', 'Ship the one you like'));
+})->group('RECIPE-004');
+
 test('logged-in users see a recipe with their account', function () {
     $user = User::factory()->create();
 

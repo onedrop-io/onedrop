@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Shiftly</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                --page: #f6f7fb;
+                --card: #ffffff;
+                --line: #e4e7ef;
+                --ink: #1c2233;
+                --muted: #6b7388;
+                --shift: #e7eaf2;
+                --shift-ink: #3a4256;
+                margin: 0;
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    sans-serif;
+                background: var(--page);
+                color: var(--ink);
+            }
+            body.dark {
+                --page: #0f1320;
+                --card: #171c2c;
+                --line: #262d42;
+                --ink: #eef1f8;
+                --muted: #8c94ab;
+                --shift: #232a3f;
+                --shift-ink: #cfd5e6;
+            }
+            .wrap {
+                max-width: 1100px;
+                margin: 0 auto;
+                padding: 26px 30px 36px;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                flex-wrap: wrap;
+            }
+            .logo {
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                background: linear-gradient(140deg, #5b6cff, #8a5bff);
+                color: #fff;
+                display: grid;
+                place-items: center;
+                font-weight: 800;
+                font-size: 19px;
+            }
+            h1 {
+                margin: 0;
+                font-size: 24px;
+                letter-spacing: -0.02em;
+            }
+            .week {
+                margin-left: auto;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                color: var(--muted);
+                font-size: 15px;
+                font-weight: 600;
+            }
+            .week b {
+                color: var(--ink);
+            }
+            .btn {
+                border: 1px solid var(--line);
+                background: var(--card);
+                color: var(--ink);
+                border-radius: 10px;
+                padding: 8px 12px;
+                font:
+                    600 14px system-ui,
+                    sans-serif;
+            }
+            .btn.primary {
+                background: #5b6cff;
+                border-color: #5b6cff;
+                color: #fff;
+            }
+            .legend {
+                display: none;
+                gap: 14px;
+                margin-top: 16px;
+                font-size: 13px;
+                color: var(--muted);
+                font-weight: 600;
+            }
+            body.colors .legend {
+                display: flex;
+            }
+            .legend i {
+                display: inline-block;
+                width: 10px;
+                height: 10px;
+                border-radius: 3px;
+                margin-right: 6px;
+            }
+            .grid {
+                margin-top: 18px;
+                background: var(--card);
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                overflow: hidden;
+                display: grid;
+                grid-template-columns: 150px repeat(5, 1fr);
+            }
+            .grid > div {
+                padding: 12px 10px;
+                border-bottom: 1px solid var(--line);
+                min-height: 58px;
+            }
+            .head {
+                font-size: 13px;
+                font-weight: 700;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                min-height: 0 !important;
+            }
+            .who {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                font-weight: 600;
+                font-size: 15px;
+            }
+            .who span {
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                font-size: 12px;
+                color: #fff;
+            }
+            .s {
+                display: block;
+                border-radius: 9px;
+                padding: 7px 9px;
+                font-size: 13px;
+                font-weight: 600;
+                background: var(--shift);
+                color: var(--shift-ink);
+            }
+            .s small {
+                display: block;
+                font-weight: 500;
+                opacity: 0.75;
+            }
+            body.colors .s.kitchen {
+                background: #ffe2cc;
+                color: #8a3d0b;
+            }
+            body.colors .s.floor {
+                background: #d8f3e3;
+                color: #17643a;
+            }
+            body.colors .s.bar {
+                background: #e1e3ff;
+                color: #3238a8;
+            }
+            footer {
+                margin-top: 16px;
+                color: var(--muted);
+                font-size: 13px;
+            }
+            @media (max-width: 720px) {
+                .wrap {
+                    padding: 18px 14px;
+                }
+                .week {
+                    margin-left: 0;
+                    width: 100%;
+                }
+                .grid {
+                    grid-template-columns: 96px repeat(3, 1fr);
+                }
+                .wide {
+                    display: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header>
+                <div class="logo">S</div>
+                <h1>Shiftly</h1>
+                <div class="week">‹ <b>Week of March 9</b> ›</div>
+                <button class="btn">Swap a shift</button>
+                <button class="btn primary">Publish rota</button>
+            </header>
+            <div class="legend">
+                <span><i style="background: #ff9a52"></i>Kitchen</span>
+                <span><i style="background: #3fbf77"></i>Floor</span>
+                <span><i style="background: #6b72ff"></i>Bar</span>
+            </div>
+            <div class="grid">
+                <div class="head">Team</div>
+                <div class="head">Mon</div>
+                <div class="head">Tue</div>
+                <div class="head">Wed</div>
+                <div class="head wide">Thu</div>
+                <div class="head wide">Fri</div>
+
+                <div class="who">
+                    <span style="background: #e46f5a">MA</span>Maya
+                </div>
+                <div>
+                    <span class="s kitchen">Kitchen<small>8–4</small></span>
+                </div>
+                <div>
+                    <span class="s kitchen">Kitchen<small>8–4</small></span>
+                </div>
+                <div></div>
+                <div class="wide">
+                    <span class="s floor">Floor<small>12–8</small></span>
+                </div>
+                <div class="wide">
+                    <span class="s kitchen">Kitchen<small>8–4</small></span>
+                </div>
+
+                <div class="who">
+                    <span style="background: #3d9b6b">JO</span>Jonah
+                </div>
+                <div>
+                    <span class="s floor">Floor<small>12–8</small></span>
+                </div>
+                <div></div>
+                <div>
+                    <span class="s bar">Bar<small>5–12</small></span>
+                </div>
+                <div class="wide">
+                    <span class="s bar">Bar<small>5–12</small></span>
+                </div>
+                <div class="wide"></div>
+
+                <div class="who">
+                    <span style="background: #5b6cff">PR</span>Priya
+                </div>
+                <div>
+                    <span class="s bar">Bar<small>5–12</small></span>
+                </div>
+                <div>
+                    <span class="s floor">Floor<small>12–8</small></span>
+                </div>
+                <div>
+                    <span class="s floor">Floor<small>12–8</small></span>
+                </div>
+                <div class="wide"></div>
+                <div class="wide">
+                    <span class="s bar">Bar<small>5–12</small></span>
+                </div>
+
+                <div class="who">
+                    <span style="background: #c9902c">LE</span>Leo
+                </div>
+                <div></div>
+                <div>
+                    <span class="s kitchen">Kitchen<small>8–4</small></span>
+                </div>
+                <div>
+                    <span class="s kitchen">Kitchen<small>8–4</small></span>
+                </div>
+                <div class="wide">
+                    <span class="s kitchen">Kitchen<small>8–4</small></span>
+                </div>
+                <div class="wide">
+                    <span class="s floor">Floor<small>12–8</small></span>
+                </div>
+            </div>
+            <footer>4 people · 17 shifts this week</footer>
+        </div>
+    </body>
+</html>

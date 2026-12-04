@@ -1058,6 +1058,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told to check that the app's licence allows changes.
 - Visitor should see it in a video of about a minute and a picture, both recorded from the real app (VIDEO-001).
 
+## RECIPE-004: Recipe: a live link for every task
+
+- Visitor should see, in plain words, how every card on a project's board runs in its own copy of the app at its own address, side by side, which an AI on your laptop doesn't give you: put the work on the board (TASK-002), start each card, open each task's preview at its own address and send it to a teammate on the project (TASK-003), and apply the one you like to Main.
+- Visitor should be told that a task made from a pull request also gets a preview link anyone can open (GIT-027).
+- Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001).
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
@@ -2488,7 +2494,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each scenario should build the same thing every time it's loaded: times relative to now, no random values.
 - With a real sandbox provider, scenarios should leave the sandbox to the app (made when the project is opened); with the fake provider they should add a running one.
 - `scenario:load` should refuse to run outside local and testing, and say so for a name it doesn't know.
-- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel).
+- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel), `shifts` (the third recipe's start: three cards to do on a board).
 
 ## FIXTURE-002: Screenshots for the docs from the scenarios
 

@@ -12,6 +12,7 @@ use Database\Seeders\Scenarios\Cookbook;
 use Database\Seeders\Scenarios\FailedSandbox;
 use Database\Seeders\Scenarios\PotluckSignup;
 use Database\Seeders\Scenarios\Scenario;
+use Database\Seeders\Scenarios\ShiftPlanner;
 use Database\Seeders\Scenarios\TaskBoard;
 use Database\Seeders\Scenarios\UsageHistory;
 
@@ -61,6 +62,11 @@ test('the scenarios hold what they say', function () {
         ->and($cookbook->published_url)->toEndWith('.vercel.app')
         ->and($cookbook->deployments()->sole()->host)->toBe('vercel')
         ->and($cookbook->messages()->where('role', 'assistant')->value('content'))->toBe(Cookbook::REPLY);
+
+    $shifts = (new ShiftPlanner)->load($dev);
+    expect($shifts->tasks()->orderBy('position')->pluck('title')->all())->toBe(array_column(ShiftPlanner::TASKS, 0))
+        ->and($shifts->tasks()->where('stage', '!=', 'todo')->exists())->toBeFalse()
+        ->and(ShiftPlanner::run(2)[2][1])->toBe(ShiftPlanner::TASKS[2][3]);
 })->group('FIXTURE-001');
 
 test('a scenario builds the same thing every time', function () {

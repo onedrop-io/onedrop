@@ -61,7 +61,8 @@
                         "icon": "chef-hat",
                         "pages": [
                             "recipes/first-app-with-your-ai",
-                            "recipes/make-an-open-source-app-yours"
+                            "recipes/make-an-open-source-app-yours",
+                            "recipes/a-live-link-for-every-task"
                         ]
                     },
                     {

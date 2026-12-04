@@ -77,6 +77,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-004, recorded by tests/Browser/Videos/LiveLinkPerTaskTest.php.
+            new Recipe(
+                slug: 'a-live-link-for-every-task',
+                title: 'A live link for every task',
+                summary: 'Start every fix and feature at once. Each runs in its own copy of your app, at its own address you can send to your team.',
+                level: 'Intermediate',
+                time: 'About 10 minutes',
+                description: 'An AI on your laptop works on one thing at a time, in one copy of your app, and only you can see it. In OneDrop every card on your board gets its own copy of the app, with its own data, running at its own address. Start three at once, open each one\'s link to try it, send a link to a teammate, and add the one you like to the main app. Nothing collides, and it all keeps running when your laptop is closed.',
+                needs: [
+                    'A project in OneDrop, new or brought in from GitHub',
+                    'A few things to do: features, bugs, ideas',
+                    'A Claude or ChatGPT plan, or OneDrop’s AI credits',
+                ],
+                steps: [
+                    [
+                        'title' => 'Put them on the board',
+                        'body' => 'Open your project’s Board and add a card for each thing to do, in a sentence: “Dark mode”, “Color-code shifts”, “Fix: swapped shifts show the old name”.',
+                    ],
+                    [
+                        'title' => 'Start them all',
+                        'body' => 'Click Start on each card. Every card gets its own copy of the app, with its own files and data, and its own AI gets to work. They run side by side, so none waits for another.',
+                    ],
+                    [
+                        'title' => 'Open each one’s link',
+                        'body' => 'Open a card to see its chat and its preview. Each preview has its own address: open it in a new tab, or send it to a teammate on the project to try on their phone. Main doesn’t change until you say so.',
+                    ],
+                    [
+                        'title' => 'Ship the one you like',
+                        'body' => 'Click Apply to Main on the task you want. Its work is merged into the main app, the AI sets up anything it needs, and the card moves to Done. Not right yet? Keep chatting in that task; the others aren’t affected.',
+                    ],
+                ],
+            ),
         ];
     }
 
