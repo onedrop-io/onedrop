@@ -43,9 +43,11 @@ class OpenCodeEvents extends AgentEvents
     /**
      * A short, plain-language line for a tool call, e.g. "Editing src/App.tsx".
      *
+     * A call to one of the owner's MCP servers (AGT-021) says which, when the conversation is given.
+     *
      * @param  array<string, mixed>  $part
      */
-    public function describeTool(array $part): string
+    public function describeTool(array $part, ?Conversation $conversation = null): string
     {
         $state = is_array($part['state'] ?? null) ? $part['state'] : [];
         $input = is_array($state['input'] ?? null) ? $state['input'] : [];
@@ -64,7 +66,8 @@ class OpenCodeEvents extends AgentEvents
             'todowrite', 'todoread' => 'Planning next steps',
             'webfetch', 'websearch' => 'Looking things up',
             'task' => 'Working on a subtask',
-            default => 'Using '.($part['tool'] ?? 'a tool'),
+            default => ($conversation !== null && is_string($part['tool'] ?? null) ? McpToolLine::opencode($conversation, $part['tool']) : null)
+                ?? 'Using '.($part['tool'] ?? 'a tool'),
         };
 
         return $failed ? "{$line} (failed)" : $line;
@@ -84,7 +87,7 @@ class OpenCodeEvents extends AgentEvents
         $path = Str::after((string) ($input['filePath'] ?? $input['path'] ?? ''), '/workspace/');
         $tool = $part['tool'] ?? null;
 
-        $this->step($conversation, $this->describeTool($part), $part['callID'] ?? $this->partId($part), match ($state['status'] ?? null) {
+        $this->step($conversation, $this->describeTool($part, $conversation), $part['callID'] ?? $this->partId($part), match ($state['status'] ?? null) {
             'pending', 'running' => 'running',
             'error' => 'failed',
             default => 'done',

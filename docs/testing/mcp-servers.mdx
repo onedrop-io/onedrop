@@ -1,0 +1,62 @@
+---
+title: 'MCP servers'
+description: 'Manual tests for MCP servers: signing in to real servers, and each agent using them through the proxy.'
+noindex: true
+---
+
+The Pest suite fakes every server and never runs an agent, so it can't tell whether a real service accepts OneDrop's sign-in or whether each agent really calls a server through the proxy. These checks use real servers and real agents.
+
+Needs: a Sentry account (any free one), and a server that takes a key in a header, such as [Context7](https://context7.com) (`https://mcp.context7.com/mcp`, header `CONTEXT7_API_KEY`). The sandbox must reach the app: on a cloud sandbox provider, run the app's tunnel.
+
+## Add a server that signs in (AGT-021)
+
+1. Open **Settings → MCP servers**, click **Sentry**, then **Add server**.
+2. Approve OneDrop on Sentry's page.
+
+- [ ] Sentry's page opens, without an "invalid redirect URI" error.
+- [ ] You come back to **Settings → MCP servers** with Sentry **Connected** and a toast saying so.
+- [ ] The `mcp_servers` row's `access_token`, `refresh_token` and `oauth` are encrypted (not readable in the database).
+- [ ] **Remove**, then add it again: it signs in again from scratch.
+
+## Find a server in the MCP Registry (AGT-021)
+
+1. Run `php artisan mcp:sync-registry` once (about 5 minutes the first time; the scheduler runs it every 6 hours), then open **Settings → MCP servers**.
+2. Search "error tracking", then "sentry".
+3. Pick a result that says **needs a key**.
+
+- [ ] Results come within a second, best matches first, each with a description and its address's host.
+- [ ] Picking one fills in the name and address and adds the header it needs, with the server's note under it.
+- [ ] **Website** opens the server's site in a new tab.
+- [ ] On a fresh database (no copy yet), searching says it's getting the list for the first time, and results show a few minutes later.
+
+## Add a server that takes a key (AGT-021)
+
+1. Add a server with its address and **Add a key in a header**.
+2. Add it again with a wrong key.
+
+- [ ] With the right key it shows **Connected**, and the list shows the header's name, never its value.
+- [ ] With a wrong key the form says the server refused the headers, and nothing is added.
+
+## Each agent uses the servers (AGT-021)
+
+Run this for OpenCode, Claude Code and Codex, in a project and in a task.
+
+1. Ask: "Use Sentry to list my organizations, then tell me their names."
+
+- [ ] The chat shows a step **Using Sentry: …** and the reply has your real organizations.
+- [ ] In the project's Shell, `env | grep -i sentry` and `cat ~/.claude.json ~/.codex/config.toml` show no Sentry token; `/tmp/onedrop-mcp-*.json` (Claude Code only) has only the run's token.
+- [ ] The user's own servers set up in the Shell (`claude mcp add -s user …`) still work alongside.
+- [ ] Turn Sentry off in Settings and ask again: the agent no longer has Sentry's tools.
+
+## A sign-in that runs out (AGT-021)
+
+1. In the database, set the Sentry row's `token_expires_at` to the past, and ask the agent to use Sentry.
+2. Revoke OneDrop's access in Sentry (User settings → Authorized applications), then set `token_expires_at` to the past again and ask again.
+
+- [ ] After step 1 the call works, and the row has a new `access_token`.
+- [ ] After step 2 the agent says the sign-in to Sentry ran out and asks you to sign in again; Settings shows **Needs sign-in**.
+- [ ] **Sign in again** goes through Sentry and back to **Connected**.
+
+## The computer (AGT-021)
+
+- [ ] On your computer, ask the AI to use Sentry: it works the same as in a project.

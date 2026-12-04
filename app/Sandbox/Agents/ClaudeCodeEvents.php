@@ -116,7 +116,7 @@ class ClaudeCodeEvents extends AgentEvents
             match ($block['type'] ?? null) {
                 'thinking', 'redacted_thinking' => $this->think($conversation, (string) ($block['thinking'] ?? ''), $streamed),
                 'text' => $this->say($conversation, MessageRole::Assistant, trim((string) ($block['text'] ?? '')), $streamed),
-                'tool_use' => $this->step($conversation, $this->describeTool($tool, $input), is_string($block['id'] ?? null) ? $block['id'] : null, 'running', $this->toolDetail($tool, $input)),
+                'tool_use' => $this->step($conversation, McpToolLine::claude($conversation, $tool) ?? $this->describeTool($tool, $input), is_string($block['id'] ?? null) ? $block['id'] : null, 'running', $this->toolDetail($tool, $input)),
                 default => null,
             };
         }

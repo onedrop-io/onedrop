@@ -1,0 +1,66 @@
+---
+title: 'MCP servers'
+description: 'Give your agents your other tools, like Sentry, Linear or Notion. Add a server once and it works in every project, task and computer you own.'
+---
+
+An **MCP server** gives an agent tools from another service: Sentry's errors and issues, Linear's tickets, Notion's pages. Add one in **Settings → MCP servers** and Claude Code, Codex and OpenCode can use it in every project, task and [computer](/guides/computer) you own in that organization. There's nothing to set up in a project.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/mcp-servers.png" alt="Settings → MCP servers with Sentry, Linear and Acme Docs connected, Notion waiting for a sign-in, and popular servers to add" />
+  <img className="hidden dark:block" src="/images/screenshots/mcp-servers-dark.png" alt="Settings → MCP servers with Sentry, Linear and Acme Docs connected, Notion waiting for a sign-in, and popular servers to add" />
+</Frame>
+
+## Add a server
+
+<Steps>
+  <Step title="Open Settings → MCP servers">
+    Pick a popular server (Sentry, Linear, Notion, Stripe or Supabase) to fill in its name and address, or type your own: the name you want to see in the chat, and the server's address, which often ends in `/mcp`.
+  </Step>
+  <Step title="Click Add server">
+    If the server needs you to sign in, you go to its own sign-in page. Approve OneDrop there and you come back to **Settings → MCP servers**, with the server **Connected**.
+  </Step>
+  <Step title="Ask the agent to use it">
+    From your next message on, the agent can use the server's tools: "Find the newest Sentry issue for checkout and fix it." The chat shows each call as a step, like **Using Sentry: search issues**.
+  </Step>
+</Steps>
+
+### Find one in the MCP Registry
+
+The **MCP Registry** is the open, public list of MCP servers. Type what you need in **Search the MCP Registry** (a service's name, or what it does: "error tracking", "calendar", "payments") and pick a result: its name and address are filled in, along with any header it needs, with the server's note on what goes in it. Then **Add server** as usual.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/mcp-registry.png" alt="Searching the MCP Registry for error tracking in Settings → MCP servers, with matching servers listed" />
+  <img className="hidden dark:block" src="/images/screenshots/mcp-registry-dark.png" alt="Searching the MCP Registry for error tracking in Settings → MCP servers, with matching servers listed" />
+</Frame>
+
+Search only shows servers with an address, at their newest version. Anyone can list a server in the registry, and OneDrop doesn't check them: add only ones you trust. Some only let apps they already know sign in; adding one of those tells you so.
+
+### A server that takes a key
+
+Some servers take a key instead of a sign-in. Click **Add a key in a header**, keep the header name the server asks for (often `Authorization`, with a value like `Bearer your-key`), then **Add server**. OneDrop checks the server answers before adding it.
+
+## Your sign-ins stay with OneDrop
+
+Your agents reach each server through OneDrop, which adds your sign-in or key on the way. They're stored encrypted and never put in a sandbox, so code in a project can't read them. A sign-in renews by itself. When a service ends it (you signed out, or revoked OneDrop's access), the server shows **Needs sign-in**: click **Sign in again**. Until then, the agent tells you it needs the sign-in rather than failing quietly.
+
+Only remote servers can be added here, the kind with an address. Each server follows the MCP standard for sign-ins. A few services (GitHub and Figma, for example) only let apps they've approved sign in, so OneDrop can't; add them with a key in a header if they take one.
+
+## Turn a server off or remove it
+
+Each server has a switch: turn it off and the agent stops getting its tools from the next message on, with your sign-in kept. **Remove** deletes the server and its sign-in.
+
+<Warning>
+  A project's agent uses its owner's servers. Your organization's owners and admins can work in your projects, so they can ask your agent to use your servers too. Turn a server off when that matters.
+</Warning>
+
+## Servers that run as a command
+
+Some MCP servers run as a program on the machine (stdio) rather than at an address. Set those up in [your Shell](/guides/shell) with the agent's own command, for example:
+
+```bash
+claude mcp add -s user sentry -e SENTRY_AUTH_TOKEN=your-token -- npx -y @sentry/mcp-server@latest
+```
+
+Use `-s user` so the server applies everywhere, not just the folder you're in. Codex (`codex mcp add`) and OpenCode (`~/.config/opencode/opencode.json`) have their own. Your [home folder](/guides/home-folder) carries what you set up to every project and task you own. Keys you put there are kept in your home folder, not by OneDrop.
+
+A server that signs in through a web page doesn't work this way, because its sign-in page tries to send you back to `localhost` inside the sandbox. Add it in **Settings → MCP servers** instead.

@@ -7,6 +7,7 @@ use App\Enums\AgentProvider;
 use App\Enums\MessageRole;
 use App\Enums\SandboxStatus;
 use App\Models\Attachment;
+use App\Models\McpServer;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\Sandbox;
@@ -260,6 +261,8 @@ abstract class SandboxAgentRunner implements AgentRunner
             'APP_COMMIT_TURNS' => $sandbox->task_id === null && ! $conversation->ownerProject()->commit_turns ? '0' : '1',
             // What OneDrop can publish this project to, so the agent steers deploy questions there (PUB-004).
             'APP_PUBLISHING' => $conversation->ownerProject()->isComputer() ? '' : app(PublishingSummary::class)->json($conversation->ownerProject()),
+            // The owner's MCP servers (AGT-021), reached through OneDrop with the events token.
+            'APP_MCP' => $this->mcpServers($conversation->ownerProject(), $sandbox, $callback->url($sandbox->provider)),
         ];
 
         try {
@@ -285,5 +288,20 @@ abstract class SandboxAgentRunner implements AgentRunner
         if (! $result->successful()) {
             $this->fail($conversation, "Couldn't start the agent: ".(strtok(trim($result->errorOutput), "\n") ?: 'unknown error'));
         }
+    }
+
+    /**
+     * The project owner's connected MCP servers (AGT-021), as JSON for the forwarder: each one's name for the agent's
+     * tools and the proxy address that reaches it. No sign-in or key: the proxy adds them.
+     */
+    protected function mcpServers(Project $project, Sandbox $sandbox, string $base): string
+    {
+        $servers = McpServer::query()->usableIn($project)->orderBy('slug')->get()
+            ->map(fn (McpServer $server) => [
+                'name' => $server->slug,
+                'url' => $base.route('sandbox-mcp.proxy', [$sandbox, $server], absolute: false),
+            ]);
+
+        return $servers->isEmpty() ? '' : $servers->toJson(JSON_UNESCAPED_SLASHES);
     }
 }

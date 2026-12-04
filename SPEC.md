@@ -1254,6 +1254,24 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A run that ends before the agent takes the message should not leave the step spinning.
 - The agent should get the message within seconds of its server being ready, even when the server took a connection while it was still starting and never answered it.
 
+## AGT-021: Give the agent your MCP servers
+
+- User should be able to add an MCP server under Settings → MCP servers by its address (a remote server, over Streamable HTTP), or pick a popular one (Sentry, Linear, Notion, Stripe, Supabase) to fill in its name and address.
+- When the server needs a sign-in (OAuth), adding it should open the service's own sign-in page and come back to Settings → MCP servers, showing the server as Connected. The sign-in returns to OneDrop's own address, never to `localhost`.
+- When the server takes a key instead, user should be able to give headers (e.g. `Authorization: Bearer …`) when adding it. They are stored encrypted and never shown again.
+- Every agent (Claude Code, Codex and OpenCode) should be able to use the tools of the user's connected servers in every project, task and computer the user owns in that organization, with nothing to set up in the sandbox.
+- Sign-ins and keys should never reach a sandbox. The agent reaches each server through OneDrop, which adds them, renews an expiring sign-in, and only answers an agent that is running a turn in a sandbox of the server owner's projects.
+- User should see each server as Connected, Needs sign-in (with Sign in again), Off, or its error, and be able to turn it off or on, sign in again, or remove it.
+- A server whose sign-in can't be renewed should show Needs sign-in, and the agent should be told to have the user sign in again in Settings → MCP servers.
+- User should see the agent's calls in the chat as "Using Sentry: search issues", named by the server's name in Settings, with every agent. The plain view (non-developers) shows "Using Sentry".
+- Addresses on private or internal networks should be refused, the same as for a user's own AI server (AI-006).
+- The page should say that servers which run as a command (stdio) are set up in the Shell (e.g. `claude mcp add -s user …`), which the home folder (DRIVE-005) carries everywhere.
+- The page should say that anyone who can work in the user's projects (the organization's owners and admins) can use these servers through those projects' agent.
+- User should be able to search the MCP Registry (the open, public list of MCP servers) from Settings → MCP servers by name or by what a server does, and pick a result to fill in its name, its address, and the headers it says it takes, each with the server's description of it.
+- Search should only show servers that have an address (Streamable HTTP), at their newest version, never deprecated or deleted ones, and never ones whose address has parts to fill in.
+- Each result should show its description and its website, and say it's listed in the MCP Registry but not checked by OneDrop.
+- Search should keep working when the registry is down: OneDrop keeps its own copy, refreshed every 6 hours.
+
 ## AGT-019: See a step while the agent writes it
 
 - User should see a step as soon as the model starts writing a tool call, with a spinner, not only once the call is written: writing a big file or a long command can take a minute, which used to show as a bare "Working…".

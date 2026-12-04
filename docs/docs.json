@@ -87,6 +87,7 @@
                             "guides/source-control",
                             "guides/pull-requests",
                             "guides/agent-skills",
+                            "guides/mcp-servers",
                             "guides/publish",
                             "guides/domains",
                             "guides/hosting",
@@ -172,6 +173,7 @@
                         "pages": [
                             "testing/overview",
                             "testing/agents",
+                            "testing/mcp-servers",
                             "testing/shell",
                             "testing/tools",
                             "testing/source-control",

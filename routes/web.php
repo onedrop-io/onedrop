@@ -76,6 +76,7 @@ use App\Http\Controllers\SandboxEventController;
 use App\Http\Controllers\SandboxGatewayController;
 use App\Http\Controllers\SandboxGitController;
 use App\Http\Controllers\SandboxKeepAwakeController;
+use App\Http\Controllers\SandboxMcpController;
 use App\Http\Controllers\SandboxRetryController;
 use App\Http\Controllers\SandboxWorkController;
 use App\Http\Controllers\ShareController;
@@ -222,6 +223,12 @@ Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, Pr
 Route::get('sandbox-ai/{sandbox}', [SandboxAiController::class, 'show'])
     ->middleware(['signed:relative', 'throttle:30,1'])
     ->name('sandbox-ai.show');
+
+// Called by an agent in a sandbox, with its run's events token, to reach one of the project owner's MCP servers (AGT-021).
+Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class, HandleInertiaRequests::class])
+    ->match(['GET', 'POST', 'DELETE'], 'sandbox-mcp/{sandbox}/{server}', SandboxMcpController::class)
+    ->middleware('throttle:1200,1')
+    ->name('sandbox-mcp.proxy');
 
 // Called by git's credential helper in a sandbox (GIT-021); GitOrigin gives the sandbox this signed address.
 Route::get('sandbox-git/{sandbox}/token', [SandboxGitController::class, 'token'])

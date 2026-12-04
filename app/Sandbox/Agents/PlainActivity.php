@@ -67,6 +67,11 @@ class PlainActivity
             return self::command(Str::after($activity, 'Running '));
         }
 
+        // One of the person's MCP servers (AGT-021) is named as they named it: "Using Sentry: search issues" → "Using Sentry".
+        if (preg_match('/^Using (?!mcp__)([^:]{1,60}): /', $activity, $match) === 1) {
+            return "Using {$match[1]}";
+        }
+
         // A tool the harness only names ("Using mcp__…") means nothing to a non-developer.
         if (str_starts_with($activity, 'Using ')) {
             return 'Working on the app';

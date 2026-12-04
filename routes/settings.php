@@ -3,6 +3,7 @@
 use App\Http\Controllers\Settings\AgentConnectionController;
 use App\Http\Controllers\Settings\DesktopDeviceController;
 use App\Http\Controllers\Settings\HomeFolderController;
+use App\Http\Controllers\Settings\McpServerController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SocialAccountController;
@@ -34,6 +35,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/home-folder', [HomeFolderController::class, 'index'])->name('home-folder.index');
     Route::delete('settings/home-folder/{item}', [HomeFolderController::class, 'destroy'])->whereNumber('item')->name('home-folder.destroy');
+
+    // MCP servers the person's agents can use (AGT-021); the callback is where a server's sign-in page sends them back.
+    Route::get('settings/mcp-servers', [McpServerController::class, 'index'])->name('mcp-servers.index');
+    Route::post('settings/mcp-servers', [McpServerController::class, 'store'])->middleware('throttle:20,1')->name('mcp-servers.store');
+    Route::get('settings/mcp-servers/registry', [McpServerController::class, 'registry'])->middleware('throttle:120,1')->name('mcp-servers.registry');
+    Route::get('settings/mcp-servers/callback', [McpServerController::class, 'callback'])->name('mcp-servers.callback');
+    Route::patch('settings/mcp-servers/{server}', [McpServerController::class, 'update'])->name('mcp-servers.update');
+    Route::post('settings/mcp-servers/{server}/sign-in', [McpServerController::class, 'signIn'])->name('mcp-servers.sign-in');
+    Route::delete('settings/mcp-servers/{server}', [McpServerController::class, 'destroy'])->name('mcp-servers.destroy');
 
     Route::get('settings/desktop', [DesktopDeviceController::class, 'index'])->name('desktop-devices.index');
     Route::delete('settings/desktop/{device}', [DesktopDeviceController::class, 'destroy'])->name('desktop-devices.destroy');

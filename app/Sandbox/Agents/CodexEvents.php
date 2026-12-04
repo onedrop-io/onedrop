@@ -57,7 +57,7 @@ class CodexEvents extends AgentEvents
             return;
         }
 
-        $line = $this->describeItem($item);
+        $line = $this->describeItem($item, $conversation);
 
         if ($line !== null) {
             $this->step($conversation, $line, $this->itemId($item), 'running', $this->itemDetail($item));
@@ -86,7 +86,7 @@ class CodexEvents extends AgentEvents
                 ])),
             // Without an id it can't be matched to its line from when it started.
             'command_execution', 'mcp_tool_call', 'web_search' => $id !== null
-                ? $this->step($conversation, (string) $this->describeItem($item), $id, $this->failed($item) ? 'failed' : 'done', $this->itemDetail($item))
+                ? $this->step($conversation, (string) $this->describeItem($item, $conversation), $id, $this->failed($item) ? 'failed' : 'done', $this->itemDetail($item))
                 : null,
             default => null,
         };
@@ -97,11 +97,11 @@ class CodexEvents extends AgentEvents
      *
      * @param  array<string, mixed>  $item
      */
-    protected function describeItem(array $item): ?string
+    protected function describeItem(array $item, Conversation $conversation): ?string
     {
         return match ($item['type'] ?? null) {
             'command_execution' => 'Running `'.Str::limit($this->command((string) ($item['command'] ?? '')), 80).'`',
-            'mcp_tool_call' => 'Using '.($item['tool'] ?? 'a tool'),
+            'mcp_tool_call' => McpToolLine::codex($conversation, is_string($item['server'] ?? null) ? $item['server'] : null, is_string($item['tool'] ?? null) ? $item['tool'] : null),
             'web_search' => 'Looking things up',
             default => null,
         };

@@ -3,6 +3,8 @@
 use App\Enums\HomeFolder;
 use App\Models\AgentConnection;
 use App\Models\DriveItem;
+use App\Models\McpRegistryServer;
+use App\Models\McpServer;
 use App\Models\User;
 use App\Sandbox\Agents\AgentRunner;
 use App\Sandbox\Agents\FakeAgentRunner;
@@ -17,8 +19,9 @@ use Database\Seeders\Scenarios\ChatHistory;
 use Illuminate\Support\Facades\Storage;
 
 /*
- * The docs' screenshots of the account's own pages (FIXTURE-002): Drive, the home folder, settings and pricing.
- * Drive and the home folder belong to the user, not a project, so their files are made here rather than in a scenario.
+ * The docs' screenshots of the account's own pages (FIXTURE-002): Drive, the home folder, MCP servers, settings and
+ * pricing. Drive, the home folder and MCP servers belong to the user, not a project, so they're made here rather than
+ * in a scenario.
  */
 
 beforeEach(function () {
@@ -106,6 +109,55 @@ test('a project gets only some of the home folder: the Claude sign-in and the Gi
         ->assertSeeIn('@home-folder-items', '.ssh')
         ->assertNoJavaScriptErrors());
 })->group('FIXTURE-001', 'FIXTURE-002', 'DRIVE-005');
+
+test('MCP servers: Sentry and Linear connected, Notion waiting for a sign-in', function () {
+    $organization = $this->dev->currentOrganization();
+    $servers = [
+        ['Sentry', 'https://mcp.sentry.dev/mcp', 'oauth', 'connected'],
+        ['Linear', 'https://mcp.linear.app/mcp', 'oauth', 'connected'],
+        ['Notion', 'https://mcp.notion.com/mcp', 'oauth', 'needs_sign_in'],
+        ['Acme Docs', 'https://docs.acme.example/mcp', 'headers', 'connected'],
+    ];
+
+    foreach ($servers as [$name, $url, $auth, $status]) {
+        McpServer::factory()->for($this->dev)->create([
+            'organization_id' => $organization->id,
+            'name' => $name,
+            'slug' => McpServer::slugFor($name, $organization->id, $this->dev->id),
+            'url' => $url,
+            'oauth' => $auth === 'oauth' ? ['client_id' => 'onedrop', 'authorization_endpoint' => "{$url}/authorize", 'token_endpoint' => "{$url}/token", 'resource' => $url] : null,
+            'headers' => $auth === 'headers' ? ['Authorization' => 'Bearer docs-key'] : null,
+            'status' => $status,
+            'error' => $status === 'needs_sign_in' ? 'Your sign-in ran out. Sign in again.' : null,
+        ]);
+    }
+
+    visitForDocs('/settings/mcp-servers', 'mcp-servers', fn ($page) => tap($page
+        ->assertVisible('@settings-modal')
+        ->assertSeeIn('@mcp-servers', 'https://mcp.linear.app/mcp')
+        ->assertSeeIn('@mcp-servers', 'Needs sign-in')
+        ->assertVisible('@mcp-server-sign-in')
+        ->assertSeeIn('@mcp-add', 'Supabase')
+        ->assertNoJavaScriptErrors(), fn ($page) => $page->script('document.activeElement?.blur()')));
+})->group('FIXTURE-002', 'AGT-021');
+
+test('MCP servers: searching the MCP Registry for error tracking', function () {
+    foreach ([
+        ['io.sentry/mcp', 'Sentry', 'Search Sentry issues, errors and performance data, and let Seer explain them.', 'https://mcp.sentry.dev/mcp', null],
+        ['com.honeybadger/mcp', 'Honeybadger', 'Error tracking and uptime monitoring: list faults, notices and check-ins.', 'https://mcp.honeybadger.io/mcp', [['name' => 'Authorization', 'description' => 'Bearer <your Honeybadger personal auth token>', 'required' => true, 'secret' => true, 'placeholder' => null]]],
+        ['io.rollbar/mcp', 'Rollbar', 'Error tracking for your apps: items, occurrences and deploys.', 'https://mcp.rollbar.com/mcp', null],
+        ['dev.bugsink/mcp', 'Bugsink', 'Self-contained error tracking, read your issues and events.', 'https://mcp.bugsink.example/mcp', null],
+    ] as [$name, $title, $description, $url, $headers]) {
+        McpRegistryServer::create(['name' => $name, 'title' => $title, 'description' => $description, 'url' => $url, 'website_url' => 'https://'.parse_url($url, PHP_URL_HOST), 'headers' => $headers]);
+    }
+
+    visitForDocs('/settings/mcp-servers', 'mcp-registry', fn ($page) => tap($page
+        ->assertVisible('@settings-modal')
+        ->type('@mcp-registry-search', 'error tracking')
+        ->assertSeeIn('@mcp-registry-results', 'Self-contained error tracking')
+        ->assertSeeIn('@mcp-registry-results', 'needs a key')
+        ->assertNoJavaScriptErrors(), fn ($page) => $page->script('document.activeElement?.blur()')));
+})->group('FIXTURE-002', 'AGT-021');
 
 test('settings open in a window over the page, with its sections on the left', function () {
     visitForDocs('/settings/profile', 'settings', fn ($page) => tap($page

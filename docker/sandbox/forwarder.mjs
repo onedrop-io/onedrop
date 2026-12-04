@@ -16,6 +16,7 @@
 // guides join the instructions. APP_MODE is "computer" on a person's computer (CMP-002): the agent works its desktop
 // with the computer guide instead of building an app, and there's no checkpoint to commit. APP_COMMIT_TURNS is "0"
 // when the turn's changes are left for the user to commit (SCM-003): the checkpoint is private.
+// APP_MCP is the project owner's MCP servers (AGT-021), as JSON (mcp-config.mjs): each agent gets them for this run.
 // APP_PUBLISHING is what OneDrop can publish the project to (PUB-004), as JSON: written to /home/sandbox/.onedrop/publishing.json
 // for guides/publishing.md, so the agent answers deploy questions with what's on offer here.
 // Provider keys (ANTHROPIC_API_KEY, OPENAI_API_KEY, ...) are read by the agent; a Claude subscription is Claude Code's own sign-in.
@@ -34,6 +35,12 @@ import {
     redact,
     secretValues,
 } from './agent-stream.mjs';
+import {
+    claudeMcpConfig,
+    codexMcpArgs,
+    mcpServers,
+    opencodeMcp,
+} from './mcp-config.mjs';
 
 const INSTRUCTIONS = '/opt/onedrop/instructions.md';
 const COMPUTER_INSTRUCTIONS = '/opt/onedrop/computer.md';
@@ -78,10 +85,15 @@ const {
     APP_COMMIT_TURNS = '1',
     APP_PUBLISHING,
     CODEX_AUTH_CONTENT,
+    APP_MCP,
 } = process.env;
 
 const computer = APP_MODE === 'computer';
 const requirements = APP_REQUIREMENTS === '1' && !computer;
+// The owner's MCP servers, through OneDrop (AGT-021).
+const MCP = mcpServers(APP_MCP, current);
+// This run's own files (several runs may start at once).
+const RUN_FILE = APP_RUN.replace(/[^a-z0-9-]/g, '');
 
 // The project's publishing options (PUB-004), kept fresh each run; an older platform sends none and the file stays.
 if (APP_PUBLISHING) {
@@ -106,18 +118,29 @@ function instructions() {
 }
 
 // OpenCode reads its instructions from its config, so the guides go in a copy that lists them too.
+// The MCP servers go in the same copy.
 function opencodeConfig() {
-    if (!requirements && !computer) {
+    if (!requirements && !computer && MCP.length === 0) {
         return OPENCODE_CONFIG;
     }
 
     const config = JSON.parse(readFileSync(OPENCODE_CONFIG, 'utf8'));
     // One per run: several runs may start at once.
-    const path = `/tmp/onedrop-opencode-${APP_RUN.replace(/[^a-z0-9-]/g, '')}.json`;
+    const path = `/tmp/onedrop-opencode-${RUN_FILE}.json`;
 
-    config.instructions = computer
-        ? [COMPUTER_INSTRUCTIONS]
-        : [...(config.instructions ?? []), ...REQUIREMENTS_GUIDES];
+    if (computer) {
+        config.instructions = [COMPUTER_INSTRUCTIONS];
+    } else if (requirements) {
+        config.instructions = [
+            ...(config.instructions ?? []),
+            ...REQUIREMENTS_GUIDES,
+        ];
+    }
+
+    if (MCP.length > 0) {
+        config.mcp = { ...config.mcp, ...opencodeMcp(MCP) };
+    }
+
     writeFileSync(path, JSON.stringify(config));
 
     return path;
@@ -199,6 +222,18 @@ function claudeCommand(resume) {
 
     if (APP_VARIANT) {
         args.push('--effort', APP_VARIANT);
+    }
+
+    // The owner's MCP servers, next to the user's own (AGT-021). The file holds the run's token, so only we read it.
+    if (MCP.length > 0) {
+        const path = `/tmp/onedrop-mcp-${RUN_FILE}.json`;
+
+        writeFileSync(
+            path,
+            JSON.stringify(claudeMcpConfig(MCP, APP_EVENTS_TOKEN)),
+            { mode: 0o600 },
+        );
+        args.push('--mcp-config', path);
     }
 
     return {
@@ -685,7 +720,7 @@ async function runCodex() {
     writeCodexAuth();
 
     const translator = new CodexTranslator(RUN_ID, APP_MODEL);
-    const server = start('codex', ['app-server'], {
+    const server = start('codex', ['app-server', ...codexMcpArgs(MCP)], {
         unset: ['CODEX_AUTH_CONTENT'],
         stdin: 'pipe',
     });

@@ -12,6 +12,7 @@ import {
     KeyRound,
     Monitor,
     Palette,
+    Plug,
     Settings,
     Settings2,
     Shield,
@@ -46,6 +47,7 @@ import { edit as editAppearance } from '@/routes/appearance';
 import { index as desktopDevices } from '@/routes/desktop-devices';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as homeFolder } from '@/routes/home-folder';
+import { index as mcpServers } from '@/routes/mcp-servers';
 import { edit as editOrganization } from '@/routes/organizations';
 import { index as organizationHosting } from '@/routes/organizations/hosting';
 import { index as organizationMembers } from '@/routes/organizations/members';
@@ -69,6 +71,7 @@ const accountSection: NavSection = {
         { title: 'Profile', href: edit(), icon: User },
         { title: 'Security', href: editSecurity(), icon: Shield },
         { title: 'AI', href: aiSettings(), icon: Sparkles },
+        { title: 'MCP servers', href: mcpServers(), icon: Plug },
         { title: 'Appearance', href: editAppearance(), icon: Palette },
         { title: 'Notifications', href: editNotifications(), icon: Bell },
         { title: 'Home folder', href: homeFolder(), icon: House },
