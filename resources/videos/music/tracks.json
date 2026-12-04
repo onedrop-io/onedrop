@@ -475,5 +475,80 @@
                 "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
+    },
+    "a-live-link-for-every-task-fr": {
+        "styles": [
+            "upbeat modern boom bap",
+            "crisp drums",
+            "funky bass line",
+            "confident clean male French rap vocal on the verses, rapped in French",
+            "teamwork energy",
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "French rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "quick confident flow"],
+                "lines": [
+                    "Trois trucs à faire ? Lance les trois d'un coup,",
+                    "le mode sombre, les couleurs, un bug qui se dénoue.",
+                    "Chacun bosse sur sa propre copie de l'appli,",
+                    "sa petite adresse à lui, c'est servi, c'est parti."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "quick confident flow"],
+                "lines": [
+                    "Côte à côte, personne ne se marche dessus,",
+                    "envoie le lien à l'équipe, tout est vu, tout est su.",
+                    "Ils l'ouvrent et te disent : vas-y, c'est validé,",
+                    "applique-le sur Main, la carte file à côté."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in French"],
+                "lines": [
+                    "Un lien en direct pour chaque tâche, chaque fix,",
+                    "ça tourne même l'ordi fermé, c'est ça le kif."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
     }
 }

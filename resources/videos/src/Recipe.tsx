@@ -76,6 +76,14 @@ export type RecipeProps = {
     audience?: string;
     /** The phone scene's messages: the link sent with `sent`, and a friend's `reply`. */
     texts?: { sent: string; reply: string } | null;
+    /** The cards' own words, for a video in another language (resources/videos/translations). */
+    words?: {
+        recipe?: string;
+        card?: string;
+        start?: string;
+        promise?: string;
+        watch?: string;
+    } | null;
     scenes: Scene[];
 };
 
@@ -167,7 +175,7 @@ export function Recipe(props: RecipeProps) {
                 </Sequence>
             )}
             <Sequence from={outroFrom} durationInFrames={OUTRO}>
-                <EndCard />
+                <EndCard {...props} />
             </Sequence>
         </AbsoluteFill>
     );
@@ -232,7 +240,7 @@ function Rise({
     );
 }
 
-function TitleCard({ title, tagline, audience }: RecipeProps) {
+function TitleCard({ title, tagline, audience, words }: RecipeProps) {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const mark = spring({ frame, fps, config: { damping: 14, mass: 0.7 } });
@@ -266,7 +274,7 @@ function TitleCard({ title, tagline, audience }: RecipeProps) {
                     marginBottom: 26,
                 }}
             >
-                {`ONEDROP RECIPE${audience ? ` · ${audience}` : ''}`.toUpperCase()}
+                {`${words?.recipe ?? 'OneDrop recipe'}${audience ? ` · ${audience}` : ''}`.toUpperCase()}
             </div>
             <div
                 style={{
@@ -309,7 +317,7 @@ function TitleCard({ title, tagline, audience }: RecipeProps) {
     );
 }
 
-function EndCard() {
+function EndCard({ words }: RecipeProps) {
     const frame = useCurrentFrame();
     const { fps } = useVideoConfig();
     const enter = spring({
@@ -374,7 +382,7 @@ function EndCard() {
                     transform: `translateY(${(1 - line) * 24}px)`,
                 }}
             >
-                From an idea to a live app. No code.
+                {words?.promise ?? 'From an idea to a live app. No code.'}
             </div>
             <div
                 style={{
@@ -392,7 +400,7 @@ function EndCard() {
                     boxShadow: '0 20px 60px rgba(255,77,28,0.35)',
                 }}
             >
-                Start free at onedrop.io
+                {words?.start ?? 'Start free at onedrop.io'}
             </div>
         </AbsoluteFill>
     );

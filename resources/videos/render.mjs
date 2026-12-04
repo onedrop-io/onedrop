@@ -65,8 +65,29 @@ function copyFonts(dir) {
 }
 
 async function render(name, postersOnly) {
-    const dir = join(RECORDINGS, name);
-    const film = JSON.parse(readFileSync(join(dir, 'film.json'), 'utf8'));
+    // A video in another language (resources/videos/translations/<name>.json) is its original's recording with its own
+    // words: title, captions, messages and cards. Its music is its own track, <name>.mp3.
+    const translationPath = join(
+        ROOT,
+        'resources/videos/translations',
+        `${name}.json`,
+    );
+    const translation = existsSync(translationPath)
+        ? JSON.parse(readFileSync(translationPath, 'utf8'))
+        : null;
+    const dir = join(RECORDINGS, translation?.from ?? name);
+    const recorded = JSON.parse(readFileSync(join(dir, 'film.json'), 'utf8'));
+    const film = translation
+        ? {
+              ...recorded,
+              ...translation,
+              music: null,
+              scenes: recorded.scenes.map((scene, index) => ({
+                  ...scene,
+                  ...translation.scenes[index],
+              })),
+          }
+        : recorded;
     copyFonts(dir);
     // Each video's own track (VIDEO-001), made by `composer videos:music`: see resources/videos/music/CREDITS.md.
     const music = join(
@@ -101,6 +122,7 @@ async function render(name, postersOnly) {
         tagline: film.tagline,
         audience: film.audience,
         texts: film.texts,
+        words: film.words ?? null,
         scenes: film.scenes,
     };
     const composition = await selectComposition({

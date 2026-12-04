@@ -1107,6 +1107,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each video should say on its title card and link-preview card who it's for, and its phone scene should show its own messages with the live address.
 - Each video's poster should be designed for it: a headline that sells its idea and real pictures from its recording, with the middle left clear for the play button. Developer should be able to render only the posters and cards with `composer videos:render -- --posters [name]`.
 
+## VIDEO-002: A recipe's video in another language
+
+- Developer should be able to make a recipe's video in another language without recording it again: its words (title, captions, steps, messages, cards) in `resources/videos/translations/<name>.json` and its own track in `tracks.json`, then `composer videos:music <name>` and `composer videos:render <name>`.
+- The video should keep the original's scenes and timing, with its title card, captions, steps, phone messages, end card, poster and link-preview card in that language, and verses rapped in it; "One Drop!" and the closing tag stay sung in English.
+- The first is RECIPE-004 in French: `a-live-link-for-every-task-fr`.
+
 ## AGT-002: Choose the model and reasoning level
 
 - User should be able to choose which model the agent uses for a project, from the providers they've connected.

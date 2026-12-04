@@ -21,6 +21,7 @@ export function Card({
     title,
     audience,
     tagline,
+    words,
     picture,
 }: RecipeProps & { picture: string | null }) {
     useBrandFonts();
@@ -64,7 +65,7 @@ export function Card({
                         color: PEACH,
                     }}
                 >
-                    {`RECIPE${audience ? ` · ${audience}` : ''}`.toUpperCase()}
+                    {`${words?.card ?? 'Recipe'}${audience ? ` · ${audience}` : ''}`.toUpperCase()}
                 </div>
                 <div
                     style={{
@@ -95,7 +96,7 @@ export function Card({
                     {tagline}
                 </div>
                 <div style={{ marginTop: 34, fontSize: 24, color: MUTED }}>
-                    Watch it in a minute. No code.
+                    {words?.watch ?? 'Watch it in a minute. No code.'}
                 </div>
             </div>
             {picture && (

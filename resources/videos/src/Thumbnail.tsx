@@ -315,6 +315,38 @@ type Design = {
     art: (accent: string) => ReactNode;
 };
 
+/** RECIPE-004's picture: the task board's column and two of its previews at their own addresses. */
+const liveLinksArt = (pill: string) => (accent: string) => (
+    <>
+        <Place left={1000} top={120} rotate={-7}>
+            <div
+                style={{
+                    borderRadius: 22,
+                    overflow: 'hidden',
+                    boxShadow: '0 0 0 1.5px rgba(255,255,255,0.14)',
+                }}
+            >
+                <Shot frame="0008" crop={[566, 126, 298, 300]} width={340} />
+            </div>
+        </Place>
+        <Place left={1150} top={300} rotate={-2} z={2}>
+            <Window address="preview-2.onedrop.dev">
+                <Shot frame="0012" crop={[706, 154, 726, 330]} width={600} />
+            </Window>
+        </Place>
+        <Place left={1290} top={520} rotate={3} z={3}>
+            <Window address="preview-3.onedrop.dev" light>
+                <Shot frame="0016" crop={[706, 154, 726, 330]} width={560} />
+            </Window>
+        </Place>
+        <Place left={1050} top={860} rotate={-3} z={4}>
+            <Pill dot={accent} size={30}>
+                {pill}
+            </Pill>
+        </Place>
+    </>
+);
+
 const POSTERS: Record<string, Design> = {
     // RECIPE-002: build an app on the AI plan you already pay for.
     'first-app-with-your-ai': {
@@ -401,48 +433,15 @@ const POSTERS: Record<string, Design> = {
         lines: ['3 tasks.', '3 live links.'],
         split: 1,
         sub: 'Every fix and feature runs on its own, side by side.',
-        art: (accent) => (
-            <>
-                <Place left={1000} top={120} rotate={-7}>
-                    <div
-                        style={{
-                            borderRadius: 22,
-                            overflow: 'hidden',
-                            boxShadow: '0 0 0 1.5px rgba(255,255,255,0.14)',
-                        }}
-                    >
-                        <Shot
-                            frame="0008"
-                            crop={[566, 126, 298, 300]}
-                            width={340}
-                        />
-                    </div>
-                </Place>
-                <Place left={1150} top={300} rotate={-2} z={2}>
-                    <Window address="preview-2.onedrop.dev">
-                        <Shot
-                            frame="0012"
-                            crop={[706, 154, 726, 330]}
-                            width={600}
-                        />
-                    </Window>
-                </Place>
-                <Place left={1290} top={520} rotate={3} z={3}>
-                    <Window address="preview-3.onedrop.dev" light>
-                        <Shot
-                            frame="0016"
-                            crop={[706, 154, 726, 330]}
-                            width={560}
-                        />
-                    </Window>
-                </Place>
-                <Place left={1050} top={860} rotate={-3} z={4}>
-                    <Pill dot={accent} size={30}>
-                        Its own copy, its own address
-                    </Pill>
-                </Place>
-            </>
-        ),
+        art: liveLinksArt('Its own copy, its own address'),
+    },
+    // RECIPE-004 in French: the same picture, in its own words.
+    'a-live-link-for-every-task-fr': {
+        accent: '#7C7CFF',
+        lines: ['3 tâches.', '3 liens', 'en direct.'],
+        split: 1,
+        sub: 'Chaque correctif, chaque nouveauté tourne à part, côte à côte.',
+        art: liveLinksArt('Sa propre copie, sa propre adresse'),
     },
     // RECIPE-005: run a project in your own computer's Docker with the desktop app.
     'run-it-on-your-computer': {

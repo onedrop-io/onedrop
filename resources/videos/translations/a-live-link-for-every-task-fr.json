@@ -1,0 +1,39 @@
+{
+    "from": "a-live-link-for-every-task",
+    "title": "Un lien en direct pour chaque tâche",
+    "tagline": "chaque correctif, chaque nouveauté, côte à côte",
+    "audience": "pour les équipes",
+    "texts": {
+        "sent": "Le mode sombre est prêt à tester. Ce lien, c'est juste ce changement :",
+        "reply": "Trop beau de nuit. On le sort !"
+    },
+    "words": {
+        "recipe": "Recette OneDrop",
+        "card": "Recette",
+        "start": "Commencez gratuitement sur onedrop.io",
+        "promise": "D'une idée à une appli en ligne. Sans code.",
+        "watch": "À voir en une minute. Sans code."
+    },
+    "scenes": [
+        {
+            "caption": "Trois choses à faire ? Lancez les trois.",
+            "step": "Lancer"
+        },
+        {
+            "caption": "Chacune travaille dans sa propre copie de l'appli",
+            "step": "Copie"
+        },
+        {
+            "caption": "À sa propre adresse, côte à côte",
+            "step": "Adresse"
+        },
+        {
+            "caption": "Envoyez le lien. Recevez un oui.",
+            "step": "Partager"
+        },
+        {
+            "caption": "Livrez celle qui vous plaît",
+            "step": "Livrer"
+        }
+    ]
+}
