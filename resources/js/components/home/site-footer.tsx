@@ -1,26 +1,31 @@
 import { Link, usePage } from '@inertiajs/react';
 import { GitHubMark } from '@/components/home/github-mark';
+import {
+    TypingWordmark,
+    useTypingWordmark,
+} from '@/components/home/typing-wordmark';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { pricing } from '@/routes';
 import { index as recipes } from '@/routes/recipes';
 
-/** The marketing pages' footer; the GitHub link only on an install that exposes its source (HOME-007). */
+/** The marketing pages' footer, whose wordmark types itself out on hover and now and then (BRAND-001); the GitHub link only on an install that exposes its source (HOME-007). */
 export function SiteFooter() {
     const { exposeSource } = usePage().props;
+    const typing = useTypingWordmark({ occasionally: true });
 
     return (
         <footer className="border-t border-[#2A2320]">
             <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-8 text-sm text-[#B3A69C] sm:flex-row sm:items-center">
-                <span className="flex items-center gap-2 font-medium tracking-[-0.02em] text-[#F5EFEA]">
+                <span
+                    onPointerEnter={typing.retype}
+                    className="flex items-center gap-2 font-medium tracking-[-0.02em] text-[#F5EFEA]"
+                >
                     <OneDropMark className="size-5 rounded-md ring-1 ring-white/10" />
-                    <span className="flex items-baseline">
-                        onedrop
-                        <span
-                            aria-hidden="true"
-                            className="ml-[2px] inline-block h-[3px] w-2 bg-[#FF9F2E]"
-                        />
-                    </span>
+                    <TypingWordmark
+                        typing={typing}
+                        cursorClassName="ml-[2px] inline-block h-[3px] w-2 bg-[#FF9F2E]"
+                    />
                 </span>
                 <span>Vibe-code it. Ship it anywhere.</span>
                 <Link

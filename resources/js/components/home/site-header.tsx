@@ -1,8 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import { FEATURES } from '@/components/home/features';
 import { GitHubMark } from '@/components/home/github-mark';
-import { usePoppingCursor } from '@/components/home/popping-cursor';
+import { GONE_MS, usePoppingCursor } from '@/components/home/popping-cursor';
 import { ProductMenu } from '@/components/home/product-menu';
+import {
+    TypingWordmark,
+    useTypingWordmark,
+} from '@/components/home/typing-wordmark';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { dashboard, login, pricing, register } from '@/routes';
@@ -15,6 +19,20 @@ import { index as recipes } from '@/routes/recipes';
  */
 export function SiteHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
     const { pop, cursor } = usePoppingCursor();
+    const typing = useTypingWordmark({ occasionally: true });
+
+    /** Hovering pops the cursor (HOME-003), then the word types itself out once it's back (BRAND-001). */
+    const typeOnHover = () => {
+        if (typing.isTyping) {
+            return;
+        }
+
+        if (pop()) {
+            window.setTimeout(typing.retype, GONE_MS + 400);
+        } else {
+            typing.retype();
+        }
+    };
     const { exposeSource } = usePage().props;
 
     return (
@@ -23,14 +41,15 @@ export function SiteHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
                 <Link
                     href="/"
                     aria-label="OneDrop"
-                    onPointerEnter={pop}
+                    onPointerEnter={typeOnHover}
                     className="flex items-center gap-2.5 text-xl font-medium tracking-[-0.02em]"
                 >
                     <OneDropMark className="size-8 rounded-[9px] ring-1 ring-white/10" />
-                    <span className="flex items-baseline">
-                        onedrop
-                        {cursor}
-                    </span>
+                    <TypingWordmark
+                        typing={typing}
+                        cursor={cursor}
+                        cursorClassName="ml-[3px] inline-block h-1 w-3 shrink-0 bg-[#FF9F2E]"
+                    />
                 </Link>
                 <nav className="hidden items-center gap-6 text-sm text-[#B3A69C] md:flex">
                     <ProductMenu

@@ -103,15 +103,25 @@ test('a visitor opens the product menu and jumps to a feature', function () {
         ->assertNoJavaScriptErrors();
 })->group('HOME-001');
 
-test('hovering over the logo pops its cursor into particles and it comes back', function () {
+test('hovering over the logo pops its cursor into particles, and it comes back and types the name out', function () {
     visit('/')
         ->wait(5)
         ->hover('@logo-cursor')
         ->assertAttribute('@logo-cursor', 'data-state', 'popped')
-        ->wait(1.5)
+        ->wait(1.6)
         ->assertAttribute('@logo-cursor', 'data-state', 'idle')
+        ->assertAttribute('header [data-test="wordmark"]', 'data-state', 'typing')
         ->assertNoJavaScriptErrors();
-})->group('HOME-001');
+})->group('HOME-001', 'BRAND-001');
+
+test('hovering over the footer\'s wordmark types it out again', function () {
+    visit('/')
+        ->hover('footer [data-test="wordmark"]')
+        ->assertAttribute('footer [data-test="wordmark"]', 'data-state', 'typing')
+        ->wait(3)
+        ->assertAttribute('footer [data-test="wordmark"]', 'data-state', 'idle')
+        ->assertNoJavaScriptErrors();
+})->group('BRAND-001');
 
 test('without the source exposed, the home page has no GitHub links or self-hosting', function () {
     config(['app.expose_source' => false]);

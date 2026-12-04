@@ -996,6 +996,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - User should see the OneDrop mark (a dark terminal tile holding an amber cursor) and the lowercase "onedrop" wordmark followed by the same amber cursor in the app's sidebar and header, not the starter kit's.
 - User should see the wordmark's cursor blink while hovering over it (not with reduced motion on).
+- Visitor should see the home page header's and footer's wordmark now and then backspace to its cursor and type "onedrop" out again, and do it on hover (in the header, once the popped cursor is back), without anything beside it moving (not with reduced motion on).
 - User should see the same mark on the sign-in pages, as the browser tab's icon, on the home page's header and footer, on link previews, in the docs and as the desktop app's icon.
 - User should see OneDrop in the browser tab title.
 - User should find Repository and Documentation links (under Help in the account menu) that go to OneDrop's GitHub repository (github.com/onedrop-io/onedrop) and its docs site (docs.onedrop.io); Repository only on an install that exposes its source (HOME-007).

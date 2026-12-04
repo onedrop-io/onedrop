@@ -3,7 +3,7 @@ import { findEasterEgg } from '@/components/home/easter-eggs';
 import { universe } from '@/components/home/particle-universe';
 
 /** How long the cursor stays gone before it bounces back, and the wait before it can pop again. */
-const GONE_MS = 1000;
+export const GONE_MS = 1000;
 const COOLDOWN_MS = 2500;
 
 /**
@@ -16,7 +16,8 @@ export function usePoppingCursor() {
     const lastPopAt = useRef(0);
     const [isGone, setIsGone] = useState(false);
 
-    const pop = () => {
+    /** Pops the cursor; says whether it did (it can't before the drop lands, during its cooldown or with reduced motion). */
+    const pop = (): boolean => {
         const cursor = cursorRef.current;
         const now = performance.now();
 
@@ -26,7 +27,7 @@ export function usePoppingCursor() {
             now - lastPopAt.current < COOLDOWN_MS ||
             window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ) {
-            return;
+            return false;
         }
 
         const rect = cursor.getBoundingClientRect();
@@ -38,6 +39,8 @@ export function usePoppingCursor() {
         setIsGone(true);
         findEasterEgg('logo');
         window.setTimeout(() => setIsGone(false), GONE_MS);
+
+        return true;
     };
 
     const cursor = (
