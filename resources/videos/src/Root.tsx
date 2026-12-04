@@ -1,6 +1,7 @@
 import { Composition } from 'remotion';
 import { Card, CARD_HEIGHT, CARD_WIDTH } from './Card';
 import { FPS, Recipe, totalFrames } from './Recipe';
+import { POSTER_HEIGHT, POSTER_WIDTH, Thumbnail } from './Thumbnail';
 import type { RecipeProps } from './Recipe';
 
 const placeholder: RecipeProps = {
@@ -32,6 +33,15 @@ export function Root() {
                 height={CARD_HEIGHT}
                 durationInFrames={1}
                 defaultProps={{ ...placeholder, picture: null }}
+            />
+            <Composition
+                id="Thumbnail"
+                component={Thumbnail}
+                fps={FPS}
+                width={POSTER_WIDTH}
+                height={POSTER_HEIGHT}
+                durationInFrames={1}
+                defaultProps={{ name: '', picture: null }}
             />
         </>
     );

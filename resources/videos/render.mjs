@@ -5,6 +5,8 @@
 // (`composer videos:render [name]` starts it):
 //
 //   node resources/videos/render.mjs [name ...]     every recording when no name is given
+//   node resources/videos/render.mjs --posters [name ...]
+//                                                    only the posters and cards, keeping the rendered video
 import {
     copyFileSync,
     existsSync,
@@ -62,7 +64,7 @@ function copyFonts(dir) {
     }
 }
 
-async function render(name) {
+async function render(name, postersOnly) {
     const dir = join(RECORDINGS, name);
     const film = JSON.parse(readFileSync(join(dir, 'film.json'), 'utf8'));
     copyFonts(dir);
@@ -109,51 +111,51 @@ async function render(name) {
     });
 
     let reported = 0;
-    await renderMedia({
-        serveUrl,
-        composition,
-        inputProps,
-        codec: 'h264',
-        crf: 22,
-        pixelFormat: 'yuv420p',
-        imageFormat: 'jpeg',
-        jpegQuality: 92,
-        outputLocation: join(OUT, `${name}.mp4`),
-        concurrency: null,
-        onProgress: ({ progress }) => {
-            if (progress - reported >= 0.1 || progress === 1) {
-                reported = progress;
-                console.log(`${name}: ${Math.round(progress * 100)}%`);
-            }
-        },
-        ...browser,
-    });
+    await (postersOnly
+        ? Promise.resolve()
+        : renderMedia({
+              serveUrl,
+              composition,
+              inputProps,
+              codec: 'h264',
+              crf: 22,
+              pixelFormat: 'yuv420p',
+              imageFormat: 'jpeg',
+              jpegQuality: 92,
+              outputLocation: join(OUT, `${name}.mp4`),
+              concurrency: null,
+              onProgress: ({ progress }) => {
+                  if (progress - reported >= 0.1 || progress === 1) {
+                      reported = progress;
+                      console.log(`${name}: ${Math.round(progress * 100)}%`);
+                  }
+              },
+              ...browser,
+          }));
 
-    // The poster: the moment the app goes live, at the end of the last scene in a browser or desktop app window (not on
-    // a phone, nor the opening title, which every video shares).
-    const fps = composition.fps;
-    const sceneFrames = (scene) =>
-        Math.max(30, Math.ceil((scene.durationMs / 1000) * fps) + 10);
-    let from = 108;
-    let poster = 0;
+    // The picture a poster without its own design falls back to, and the card's: the last frame in a browser or desktop
+    // app window (not on a phone).
     let picture = null;
 
     for (const scene of film.scenes) {
         if (scene.kind === 'browser' || scene.kind === 'app') {
-            poster = from + sceneFrames(scene) - 14;
             picture = scene.frames.at(-1)?.src ?? picture;
         }
-
-        from += sceneFrames(scene);
     }
 
+    // The poster: its design in Thumbnail.tsx, made to sell the video's idea at a glance.
+    const posterProps = { name, picture };
     await renderStill({
         serveUrl,
-        composition,
-        inputProps,
-        frame: poster,
+        composition: await selectComposition({
+            serveUrl,
+            id: 'Thumbnail',
+            inputProps: posterProps,
+            ...browser,
+        }),
+        inputProps: posterProps,
         imageFormat: 'jpeg',
-        jpegQuality: 88,
+        jpegQuality: 90,
         output: join(OUT, `${name}.jpg`),
         ...browser,
     });
@@ -179,12 +181,15 @@ async function render(name) {
     );
 }
 
-const names = process.argv.slice(2).length
-    ? process.argv.slice(2)
+// --posters: only the poster and card, from the recording, without rendering the video again.
+const postersOnly = process.argv.includes('--posters');
+const args = process.argv.slice(2).filter((arg) => arg !== '--posters');
+const names = args.length
+    ? args
     : readdirSync(RECORDINGS).filter((name) =>
           existsSync(join(RECORDINGS, name, 'film.json')),
       );
 
 for (const name of names) {
-    await render(name);
+    await render(name, postersOnly);
 }

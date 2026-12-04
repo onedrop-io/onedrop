@@ -1105,6 +1105,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each recipe's video should have its own track, light rap about what the recipe does, timed to the video: a female voice singing "One Drop!" under the title card, verses under the scenes, and a short sung tag under the end card ("One Drop, One Drop, ooh, One Drop"), the same in every video.
 - Developer should be able to make a video's track with `composer videos:music <name>` from its styles and lyrics in `resources/videos/music/tracks.json` (ElevenLabs Music, `ELEVENLABS_API_KEY`), and render it again.
 - Each video should say on its title card and link-preview card who it's for, and its phone scene should show its own messages with the live address.
+- Each video's poster should be designed for it: a headline that sells its idea and real pictures from its recording, with the middle left clear for the play button. Developer should be able to render only the posters and cards with `composer videos:render -- --posters [name]`.
 
 ## AGT-002: Choose the model and reasoning level
 
