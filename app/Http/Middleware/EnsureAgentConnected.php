@@ -10,13 +10,16 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureAgentConnected
 {
     /**
-     * Send users without a connected AI to onboarding, unless the install offers AI credits to build with (CREDIT-001).
+     * Send users without a connected AI to onboarding. Where the install offers AI credits (CREDIT-001) it's asked once,
+     * after signing up, and they can choose to start on the credits instead.
      *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user()?->agentConnections()->exists() && ! app(AiCredits::class)->enabled()) {
+        $user = $request->user();
+
+        if ($user && ! $user->agentConnections()->exists() && ($user->ai_onboarded_at === null || ! app(AiCredits::class)->enabled())) {
             return to_route('onboarding.ai');
         }
 

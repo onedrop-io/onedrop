@@ -244,6 +244,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('desktop/authorize', [DesktopSignInController::class, 'show'])->middleware('throttle:60,1')->name('desktop.authorize');
     Route::post('desktop/authorize', [DesktopSignInController::class, 'store'])->middleware('throttle:20,1')->name('desktop.authorize.store');
     Route::get('onboarding/ai', [OnboardingController::class, 'ai'])->name('onboarding.ai');
+    Route::post('onboarding/ai/skip', [OnboardingController::class, 'skipAi'])->name('onboarding.ai.skip');
+    // Connect GitHub after sign-up, or skip it (GIT-032).
+    Route::get('onboarding/github', [OnboardingController::class, 'github'])->name('onboarding.github');
+    Route::post('onboarding/github/skip', [OnboardingController::class, 'skipGitHub'])->name('onboarding.github.skip');
+    Route::get('onboarding/repository', [OnboardingController::class, 'repository'])->name('onboarding.repository');
+    // Local only: through the steps after sign-up again.
+    Route::get('onboarding/restart', [OnboardingController::class, 'restart'])->name('onboarding.restart');
     Route::get('auth/openrouter', [OpenRouterAuthController::class, 'redirect'])->name('openrouter.redirect');
     Route::get('auth/openrouter/callback', [OpenRouterAuthController::class, 'callback'])->name('openrouter.callback');
     Route::post('auth/chatgpt', [ChatGptAuthController::class, 'store'])->middleware('throttle:10,1')->name('chatgpt.store');

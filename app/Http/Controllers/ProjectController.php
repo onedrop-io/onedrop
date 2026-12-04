@@ -45,8 +45,13 @@ class ProjectController extends Controller
     /**
      * Show the "what are we working on today?" prompt.
      */
-    public function create(Request $request, ModelCatalog $catalog, GitHubApp $github, TemplateCatalog $templates): Response
+    public function create(Request $request, ModelCatalog $catalog, GitHubApp $github, TemplateCatalog $templates): Response|RedirectResponse
     {
+        // New sign-ups are asked about GitHub first (GIT-032); what they typed on the home page waits in the session.
+        if (OnboardingController::needsGitHub($request->user(), $github)) {
+            return to_route('onboarding.github');
+        }
+
         $agent = $catalog->newProjectAgent($request->user());
 
         return Inertia::render('projects/create', [

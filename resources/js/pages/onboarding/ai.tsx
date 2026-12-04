@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -10,12 +10,15 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { PendingStartNext } from '@/components/pending-start';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
+import { skip } from '@/routes/onboarding/ai';
 import type { AgentConnection, AgentProvider } from '@/types';
 
 export default function OnboardingAi({
     connections,
+    creditsEnabled,
 }: {
     connections: AgentConnection[];
+    creditsEnabled: boolean;
 }) {
     const [chosen, setChosen] = useState<AgentProvider | null>(null);
     const provider = providers.find((p) => p.id === chosen);
@@ -36,9 +39,11 @@ export default function OnboardingAi({
                                 : 'Which AI do you use?'}
                         </h1>
                         <p className="text-muted-foreground">
-                            Your apps get built on your own AI plan: no credits,
-                            no markup. Credentials are encrypted and only used
-                            inside your sandboxes.
+                            {creditsEnabled
+                                ? 'Have a Claude, ChatGPT or other AI plan? Build on it, with no markup. No plan? Start on free AI credits and connect one any time.'
+                                : 'Your apps get built on your own AI plan: no credits, no markup.'}{' '}
+                            Credentials are encrypted and only used inside your
+                            sandboxes.
                         </p>
                     </div>
 
@@ -101,6 +106,21 @@ export default function OnboardingAi({
                                 );
                             })}
                         </div>
+                    )}
+
+                    {creditsEnabled && connections.length === 0 && (
+                        <Form {...skip.form()} className="flex justify-end">
+                            {({ processing }) => (
+                                <Button
+                                    type="submit"
+                                    variant="ghost"
+                                    disabled={processing}
+                                    data-test="use-ai-credits"
+                                >
+                                    I don’t have one, start with free AI credits
+                                </Button>
+                            )}
+                        </Form>
                     )}
 
                     {connections.length > 0 && (

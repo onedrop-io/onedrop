@@ -3,6 +3,8 @@
 use App\Enums\HomeFolder;
 use App\Models\AgentConnection;
 use App\Models\DriveItem;
+use App\Models\GitHubAuthorization;
+use App\Models\GitHubInstallation;
 use App\Models\McpRegistryServer;
 use App\Models\McpServer;
 use App\Models\User;
@@ -16,6 +18,7 @@ use App\Sandbox\SandboxProvider;
 use Carbon\CarbonInterface;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\Scenarios\ChatHistory;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -158,6 +161,42 @@ test('MCP servers: searching the MCP Registry for error tracking', function () {
         ->assertSeeIn('@mcp-registry-results', 'needs a key')
         ->assertNoJavaScriptErrors(), fn ($page) => $page->script('document.activeElement?.blur()')));
 })->group('FIXTURE-002', 'AGT-021');
+
+test('a new sign-up is asked about GitHub, with a way past it for anyone who doesn\'t use it', function () {
+    config(['services.github_app' => [
+        'id' => '12345', 'slug' => 'onedrop-test', 'client_id' => 'Iv1.client', 'client_secret' => 'app-secret',
+        'private_key' => 'unused', 'webhook_secret' => 'hook-secret',
+    ]]);
+    $this->dev->forceFill(['github_onboarded_at' => null])->save();
+
+    visitForDocs('/onboarding/github', 'onboarding-github', fn ($page) => $page
+        ->assertSee('Do you use GitHub?')
+        ->assertVisible('@connect-github')
+        ->assertVisible('@skip-github')
+        ->assertNoJavaScriptErrors());
+})->group('FIXTURE-002', 'GIT-032');
+
+test('just connected to GitHub, a new sign-up is asked whether to start from one of their repositories', function () {
+    config(['services.github_app' => [
+        'id' => '12345', 'slug' => 'onedrop-test', 'client_id' => 'Iv1.client', 'client_secret' => 'app-secret',
+        'private_key' => 'unused', 'webhook_secret' => 'hook-secret',
+    ]]);
+    GitHubInstallation::factory()->for($this->dev)->create(['installation_id' => 777]);
+    GitHubAuthorization::factory()->for($this->dev)->create(['access_token' => 'ghu_user']);
+    Http::fake([
+        'api.github.com/user/installations/777/repositories*' => Http::response(['repositories' => collect([
+            ['team-timer', true, '2026-12-03T10:00:00Z'], ['bakery-site', false, '2026-11-28T10:00:00Z'], ['dotfiles', false, '2026-10-02T10:00:00Z'],
+        ])->map(fn (array $repository) => [
+            'full_name' => "dev/{$repository[0]}", 'name' => $repository[0], 'private' => $repository[1], 'pushed_at' => $repository[2],
+            'size' => 10, 'default_branch' => 'main', 'clone_url' => "https://github.com/dev/{$repository[0]}.git", 'html_url' => "https://github.com/dev/{$repository[0]}",
+        ])->all()]),
+    ]);
+
+    visitForDocs('/onboarding/repository', 'onboarding-repository', fn ($page) => $page
+        ->assertSee('Start from one of your repositories?')
+        ->assertSeeIn('@onboarding-repositories', 'dev/team-timer')
+        ->assertNoJavaScriptErrors());
+})->group('FIXTURE-002', 'GIT-032');
 
 test('settings open in a window over the page, with its sections on the left', function () {
     visitForDocs('/settings/profile', 'settings', fn ($page) => tap($page

@@ -7,6 +7,7 @@ use App\Enums\SandboxStatus;
 use App\Jobs\SyncGitRemote;
 use App\Models\GitHubInstallation;
 use App\Models\Project;
+use App\Models\User;
 use App\Sandbox\GitException;
 use App\Sandbox\GitHubApp;
 use App\Sandbox\GitHubSignInNeeded;
@@ -43,6 +44,7 @@ class GitHubAppController extends Controller
 
     /**
      * The same from the new-project page, to import a private repository (PRJ-009); GitHub sends them back there.
+     * With ?onboarding, from the GitHub step after sign-up (GIT-032), which it finishes.
      */
     public function installForImport(Request $request, GitHubApp $github): RedirectResponse
     {
@@ -60,9 +62,14 @@ class GitHubAppController extends Controller
     protected function toGitHub(Request $request, GitHubApp $github, ?int $projectId): RedirectResponse
     {
         $state = Str::random(40);
+        $onboarding = $projectId === null && $request->boolean('onboarding');
+        // From the step after sign-up, always sign in first: it comes straight back even for someone already
+        // connected (as after /onboarding/restart), where GitHub's install page wouldn't.
         $signInFirst = ! $request->boolean('reconnect')
-            && ($request->user()->githubInstallations()->doesntExist() || $github->userToken($request->user()) === null);
-        $request->session()->put('github_app', ['state' => $state, 'project' => $projectId, 'install_if_none' => $signInFirst]);
+            && ($onboarding || $request->user()->githubInstallations()->doesntExist() || $github->userToken($request->user()) === null);
+        $request->session()->put('github_app', [
+            'state' => $state, 'project' => $projectId, 'install_if_none' => $signInFirst, 'onboarding' => $onboarding,
+        ]);
 
         return redirect()->away($request->boolean('reconnect') || $signInFirst ? $github->authorizeUrl($state) : $github->installUrl($state));
     }
@@ -77,18 +84,25 @@ class GitHubAppController extends Controller
 
         $user = $request->user();
 
-        return $this->fromGitHub(function () use ($github, $user) {
-            $repositories = $user->githubInstallations()->get()
-                ->flatMap(fn (GitHubInstallation $installation) => $github->repositories($user, $installation->installation_id))
-                ->reject(fn (array $repository) => $repository['empty'])
-                ->unique('full_name')
-                ->sortByDesc('pushed_at')
-                ->map(fn (array $repository) => Arr::only($repository, ['full_name', 'private', 'html_url', 'pushed_at']))
-                ->values()
-                ->all();
+        return $this->fromGitHub(fn () => ['repositories' => static::importableFor($user, $github)]);
+    }
 
-            return ['repositories' => $repositories];
-        });
+    /**
+     * The repositories a user can start a project from: every one they and the app can both reach, across their
+     * installations, most recently pushed first, leaving out empty ones (PRJ-009, GIT-032).
+     *
+     * @return list<array{full_name: string, private: bool, html_url: string, pushed_at: string|null}>
+     */
+    public static function importableFor(User $user, GitHubApp $github): array
+    {
+        return $user->githubInstallations()->get()
+            ->flatMap(fn (GitHubInstallation $installation) => $github->repositories($user, $installation->installation_id))
+            ->reject(fn (array $repository) => $repository['empty'])
+            ->unique('full_name')
+            ->sortByDesc('pushed_at')
+            ->map(fn (array $repository) => Arr::only($repository, ['full_name', 'private', 'html_url', 'pushed_at']))
+            ->values()
+            ->all();
     }
 
     /**
@@ -313,7 +327,20 @@ class GitHubAppController extends Controller
 
     protected function backToGit(Request $request, ?Project $project, ?string $error = null): RedirectResponse
     {
+        $onboarding = (bool) $request->session()->pull('github_app.onboarding', false);
         $request->session()->forget('github_app');
+
+        // The GitHub step after sign-up (GIT-032): a failure asks again there, where they can still skip it.
+        if ($onboarding && $error !== null) {
+            return to_route('onboarding.github')->with('github_onboarding_error', $error);
+        }
+
+        // Connected: the next step asks whether to start from one of their repositories.
+        if ($onboarding) {
+            OnboardingController::finishGitHub($request->user());
+
+            return to_route('onboarding.repository');
+        }
 
         if ($project === null) {
             // Flashed, not in the URL: the dashboard redirects on to the organization's new-project page.

@@ -39,6 +39,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $last_login_at When they last signed in (USR-002)
  * @property string|null $last_login_method How: password, passkey, or a sign-in provider (google, github, ...)
  * @property Carbon|null $last_active_at When they last opened a page or did something in the app, to the 5 minutes (USR-004)
+ * @property Carbon|null $ai_onboarded_at When they chose AI credits over connecting their own AI after signing up (AI-001)
+ * @property Carbon|null $github_onboarded_at When they connected GitHub or skipped it after signing up (GIT-032)
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -95,6 +97,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
             'last_active_at' => 'datetime',
+            'ai_onboarded_at' => 'datetime',
+            'github_onboarded_at' => 'datetime',
         ];
     }
 

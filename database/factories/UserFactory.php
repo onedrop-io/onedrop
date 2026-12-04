@@ -34,6 +34,9 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            // Past the AI and GitHub steps after sign-up (AI-001, GIT-032); `newSignUp()` is someone who hasn't seen them.
+            'ai_onboarded_at' => now(),
+            'github_onboarded_at' => now(),
         ];
     }
 
@@ -76,6 +79,17 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'is_admin' => true,
+        ]);
+    }
+
+    /**
+     * Indicate that the user just signed up and hasn't been asked about their AI or GitHub yet (AI-001, GIT-032).
+     */
+    public function newSignUp(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'ai_onboarded_at' => null,
+            'github_onboarded_at' => null,
         ]);
     }
 }

@@ -135,7 +135,7 @@ test('nothing new spent means nothing is charged', function () {
     Http::assertNotSent(fn (Request $request) => $request->url() === 'https://autumn.test/v1/track');
 })->group('CREDIT-001');
 
-test('the AI onboarding is skipped only while credits are on', function (bool $creditsOn) {
+test('past the AI step, the AI onboarding is skipped only while credits are on', function (bool $creditsOn) {
     if (! $creditsOn) {
         config(['services.openrouter.provisioning_key' => null]);
     }
@@ -144,6 +144,29 @@ test('the AI onboarding is skipped only while credits are on', function (bool $c
 
     expect($response->headers->get('Location') === route('onboarding.ai'))->toBe(! $creditsOn);
 })->with(['credits on' => true, 'credits off' => false])->group('CREDIT-001');
+
+test('a new sign-up is asked about their AI even with credits on, and can start on the credits instead', function () {
+    $user = User::factory()->newSignUp()->create();
+    $this->actingAs($user);
+
+    $this->get(route('dashboard'))->assertRedirect(route('onboarding.ai'));
+    $this->get(route('onboarding.ai'))->assertInertia(fn ($page) => $page->where('creditsEnabled', true));
+
+    $this->post(route('onboarding.ai.skip'))->assertRedirect(route('dashboard'));
+
+    expect($user->fresh()->ai_onboarded_at)->not->toBeNull();
+    $this->get(route('dashboard'))->assertRedirect();
+    expect($this->get(route('dashboard'))->headers->get('Location'))->not->toBe(route('onboarding.ai'));
+})->group('AI-001', 'CREDIT-001');
+
+test('starting on credits isn\'t offered without them', function () {
+    config(['services.openrouter.provisioning_key' => null]);
+    $user = User::factory()->newSignUp()->create();
+
+    $this->actingAs($user)->post(route('onboarding.ai.skip'))->assertNotFound();
+    $this->get(route('onboarding.ai'))->assertInertia(fn ($page) => $page->where('creditsEnabled', false));
+    expect($user->fresh()->ai_onboarded_at)->toBeNull();
+})->group('AI-001', 'CREDIT-001');
 
 test('the model picker offers AI credits after the user\'s own AI, with what is left', function () {
     AgentConnection::factory()->for($this->user)->provider(AgentProvider::OpenRouter)->create();

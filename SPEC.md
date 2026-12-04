@@ -173,6 +173,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see an error when a key is rejected by the provider.
 - User should be taken straight to the new-project prompt after connecting their first AI during onboarding.
 - User should be able to continue to the app once at least one AI is connected.
+- On an install with AI credits (CREDIT-001), user should still be asked once after signing up, told they can build on their own plan with no markup or start on free AI credits, and be able to click "I don't have one, start with free AI credits" to go on without connecting one.
 
 ## AI-002: Manage AI connections
 
@@ -1712,6 +1713,18 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - OneDrop should hear about reviews from the GitHub App's webhook (`pull_request_review` submitted); admins should be told in Source Control when the app isn't subscribed to that event. Replying and resolving need the Pull requests: Read and write permission, and GitHub's refusals are shown on the reply, which stays a draft.
 - Only people who can change the project should address, reply, resolve, apply suggestions or post replies.
 
+## GIT-032: Connect GitHub after sign-up
+
+- After signing up (and connecting an AI, where that's asked), user should be asked "Do you use GitHub?" before the new-project page, when the install has a GitHub App.
+- User should see in plain words what connecting it gives them (their repositories, private ones too; saving each project to a repository; reviewing changes as pull requests), and a note for anyone who doesn't know GitHub that they don't need it and can skip.
+- User should be able to click "Connect GitHub" to sign in through the GitHub App (and install it when it's on none of their accounts, as on the new-project page, PRJ-009), then see one more step in the same style: "Start from one of your repositories?", listing the repositories they can start from (newest first, private ones marked, empty ones left out, a filter box when there are more than 6). Clicking one starts a project from it right away (PRJ-009, on their default AI); "Not now, I'll start something new" goes to the new-project page. With none to list, it links to GitHub to choose some.
+- User should be able to click "Skip for now" and go straight to the new-project page; GitHub can still be connected later from the new-project page or a project's Source Control.
+- User should be asked once: after connecting or skipping it never shows again. A cancelled or failed connection brings them back to the step with the reason, where they can try again or skip.
+- User who signed in with GitHub should be told it takes one more click; one already connected to the GitHub App shouldn't see the step. "Connect GitHub" here always signs in through the app first, so it comes straight back even for someone connected, and asks them to install it only when it's on none of their accounts.
+- What they picked on the home page (HOME-004) should still be waiting on the new-project page afterwards.
+- People who signed up before the step existed shouldn't see it.
+- Developer should be able to go through the steps after sign-up again locally without signing up: visiting `/onboarding/restart` (local only, 404 elsewhere) clears them for the signed-in account and opens the AI step, and every step then shows even with an AI or GitHub already connected (Connect GitHub signs in again and leads on to the repository step); `php artisan onboarding:reset {email} [--disconnect]` does the same for any account (never in production), `--disconnect` also removing its AI and GitHub connections so both steps show.
+
 ## SCM-001: Source Control tab
 
 - User should be able to open a Source Control tab (from "+", the header's Commit button, or Tools → Source Control) that can fill the workspace or sit beside other tabs, like VS Code's; old `?tool=git` links open it.
@@ -2335,7 +2348,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## CREDIT-001: AI credits to start
 
-- On an install with AI credits turned on, user should be able to build without connecting their own AI: they skip the AI onboarding and the agent runs on "AI credits" (DeepSeek Flash through OpenRouter by default).
+- On an install with AI credits turned on, user should be able to build without connecting their own AI: the AI onboarding is asked once after signing up, they can choose to start on the credits there (AI-001), and the agent runs on "AI credits" (DeepSeek Flash through OpenRouter by default).
 - User on AI credits should be able to pick any OpenRouter model in the model picker, DeepSeek Flash first; the run is paid from the credits at that model's price.
 - Each organization should start with $5 of AI credits once, plus $1 every month that doesn't carry over; the monthly $1 is used first.
 - Each run on credits should be charged to the project's organization at the provider's price, with no markup, from what OpenRouter says the organization's key spent.

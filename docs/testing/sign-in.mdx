@@ -29,3 +29,15 @@ Needs two OneDrop logins with different emails (say one per organization) and on
 - [ ] Waiting more than 10 minutes on **Choose an account** before picking goes back to **Log in** with "That sign-in has expired."
 - [ ] A project owned by the second login gets `GITHUB_TOKEN` (Tools → Secrets shows it from that login's GitHub), and `docker pull ghcr.io/<owner>/<private image>` works in its Shell.
 - [ ] Disconnecting GitHub from one login leaves the other connected, and sign-in with GitHub then goes straight in as the one still connected.
+
+## GIT-032: Connect GitHub after sign-up
+
+Needs an install with the GitHub App set up and real GitHub accounts: one with the app on no account, one in an organization a teammate installed it on. The fakes skip GitHub's real sign-in and install pages.
+
+- [ ] On an install with AI credits, signing up with email and a password first asks **Which AI do you use?**; **I don’t have one, start with free AI credits** then lands on **Do you use GitHub?**, not the new-project page.
+- [ ] **Skip for now** goes to the new-project page; logging out and in again never shows the step again.
+- [ ] Another new sign-up whose GitHub account has the app on none of its accounts: **Connect GitHub** signs in on GitHub, then shows GitHub's install page. Installing it on the personal account goes to **Start from one of your repositories?**, listing their repositories (private ones too). Clicking one starts a project from it and opens it, with the code in the sandbox.
+- [ ] A new sign-up in an organization a teammate already installed the app on: **Connect GitHub** only signs in (no install page) and lists the organization's repositories; **Not now, I'll start something new** goes to the new-project page.
+- [ ] Cancelling on GitHub's sign-in page comes back to **Do you use GitHub?** with "GitHub sign-in was cancelled.", and **Skip for now** still works.
+- [ ] Signing up with **Continue with GitHub** shows "You signed in with GitHub. One more click…"; **Connect GitHub** goes through without asking for a password.
+- [ ] Picking a template on the home page before signing up: after the GitHub step, the template is still waiting on the new-project page.
