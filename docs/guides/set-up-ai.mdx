@@ -120,6 +120,12 @@ OneDrop asks **Which AI do you use?** and shows five icons: Claude, Codex, OpenR
       Your sandboxes run on a server, so your Ollama server needs a public address. OneDrop refuses private, loopback and internal addresses (like `localhost` or `192.168.x.x`). Put it behind a reverse proxy with a key, and don't expose an Ollama server without one.
     </Warning>
 
+    {/* source:on
+    <Note>
+      On a local install (`APP_ENV=local`), private addresses are allowed. In Docker sandboxes, `http://localhost:11434` is your own machine. Self-hosters can allow private addresses on a server with `SANDBOX_OLLAMA_PRIVATE_SERVERS=true`.
+    </Note>
+    /source:on */}
+
     ### Run OneDrop's checks on your server
 
     OneDrop runs small checks around the agent: how a turn ended, whether a message holds a secret, which preview errors are real, how big a request is for **Auto**. They normally use Jev on OpenRouter. If you pull [Nimble](https://ollama.com/library/nimble) on your server, OneDrop asks it there instead, so those checks are free and stay on your server:
@@ -188,7 +194,13 @@ The chat shows what Auto picked for each run, for example "Auto picked Claude So
 
 Changing the model takes effect on your next message; the agent keeps the conversation. Each model shows its context size and price per million tokens (input/output).
 
+{/* source:on
+New projects start on the model you picked last. Until you pick one, they start on your subscription's (or else your default provider's) default model, set by whoever runs OneDrop (`SANDBOX_MODEL_*` in [Configuration](/self-hosting/configuration#agent)).
+/source:on */}
+
+{/* source:off */}
 New projects start on the model you picked last. Until you pick one, they start on your subscription's (or else your default provider's) default model, set by whoever runs OneDrop.
+{/* /source:off */}
 
 <Warning>
     OpenRouter reserves the maximum possible cost of each request before running

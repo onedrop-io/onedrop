@@ -64,9 +64,17 @@ Some apps need things only your computer can reach: an intranet site, a database
 While the app is open, the agent, the Shell and the preview reach those hosts through your computer: each at a local address in the sandbox, and web hosts also through a proxy under their own names. The agent knows which ones it can use. Your computer only connects to the hosts on the list, and only for projects you turned sharing on for.
 
 <Note>
+    {/* source:on
+    Apps published to OneDrop's hosting run in the cloud, so they can't reach
+    your network. For an app that needs it after it's published,
+    [self-host OneDrop](/install) or publish it to your tailnet.
+    /source:on */}
+
+    {/* source:off */}
     Apps published to OneDrop's hosting run in the cloud, so they can't reach
     your network. For an app that needs it after it's published, publish it
     to your tailnet.
+    {/* /source:off */}
 </Note>
 
 ### Run it on your computer
@@ -106,3 +114,15 @@ Click **Log out** in the account menu at the bottom of the sidebar. To sign the 
   <img className="block dark:hidden" src="/images/screenshots/desktop-app-settings.png" alt="Settings → Desktop app listing three computers the app is signed in on, each with Sign out" />
   <img className="hidden dark:block" src="/images/screenshots/desktop-app-settings-dark.png" alt="Settings → Desktop app listing three computers the app is signed in on, each with Sign out" />
 </Frame>
+
+{/* source:on
+## Run it from source
+
+The app lives in `desktop/`: Tauri, running the web app's own pages (`resources/js`) and talking to the install over HTTP with the token it got when you signed in. You need [Rust](https://www.rust-lang.org/tools/install) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system, and PHP with `composer install` done, since the web's typed routes are generated from Laravel.
+
+```bash
+composer install && npm install
+npm run desktop:dev     # opens the app, reloading as you change desktop/src
+npm run desktop:build   # installers in desktop/src-tauri/target/release/bundle
+```
+/source:on */}

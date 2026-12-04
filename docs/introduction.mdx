@@ -12,14 +12,37 @@ OneDrop turns a description like "a time-off tracker for my team" into a working
 
 What sets it apart:
 
+{/* source:on
+- **Built for production.** The agent writes standard code (React, or Laravel with a database when the app needs one), runs the tests, and has sign-in, secrets, analytics, and feature flags built in. It's code a developer can review and extend.
+- **Bring your own subscription.** Start on free AI credits at onedrop.io, then build on your Claude Pro or Max plan or your ChatGPT Plus or Pro plan, or your own key for Anthropic, OpenAI, Google, OpenRouter, or Ollama. You pay your provider directly, with no markup.
+- **Deploy anywhere.** Publish to OneDrop's hosting, your own Fly.io and Cloudflare accounts, your own domain, or your team's Tailscale network, or self-host OneDrop on your laptop, any Ubuntu server, or AWS. Nothing is locked to one host or one framework.
+- **Free to self-host.** OneDrop is source available under the [Elastic License 2.0](https://www.elastic.co/licensing/elastic-license): use it, change it, and run it for your own team or company. The one thing you can't do is offer it to others as a hosted service.
+/source:on */}
+
+{/* source:off */}
 - **Built for production.** The agent writes standard code (React, or Laravel with a database when the app needs one), runs the tests, and has sign-in, secrets, analytics, and feature flags built in. It's code a developer can review and extend.
 - **Bring your own subscription.** Start on free AI credits at onedrop.io, then build on your Claude Pro or Max plan or your ChatGPT Plus or Pro plan, or your own key for Anthropic, OpenAI, Google, OpenRouter, or Ollama. You pay your provider directly, with no markup.
 - **Deploy anywhere.** Publish to OneDrop's hosting, your own Fly.io and Cloudflare accounts, your own domain, or your team's Tailscale network. Nothing is locked to one host or one framework.
+{/* /source:off */}
 
 ## Ways to use it
 
+{/* source:on
+- **In your browser.** Sign up at [onedrop.io](https://onedrop.io) and start building on free AI credits, with nothing to install. This is where most people start.
+- **On your desktop.** The [desktop app](/guides/desktop-app) for macOS, Windows and Linux signs in to your onedrop.io account, or to a OneDrop your team runs.
+- **On your own servers.** Self-host it for free. On macOS or Linux, with Docker running:
+
+    ```bash
+    curl -fsSL https://onedrop.io/install | sh
+    ```
+
+    See [Install on your computer](/install) for what it does, or [install on a server](/self-hosting/install-anywhere) for your team. A self-hosted OneDrop has no marketing home page: its address opens the log-in page, or your projects once you're signed in.
+/source:on */}
+
+{/* source:off */}
 - **In your browser.** Sign up at [onedrop.io](https://onedrop.io) and start building on free AI credits, with nothing to install. This is where most people start.
 - **On your desktop.** The [desktop app](/guides/desktop-app) for macOS, Windows and Linux signs in to your onedrop.io account.
+{/* /source:off */}
 
 ## How it works
 
@@ -46,6 +69,18 @@ What sets it apart:
 
 OneDrop is built for trusted teams: people inside a company who want to build internal tools without setting up a development environment. It is not designed to host apps for anonymous strangers.
 
+{/* source:on
+<Columns cols={2}>
+    <Card title="Quickstart" icon="rocket" href="/quickstart">
+        Run OneDrop on your machine in a few minutes.
+    </Card>
+    <Card title="Architecture" icon="blocks" href="/development/architecture">
+        How the pieces fit together.
+    </Card>
+</Columns>
+/source:on */}
+
+{/* source:off */}
 <Columns cols={2}>
     <Card title="Set up your AI" icon="sparkles" href="/guides/set-up-ai">
         Connect your Claude or ChatGPT plan, or an API key.
@@ -54,3 +89,4 @@ OneDrop is built for trusted teams: people inside a company who want to build in
         Describe an app and watch it get built.
     </Card>
 </Columns>
+{/* /source:off */}

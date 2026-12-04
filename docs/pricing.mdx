@@ -1,22 +1,43 @@
 ---
 title: 'Plans and pricing'
-description: 'Solo, Team and Business plans. Bring your own AI on any plan with no markup.'
+description: 'Solo, Team and Business plans. Bring your own AI on any plan with no markup.' # source:off
+# source:on description: 'Self-host OneDrop for free, or pick a hosted plan. Bring your own AI on any plan with no markup.'
 ---
 
 OneDrop charges for teams and hosting, never for your AI. Connect your own AI on any plan and it costs exactly what your provider charges. If you don't have your own, paid plans include monthly AI credits.
 
+{/* source:on
+<Frame>
+  <img className="block dark:hidden" src="/images/screenshots/pricing-source.png" alt="The pricing page with the Self-hosted, Solo, Team and Business plans, billed yearly" />
+  <img className="hidden dark:block" src="/images/screenshots/pricing-source-dark.png" alt="The pricing page with the Self-hosted, Solo, Team and Business plans, billed yearly" />
+</Frame>
+/source:on */}
+
+{/* source:off */}
 <Frame>
   <img className="block dark:hidden" src="/images/screenshots/pricing.png" alt="The pricing page with the Solo, Team and Business plans, billed yearly" />
   <img className="hidden dark:block" src="/images/screenshots/pricing-dark.png" alt="The pricing page with the Solo, Team and Business plans, billed yearly" />
 </Frame>
+{/* /source:off */}
 
 ## Plans
 
+{/* source:on
+| Plan        | Price                                   | Builders  | Always-on apps | AI credits each month |
+| ----------- | --------------------------------------- | --------- | -------------- | --------------------- |
+| Self-hosted | Free                                    | Unlimited | Unlimited      | Bring your own        |
+| Solo        | $20/month, or $16/month billed yearly   | 1         | 3              | $10                   |
+| Team        | $99/month, or $79/month billed yearly   | Up to 10  | 20             | $50, shared           |
+| Business    | $299/month, or $239/month billed yearly | Up to 50  | 50             | $200, shared          |
+/source:on */}
+
+{/* source:off */}
 | Plan        | Price                                   | Builders  | Always-on apps | AI credits each month |
 | ----------- | --------------------------------------- | --------- | -------------- | --------------------- |
 | Solo        | $20/month, or $16/month billed yearly   | 1         | 3              | $10                   |
 | Team        | $99/month, or $79/month billed yearly   | Up to 10  | 20             | $50, shared           |
 | Business    | $299/month, or $239/month billed yearly | Up to 50  | 50             | $200, shared          |
+{/* /source:off */}
 
 - **Builders** are people who create or change apps. Anyone can open a published app, for free.
 - **Always-on apps** are published apps kept running with their own link. There's no limit on projects.
@@ -33,3 +54,8 @@ On every plan, each person can [connect their own AI](/guides/set-up-ai): a Chat
 - You can top up any time, at provider rates.
 - Hosting never uses credits. If credits run out, building waits for a top-up, and published apps keep running.
 
+{/* source:on
+## Self-hosting
+
+OneDrop is free to self-host under the [Elastic License 2.0](https://www.elastic.co/licensing/elastic-license). [Install it](/self-hosting/install-anywhere) on your laptop, any Ubuntu server, or [AWS](/self-hosting/deploy-aws) with every feature and no limits. You pay only for your servers and your AI.
+/source:on */}

@@ -146,7 +146,13 @@ Connect a remote repository to push your commits to it and pull commits others m
 
 ### Connect GitHub
 
+{/* source:on
+If your OneDrop has a [GitHub App](/self-hosting/github-app) set up, click **Connect to GitHub**. A dialog walks you through it.
+/source:on */}
+
+{/* source:off */}
 Click **Connect to GitHub**. A dialog walks you through it.
+{/* /source:off */}
 
 **The first time**, click **Continue to GitHub** and sign in. If OneDrop is already on your account or an organization you're in (a teammate installed it), that's all. Otherwise GitHub asks you to install it: pick your account or an organization, choose all repositories or only the ones OneDrop may use, and approve. GitHub brings you back with the dialog open. If you end up back on the project without GitHub bringing you, open Source Control: the dialog asks **Finished installing on GitHub?** Click **Continue** to pick up the installation.
 
@@ -200,7 +206,13 @@ Without the GitHub App, or for another git host (**Other git host**), connect wi
 - **Disconnect** in the **⋮** menu forgets the remote and its token. The repository itself is untouched.
 
 <Note>
+    {/* source:on
+    The token is stored encrypted by OneDrop and never shown again. It never goes into the sandbox: pushes and pulls run on OneDrop's server, which carries commits in and out of the sandbox. Remotes must use HTTPS, and on the public internet unless your admin allows private networks (see [configuration](/self-hosting/configuration)).
+    /source:on */}
+
+    {/* source:off */}
     The token is stored encrypted by OneDrop and never shown again. It never goes into the sandbox: pushes and pulls run on OneDrop's server, which carries commits in and out of the sandbox. Remotes must use HTTPS, and on the public internet.
+    {/* /source:off */}
 </Note>
 
 ## Private GitHub packages
@@ -220,5 +232,11 @@ Every sandbox of a project you own, task copies too, then has your GitHub token 
 - Each GitHub sign-in gets a new token. It doesn't touch your sandboxes, since the one they have keeps working: each one gets the new token the next time you open its project, or before its agent's next run. Its app keeps running; it isn't restarted for the new token.
 
 <Note>
+    {/* source:on
+    Only package reading (`read:packages`) is asked for, not access to your repositories. The token never goes into the project's files or your home folder, so it doesn't end up in commits, hosted apps, snapshots or remixes. Your organization's owners and admins, who can open your projects' Shell, could read it there. Your admin needs a GitHub OAuth app for this (see [social login](/self-hosting/social-login)).
+    /source:on */}
+
+    {/* source:off */}
     Only package reading (`read:packages`) is asked for, not access to your repositories. The token never goes into the project's files or your home folder, so it doesn't end up in commits, hosted apps, snapshots or remixes. Your organization's owners and admins, who can open your projects' Shell, could read it there.
+    {/* /source:off */}
 </Note>

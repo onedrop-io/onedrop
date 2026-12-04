@@ -1027,7 +1027,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - With it off, visitor should see the Solo, Team and Business plans on the pricing page, without the Self-hosted plan, its comparison row, its question, or "Self-host with no limits".
 - With it on, everything above shows as HOME-001, HOME-005, BRAND-001 and PRICE-001 describe.
 - Desktop downloads still come from the repository's releases either way.
-- The public docs (introduction, pricing, guides) shouldn't mention self-hosting, the source, its license or the GitHub repository; installing, self-hosting and development are in the Self-hosting & development tab, hidden and private, kept up to date for when it's shown.
+- With the docs' source hidden (the default), the public docs (introduction, pricing, guides, recipes) shouldn't mention self-hosting, the source, its license or the GitHub repository, nor link into the Self-hosting & development tab, which is hidden and private.
+- Owner should be able to show or hide the source in the docs with one command, `composer docs:source on|off`, then commit: it shows or hides the Self-hosting & development tab, the GitHub link in the docs footer, and every passage that differs (each page keeps both wordings, the hidden one as an MDX comment). Run with no argument, it says which the docs show.
+- Switching on then off should give back every page exactly, and a page whose markers are malformed should stop the switch and be reported.
 
 ## HOME-004: Start a project from the home page
 

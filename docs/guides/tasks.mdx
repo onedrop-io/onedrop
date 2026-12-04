@@ -56,7 +56,13 @@ Only code merges. Rows added to a database in a task's copy stay there, while sc
     Agents keep databases inside the sandbox unless you ask for an outside one.
 </Warning>
 
+{/* source:on
+Each copy is a sandbox of its own, and there's no limit on how many a project runs at once unless one is set. Your organization's owners and admins can set one in [its settings](/guides/organizations#manage-your-organization), and on your own install an admin can set one for every project in [Settings → Sandboxes](/self-hosting/administration#sandbox-providers); the lower one applies. At the limit, apply or delete a task to start another. Self-hosters can also turn copies off so tasks share Main's sandbox, in [configuration](/self-hosting/configuration).
+/source:on */}
+
+{/* source:off */}
 Each copy is a sandbox of its own, and there's no limit on how many a project runs at once unless one is set. Your organization's owners and admins can set one in [its settings](/guides/organizations#manage-your-organization). At the limit, apply or delete a task to start another.
+{/* /source:off */}
 
 ## Start a task
 

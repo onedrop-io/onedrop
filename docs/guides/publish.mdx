@@ -3,7 +3,13 @@ title: 'Publish a project'
 description: 'Give a project its own URL, private to your team or public to anyone.'
 ---
 
+{/* source:on
+Publishing gives a project its own address. On a [server install](/install#install-on-a-server) it can be on your own domain, such as `https://timesheets-4.onedrop.example.com`. Anywhere, including a laptop, it can be on your team's [Tailscale](https://tailscale.com) network, such as `https://timesheets-4.your-tailnet.ts.net`. Where hosting is set up, it can also be deployed to [Hosting](/guides/hosting), where it runs on its own.
+/source:on */}
+
+{/* source:off */}
 Publishing gives a project its own address. It can be on your team's [Tailscale](https://tailscale.com) network, such as `https://timesheets-4.your-tailnet.ts.net`. Where hosting is set up, it can also be deployed to [Hosting](/guides/hosting), where it runs on its own.
+{/* /source:off */}
 
 <Info>
     Publishing to your domain or Tailscale shares the live sandbox, including
@@ -76,3 +82,7 @@ The agent doesn't deploy anything itself: you press **Publish**. If you ask for 
 Published URLs reach your app as `localhost`, so frameworks that block unknown hostnames (such as Vite and Next.js dev servers) work without extra configuration.
 
 Apps that refuse to be shown in frames (Rails and Django send `X-Frame-Options: SAMEORIGIN` by default) still show in the preview: OneDrop drops that header, and a `frame-ancestors` policy, for the preview only. Apps whose own code refuses to run in a frame (NocoDB, for one) work too: the preview rewrites those checks, so the app behaves as it does in its own tab. Your published URL keeps all of them.
+
+{/* source:on
+Setting up Tailscale for your server is covered in [Tailscale publishing](/self-hosting/tailscale).
+/source:on */}

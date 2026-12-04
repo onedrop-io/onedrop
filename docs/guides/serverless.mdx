@@ -24,7 +24,13 @@ SST isn't supported, because `sst dev` needs a real AWS account. Firebase's emul
 ## AWS Lambda
 
 <Info>
+{/* source:on
+An admin turns on **Docker inside sandboxes** in **Settings → Sandboxes** first. See [Docker inside sandboxes](/self-hosting/sandboxes#docker-inside-sandboxes).
+/source:on */}
+
+{/* source:off */}
 An admin turns on **Docker inside sandboxes** in **Settings → Sandboxes** first.
+{/* /source:off */}
 </Info>
 
 AWS services the functions use run as local stand-ins in the sandbox's Docker: DynamoDB Local, S3Mock for S3, and ElasticMQ for SQS. The code reaches them through the AWS SDK's standard endpoint settings (`AWS_ENDPOINT_URL_DYNAMODB` and the like), so it has nothing that only works locally. A setup script creates the app's tables, buckets and queues, and adds sample data.

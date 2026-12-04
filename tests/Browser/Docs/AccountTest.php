@@ -137,3 +137,14 @@ test('the pricing page compares the plans', function () {
         ->assertSeeIn('@solo-price', '$16')
         ->assertNoJavaScriptErrors());
 })->group('FIXTURE-002', 'PRICE-001');
+
+test('the pricing page compares the plans, with the Self-hosted plan where the source is exposed', function () {
+    config(['app.multi_tenant' => true, 'app.expose_source' => true]);
+    auth()->logout();
+
+    visitForDocs('/pricing', 'pricing-source', fn ($page) => $page
+        ->assertSee('Bring your own AI. We never mark it up.')
+        ->assertPresent('@plan-self-hosted')
+        ->assertSeeIn('@team-price', '$79')
+        ->assertNoJavaScriptErrors());
+})->group('FIXTURE-002', 'PRICE-001', 'HOME-007');

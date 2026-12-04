@@ -86,6 +86,9 @@
             "@putenv DOCS_SCREENSHOTS=1",
             "@php vendor/bin/pest --group=FIXTURE-002"
         ],
+        "docs:source": [
+            "@php artisan docs:source --ansi"
+        ],
         "videos:record": [
             "Composer\\Config::disableProcessTimeout",
             "@php vendor/bin/pest --group=VIDEO-001"

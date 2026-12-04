@@ -29,6 +29,25 @@ The rules for working on OneDrop live in `AGENTS.md` at the repo root, and apply
 | Preview these docs        | `cd docs && npx mint dev`                              |
 | Add dev data              | `php artisan scenario:load`                            |
 | Retake docs screenshots   | `npm run build && composer docs:screenshots`           |
+| Show or hide the source in these docs | `composer docs:source on` (or `off`), then commit |
+
+## Showing the source
+
+The app shows OneDrop's source (the GitHub links and the self-hosting pitch) only where `APP_EXPOSE_SOURCE=true` ([configuration](/self-hosting/configuration)). These docs can't read that setting, so they switch on their own: `composer docs:source on` shows this tab, the GitHub link in the footer and every passage about self-hosting, and `composer docs:source off` hides them again. Commit the result to publish it. `composer docs:source` alone says which the docs show now.
+
+Where a public page reads differently, it keeps both wordings. Write each as a whole paragraph, list or table, with the markers on their own lines and a blank line before and after:
+
+```mdx
+{/* source:on
+Self-hosters can allow private addresses with `SANDBOX_OLLAMA_PRIVATE_SERVERS=true`.
+/source:on */}
+
+{/* source:off */}
+An admin can allow private addresses.
+{/* /source:off */}
+```
+
+The block not in use is an MDX comment, left out of the built site (but readable in the repository). In frontmatter, end the live line with `# source:on` or `# source:off` and start the other with it. The switch only rewrites pages that can be public, never this tab's. `tests/Feature/SourceDocsTest.php` checks the markers on every public page and that, with the source hidden, the introduction, pricing, guides and recipes don't mention self-hosting, the source or the repository.
 
 ## When CI fails
 

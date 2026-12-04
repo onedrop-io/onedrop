@@ -5,9 +5,25 @@ description: 'How OneDrop keeps each company’s projects, groups, invites and s
 
 An organization is the boundary between companies. Its projects, groups, invites and shared skills are only seen by the people in it. Your profile, sign-in methods, SSH keys and AI connections belong to you and come with you to every organization you're in.
 
-## Joining an organization
+{/* source:on
+## Your own install
+/source:on */}
 
+{/* source:off */}
+## Joining an organization
+{/* /source:off */}
+
+{/* source:on
+A self-hosted OneDrop has one organization, named after the install. Everyone who signs up joins it, and the first account owns it. Admins run it, so nothing changes for a single company.
+
+## The hosted install
+
+On the hosted OneDrop each company has its own organization:
+/source:on */}
+
+{/* source:off */}
 Each company has its own organization:
+{/* /source:off */}
 
 - Signing up gives you a new organization that you own, named after you.
 - Signing up through an [invite](/guides/invite-people) puts you in the inviter's organization instead.
@@ -25,7 +41,13 @@ The address says which organization a page belongs to:
 | `/o/<slug>/groups`, `/o/<slug>/invitations` | Its groups and invites               |
 | `/projects/<id>`                            | The project's organization           |
 
+{/* source:on
+The organization you're in shows under your name at the bottom of the sidebar. Click your name and open the organization's submenu, shown with its logo (or, without one, its initial on the hosted install and your install's logo on your own), to switch to another organization (you land on its new-project page) or open its settings.
+/source:on */}
+
+{/* source:off */}
 The organization you're in shows under your name at the bottom of the sidebar. Click your name and open the organization's submenu, shown with its logo (or, without one, its initial), to switch to another organization (you land on its new-project page) or open its settings.
+{/* /source:off */}
 
 The sidebar lists the projects of the organization you're in, and new projects go into it. Opening an organization's page or one of its projects makes it your current organization, so signing in takes you back there. Two browser tabs can be in two different organizations.
 
@@ -66,9 +88,19 @@ Its pages are under **Organization** in [Settings](/guides/settings). Everyone i
 - **Connect its own hosting accounts** (Fly.io, Cloudflare, Neon, Upstash) in **Hosting accounts**, so its apps are [hosted](/guides/hosting#use-your-organizations-own-accounts) there and billed to it.
 - **Remove someone**. They leave the organization's groups and lose its projects right away; the projects stay in the organization. Anyone can **Leave** an organization the same way.
 
+{/* source:on
+On your own install everyone stays in its one organization. To take someone out, an admin deletes their account.
+/source:on */}
+
 ## Email domains
 
+{/* source:on
+On the hosted install, owners and admins can let everyone with a work email join the organization, without sending invites. In **Settings → Organization → Members**, under **Email domains**:
+/source:on */}
+
+{/* source:off */}
 Owners and admins can let everyone with a work email join the organization, without sending invites. In **Settings → Organization → Members**, under **Email domains**:
+{/* /source:off */}
 
 1. Enter your company's email domain (for example `acme.com`) and click **Add domain**.
 2. Add the TXT record it shows (`onedrop-verification=…`) to that domain where its DNS is managed. Leave the name empty, or use `@`, so the record is on the domain itself.
@@ -87,3 +119,7 @@ Removing a domain keeps everyone who joined through it. While a domain is verifi
 ## Organization usage
 
 Owners and admins see a usage link named after the organization in the account menu (for example **Acme usage**). It's the [Usage](/guides/usage) page for every agent run in the organization's projects, deleted projects included, with a **Person** breakdown showing whose runs they were.
+
+{/* source:on
+Platform admins run the install itself (see [Administer OneDrop](/self-hosting/administration)). On the hosted install that doesn't give them access to a company's projects.
+/source:on */}
