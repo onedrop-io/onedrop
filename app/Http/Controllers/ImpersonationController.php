@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Admins signing in as another user to see what they see (USR-003), and signing back in as themselves.
@@ -40,9 +41,10 @@ class ImpersonationController extends Controller
     }
 
     /**
-     * Stop impersonating and sign back in as the admin.
+     * Stop impersonating and sign back in as the admin. A full page load, not an Inertia visit: the page the admin was on
+     * belongs to the person they were signed in as, and its polls and live updates would come back 403 as the admin.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request): Response
     {
         $impersonation = Impersonation::current();
         abort_if($impersonation === null, 404);
@@ -62,6 +64,6 @@ class ImpersonationController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('You are signed in as yourself again.')]);
 
-        return redirect()->route('users.show', $impersonation->user_id);
+        return Inertia::location(route('users.show', $impersonation->user_id));
     }
 }

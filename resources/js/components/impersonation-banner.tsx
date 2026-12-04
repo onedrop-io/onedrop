@@ -1,6 +1,17 @@
-import { Link, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { UserRoundCog } from 'lucide-react';
 import ImpersonationController from '@/actions/App/Http/Controllers/ImpersonationController';
+
+/**
+ * Stop impersonating. The page behind the banner keeps reloading itself (polls, live updates); once the session is
+ * the admin's again, those reloads aren't allowed (the project isn't theirs) and would show a 403. So drop them, ignore
+ * any that fail on the way out, and let the server send the browser to a fresh page load.
+ */
+function stopImpersonating() {
+    router.cancelAll();
+    router.on('httpException', () => false);
+    router.delete(ImpersonationController.destroy().url);
+}
 
 /** Shown on every page while an admin is signed in as someone else (USR-003). */
 export default function ImpersonationBanner() {
@@ -21,14 +32,14 @@ export default function ImpersonationBanner() {
                 You ({impersonator.name}) are signed in as{' '}
                 <strong>{auth.user.name}</strong>.
             </span>
-            <Link
-                href={ImpersonationController.destroy()}
-                as="button"
+            <button
+                type="button"
+                onClick={stopImpersonating}
                 className="font-medium underline underline-offset-4"
                 data-test="stop-impersonating"
             >
                 Stop impersonating
-            </Link>
+            </button>
         </div>
     );
 }

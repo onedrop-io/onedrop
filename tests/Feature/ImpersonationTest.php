@@ -31,6 +31,19 @@ test('admins can sign in as a user and back as themselves, and it is recorded', 
         ->assertInertia(fn (Assert $page) => $page->where('impersonator', null)->where('impersonations.0.admin', 'Ada Admin'));
 })->group('USR-003');
 
+test('stopping from the app is a full page load, so the page left behind does not reload as the admin', function () {
+    $admin = User::factory()->admin()->create();
+    $user = User::factory()->create();
+    $this->actingAs($admin)->post(route('users.impersonate', $user));
+
+    $this->withHeaders(['X-Inertia' => 'true'])->delete(route('impersonation.destroy'))
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('users.show', $user))
+        ->assertSessionHas('inertia.flash_data.toast.message', 'You are signed in as yourself again.');
+
+    $this->assertAuthenticatedAs($admin);
+})->group('USR-003');
+
 test('admins cannot impersonate themselves or another admin', function () {
     $admin = User::factory()->admin()->create();
 
