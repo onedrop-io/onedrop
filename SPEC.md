@@ -1225,6 +1225,14 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Without live updates (an install without Reverb), the reply should still appear as it's written, about once a second.
 - Steps from before this change, or from a sandbox not yet updated, should still show as plain lines.
 
+## AGT-020: See the agent starting when it's slow to take the message
+
+- When the agent hasn't taken the message after about 5 seconds (its server still starting, or fetching what it needs on a cold start), user should see a running "Starting OpenCode" step (or Claude Code, or Codex) instead of a bare "Thinking…".
+- Once the agent has the message, the step should read "Started OpenCode", done, and the agent's own steps follow.
+- A quick start should show no such step.
+- A run that ends before the agent takes the message should not leave the step spinning.
+- The agent should get the message within seconds of its server being ready, even when the server took a connection while it was still starting and never answered it.
+
 ## AGT-019: See a step while the agent writes it
 
 - User should see a step as soon as the model starts writing a tool call, with a spinner, not only once the call is written: writing a big file or a long command can take a minute, which used to show as a bare "Working…".

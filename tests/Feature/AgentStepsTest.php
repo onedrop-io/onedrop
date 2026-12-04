@@ -235,3 +235,27 @@ test('steps still running when the run ends stop showing as running', function (
     'finished' => [fn () => agentEvents('claude_code', [['type' => 'onedrop.exit', 'code' => 0]]), 'done'],
     'stopped' => [fn () => test()->actingAs(test()->user)->post(route('projects.agent.stop', test()->project)), 'stopped'],
 ])->group('AGT-017');
+
+test('an agent slow to take the message shows as starting, then started once it has it', function (string $agent, string $name) {
+    agentEvents($agent, [['type' => 'onedrop.starting', 'id' => 'run-starting', 'agent' => $name, 'state' => 'started']])->assertOk();
+
+    expect(steps($this->project))->toBe([["Starting {$name}", 'running', null]]);
+
+    agentEvents($agent, [['type' => 'onedrop.starting', 'id' => 'run-starting', 'agent' => $name, 'state' => 'finished']])->assertOk();
+
+    expect(steps($this->project))->toBe([["Started {$name}", 'done', null]]);
+})->with([
+    ['opencode', 'OpenCode'],
+    ['claude_code', 'Claude Code'],
+    ['codex', 'Codex'],
+])->group('AGT-020');
+
+test('a starting step still running when the run ends stops showing as running', function () {
+    app()->instance(AgentRunner::class, new FakeAgentRunner);
+    agentEvents('opencode', [
+        ['type' => 'onedrop.starting', 'id' => 'run-starting', 'agent' => 'OpenCode', 'state' => 'started'],
+        ['type' => 'onedrop.exit', 'code' => 1, 'stderr' => 'boom'],
+    ]);
+
+    expect(steps($this->project)[0][1])->toBe('done');
+})->group('AGT-020');

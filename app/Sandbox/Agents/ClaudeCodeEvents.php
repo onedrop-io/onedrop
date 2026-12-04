@@ -35,6 +35,7 @@ class ClaudeCodeEvents extends AgentEvents
             'assistant' => $this->assistant($conversation, is_array($event['message'] ?? null) ? $event['message'] : []),
             'user' => $this->toolResults($conversation, is_array($event['message'] ?? null) ? $event['message'] : []),
             'onedrop.delta' => $this->streamed($conversation, $event),
+            'onedrop.starting' => $this->starting($conversation, $event),
             'system' => match ($event['subtype'] ?? null) {
                 'api_retry' => $this->say($conversation, MessageRole::Activity, 'Claude is busy, retrying'),
                 // Its slash commands, for the chat's menu (AGT-016).

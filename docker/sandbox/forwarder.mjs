@@ -28,6 +28,7 @@ import {
     ClaudeTranslator,
     CodexTranslator,
     OpenCodeTranslator,
+    SlowStart,
     StreamRedactor,
     coalesce,
     redact,
@@ -368,6 +369,11 @@ const SECRETS = secretValues(process.env, [
 const streamRedactor = new StreamRedactor(SECRETS);
 
 function emit(events) {
+    // The agent has the message: a "Starting …" step, if one showed, is done (AGT-020).
+    if (events.length > 0) {
+        pending.push(...slowStart.begun());
+    }
+
     for (const event of events) {
         if (event.type === 'onedrop.delta') {
             const delta = streamRedactor.push(event.block, event.delta);
@@ -383,6 +389,16 @@ function emit(events) {
 
 // Tell the platform we're alive before the model's first token.
 pending.push({ type: 'onedrop.start' });
+
+// An agent that hasn't taken the message after a few seconds says it's starting, rather than "Thinking…" (AGT-020).
+const SLOW_START_MS = 5000;
+const slowStart = new SlowStart(
+    `${RUN_ID}-starting`,
+    { opencode: 'OpenCode', claude_code: 'Claude Code', codex: 'Codex' }[
+        APP_AGENT
+    ] ?? 'the agent',
+);
+setTimeout(() => pending.push(...slowStart.late()), SLOW_START_MS).unref();
 
 writeFileSync(PID_FILE, String(process.pid));
 
@@ -535,18 +551,34 @@ function freePort() {
     });
 }
 
+// How long one try at a server's events waits for it to answer. A server still starting can take a connection and
+// never answer it (OpenCode once held one for the 5 minutes Node waits by default, with the prompt not yet given);
+// a new try gets through once it's up (AGT-020).
+const CONNECT_TIMEOUT_MS = 10000;
+
 // Read a server's events (`text/event-stream`), retrying until the server is up. Resolves once connected; the events
 // keep arriving until `signal` aborts.
 async function subscribe(url, headers, onEvent, signal) {
     for (let attempt = 0; attempt < 300 && !stopped; attempt++) {
+        const tried = new AbortController();
+        const abort = () => tried.abort();
+        const timeout = setTimeout(abort, CONNECT_TIMEOUT_MS);
         let response;
 
+        signal.addEventListener('abort', abort, { once: true });
+
         try {
-            response = await fetch(url, { headers, signal });
+            response = await fetch(url, { headers, signal: tried.signal });
         } catch {
             if (signal.aborted) {
                 return false;
             }
+        } finally {
+            clearTimeout(timeout);
+        }
+
+        if (!response?.ok) {
+            signal.removeEventListener('abort', abort);
         }
 
         if (response?.ok) {

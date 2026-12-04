@@ -90,6 +90,21 @@ abstract class AgentEvents
     }
 
     /**
+     * The agent taking a while to take the message (AGT-020), sent by the forwarder as `onedrop.starting`: a running
+     * "Starting OpenCode" step, done once the agent has the message, so a slow start doesn't look like a stuck
+     * "Thinking…".
+     *
+     * @param  array<string, mixed>  $event
+     */
+    protected function starting(Conversation $conversation, array $event): void
+    {
+        $agent = is_string($event['agent'] ?? null) && trim($event['agent']) !== '' ? Str::limit(trim($event['agent']), 40) : 'the agent';
+        $finished = ($event['state'] ?? null) === 'finished';
+
+        $this->step($conversation, $finished ? "Started {$agent}" : "Starting {$agent}", (string) ($event['id'] ?? ''), $finished ? 'done' : 'running');
+    }
+
+    /**
      * A piece of the reply or thinking the agent is writing (AGT-017), sent by the forwarder as `onedrop.delta`.
      *
      * @param  array<string, mixed>  $event

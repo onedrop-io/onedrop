@@ -34,6 +34,7 @@ class CodexEvents extends AgentEvents
             'item.started' => $this->started($conversation, $item),
             'item.completed' => $this->completed($conversation, $item),
             'onedrop.delta' => $this->streamed($conversation, $event),
+            'onedrop.starting' => $this->starting($conversation, $event),
             // Codex retries a failed request a few times before giving up with turn.failed.
             'error' => str_starts_with((string) ($event['message'] ?? ''), 'Reconnecting') ? $this->say($conversation, MessageRole::Activity, 'Reconnecting to OpenAI') : null,
             'turn.completed' => $this->turnCompleted($conversation, is_array($event['usage'] ?? null) ? $event['usage'] : [], $event['model'] ?? null),

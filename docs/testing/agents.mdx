@@ -32,6 +32,14 @@ Run once per agent (OpenCode, Claude Code, Codex), with a prompt like "run `ls`,
 - [ ] Stop mid-turn: no step keeps spinning.
 - [ ] A sandbox that hasn't picked up the new tool files yet (or older chats) shows plain step lines, and nothing breaks.
 
+### A slow start (AGT-020)
+
+With OpenCode, in a sandbox that hasn't run an agent for a while (or after deleting `~/.cache/opencode` in the Shell), send a message.
+
+- [ ] If the agent doesn't have it within about 5 seconds, a "Starting OpenCode" step shows with a spinner instead of a bare **Thinking…**.
+- [ ] Once the agent has it, the step reads "Started OpenCode" and the agent's own steps follow; a quick start shows no such step.
+- [ ] Stop during the start: the step stops spinning.
+
 ### Steps while they're written (AGT-019)
 
 Run with Claude Code and with OpenCode, with a prompt like "write a 400-line README describing every file in the project, then run `ls -la`".

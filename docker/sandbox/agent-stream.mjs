@@ -173,6 +173,49 @@ export function structuredPatchDiff(hunks) {
         .join('\n');
 }
 
+/**
+ * The agent taking a while to take the message (AGT-020): its server starting, or OpenCode fetching what it needs on a
+ * cold start, can take minutes, which showed as a bare "Thinking…". Once the start is slow (`late`), a running
+ * "Starting …" step is sent; the agent's first event (`begun`) finishes it. A quick start sends nothing.
+ */
+export class SlowStart {
+    constructor(id, agent) {
+        this.id = id;
+        this.agent = agent;
+        this.shown = false;
+        this.done = false;
+    }
+
+    late() {
+        if (this.shown || this.done) {
+            return [];
+        }
+
+        this.shown = true;
+
+        return [this.event('started')];
+    }
+
+    begun() {
+        if (this.done) {
+            return [];
+        }
+
+        this.done = true;
+
+        return this.shown ? [this.event('finished')] : [];
+    }
+
+    event(state) {
+        return {
+            type: 'onedrop.starting',
+            id: this.id,
+            agent: this.agent,
+            state,
+        };
+    }
+}
+
 /** Merges consecutive pieces of the same block, so a batch carries one per block. */
 export function coalesce(events) {
     const merged = [];

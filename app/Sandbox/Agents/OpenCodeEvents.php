@@ -32,6 +32,7 @@ class OpenCodeEvents extends AgentEvents
             'text' => $this->say($conversation, MessageRole::Assistant, trim((string) ($part['text'] ?? '')), $this->partId($part)),
             'tool_use' => $this->toolUsed($conversation, $part),
             'onedrop.delta' => $this->streamed($conversation, $event),
+            'onedrop.starting' => $this->starting($conversation, $event),
             'step_finish' => $this->stepFinished($conversation, $part, $event['model'] ?? null),
             'error' => $this->sayFailure($conversation, $this->explainError($conversation, $this->errorMessage($event['error'] ?? null))),
             'onedrop.exit' => $this->finish($conversation, (int) ($event['code'] ?? 0), (string) ($event['stderr'] ?? '')),

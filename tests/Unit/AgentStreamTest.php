@@ -199,3 +199,12 @@ test('long output keeps its start and end, and a batch\'s pieces of one block go
             ['type' => 'text'],
         ]);
 })->group('AGT-017');
+
+test('a slow start shows a starting step once, finished by the agent\'s first event; a quick one shows nothing', function () {
+    $events = agentStream('const slow = new m.SlowStart("r-starting", "OpenCode"); const quick = new m.SlowStart("q", "Codex"); return { slow: [...slow.late(), ...slow.late(), ...slow.begun(), ...slow.begun(), ...slow.late()], quick: [...quick.begun(), ...quick.late()] };');
+
+    expect($events['slow'])->toBe([
+        ['type' => 'onedrop.starting', 'id' => 'r-starting', 'agent' => 'OpenCode', 'state' => 'started'],
+        ['type' => 'onedrop.starting', 'id' => 'r-starting', 'agent' => 'OpenCode', 'state' => 'finished'],
+    ])->and($events['quick'])->toBe([]);
+})->group('AGT-020');
