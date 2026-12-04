@@ -35,6 +35,20 @@ class Media
     }
 
     /**
+     * The languages a recipe's video was also published in (VIDEO-002): each `<slug>-<code>` entry, by its code.
+     *
+     * @return list<string>
+     */
+    public function translations(string $slug): array
+    {
+        return collect(array_keys($this->published()))
+            ->map(fn (string $name) => preg_match('/^'.preg_quote($slug, '/').'-([a-z]{2})$/', $name, $match) ? $match[1] : null)
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Record a recipe's uploaded files (bucket keys by kind).
      *
      * @param  array<string, string>  $keys

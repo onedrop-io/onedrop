@@ -9,6 +9,12 @@ namespace App\Marketing;
  */
 final readonly class Recipe
 {
+    /** What each language's button says (VIDEO-002): its own name and its flag. Add a language here when its first video is made. */
+    public const LANGUAGES = [
+        'en' => ['label' => 'English', 'flag' => '🇬🇧'],
+        'fr' => ['label' => 'Français', 'flag' => '🇫🇷'],
+    ];
+
     /**
      * @param  list<string>  $needs  What they need before starting.
      * @param  list<array{title: string, body: string}>  $steps
@@ -49,7 +55,41 @@ final readonly class Recipe
     }
 
     /**
-     * @return array{slug: string, title: string, summary: string, level: string, time: string, description: string, needs: list<string>, steps: list<array{title: string, body: string}>, video: string|null, poster: string|null}
+     * The video in each language it was published in, English (the recording's own) first; empty before it's rendered.
+     *
+     * @return list<array{code: string, label: string, flag: string, title: string, video: string, poster: string|null, card: string|null}>
+     */
+    public function videos(): array
+    {
+        if ($this->video() === null) {
+            return [];
+        }
+
+        $media = app(Media::class);
+        $codes = array_filter($media->translations($this->slug), fn (string $code) => isset(self::LANGUAGES[$code]));
+
+        return array_map(fn (string $code) => [
+            'code' => $code,
+            ...self::LANGUAGES[$code],
+            'title' => $code === 'en' ? $this->title : $this->translatedTitle($code),
+            'video' => $code === 'en' ? $this->video() : $media->url("{$this->slug}-{$code}", 'video'),
+            'poster' => $code === 'en' ? $this->poster() : $media->url("{$this->slug}-{$code}", 'poster'),
+            'card' => $code === 'en' ? $this->card() : $media->url("{$this->slug}-{$code}", 'card'),
+        ], ['en', ...array_values($codes)]);
+    }
+
+    /**
+     * The video's title in that language, from its words (resources/videos/translations), for its link preview.
+     */
+    private function translatedTitle(string $code): string
+    {
+        $path = resource_path("videos/translations/{$this->slug}-{$code}.json");
+
+        return is_file($path) ? (json_decode((string) file_get_contents($path), true)['title'] ?? $this->title) : $this->title;
+    }
+
+    /**
+     * @return array{slug: string, title: string, summary: string, level: string, time: string, description: string, needs: list<string>, steps: list<array{title: string, body: string}>, video: string|null, poster: string|null, videos: list<array{code: string, label: string, flag: string, title: string, video: string, poster: string|null, card: string|null}>}
      */
     public function toArray(): array
     {
@@ -64,6 +104,7 @@ final readonly class Recipe
             'steps' => $this->steps,
             'video' => $this->video(),
             'poster' => $this->poster(),
+            'videos' => $this->videos(),
         ];
     }
 

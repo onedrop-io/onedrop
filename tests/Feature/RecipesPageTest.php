@@ -102,6 +102,69 @@ test('logged-in users see a recipe with their account', function () {
         ->assertInertia(fn (Assert $page) => $page->component('recipes/show')->where('auth.user.id', $user->id));
 })->group('RECIPE-001');
 
+test('a recipe lists its video in each language it was published in, English first, for the page\'s switcher', function () {
+    $manifest = tempnam(sys_get_temp_dir(), 'published');
+    $media = new Media($manifest, 'https://media.example.com');
+    app()->instance(Media::class, $media);
+    $recipe = recipeForTest();
+
+    try {
+        // A French version alone shows nothing: the English one is the recipe's own.
+        $media->record('test-recipe-xyz-fr', ['video' => 'recipes/fr.mp4', 'poster' => 'recipes/fr.jpg', 'card' => 'recipes/fr-card.jpg']);
+        expect($recipe->videos())->toBe([]);
+
+        $media->record('test-recipe-xyz', ['video' => 'recipes/en.mp4', 'poster' => 'recipes/en.jpg', 'card' => 'recipes/en-card.jpg']);
+        // Neither another recipe that starts with the same name nor a language with no button is listed.
+        $media->record('test-recipe-xyz-more', ['video' => 'recipes/more.mp4', 'poster' => 'recipes/more.jpg', 'card' => 'recipes/more-card.jpg']);
+        $media->record('test-recipe-xyz-zz', ['video' => 'recipes/zz.mp4', 'poster' => 'recipes/zz.jpg', 'card' => 'recipes/zz-card.jpg']);
+
+        expect($recipe->videos())->toBe([
+            ['code' => 'en', 'label' => 'English', 'flag' => '🇬🇧', 'title' => 'A test recipe', 'video' => 'https://media.example.com/recipes/en.mp4', 'poster' => 'https://media.example.com/recipes/en.jpg', 'card' => 'https://media.example.com/recipes/en-card.jpg'],
+            ['code' => 'fr', 'label' => 'Français', 'flag' => '🇫🇷', 'title' => 'A test recipe', 'video' => 'https://media.example.com/recipes/fr.mp4', 'poster' => 'https://media.example.com/recipes/fr.jpg', 'card' => 'https://media.example.com/recipes/fr-card.jpg'],
+        ]);
+    } finally {
+        File::delete($manifest);
+    }
+})->group('VIDEO-002');
+
+test('the live-link recipe\'s page offers its French video, which has its own address', function () {
+    $this->get(route('recipes.show', 'a-live-link-for-every-task'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('language', 'en')
+            ->where('recipe.videos.0.code', 'en')
+            ->where('recipe.videos.1.code', 'fr')
+            ->where('recipe.videos.1.video', fn (string $video) => str_contains($video, 'a-live-link-for-every-task-fr')));
+
+    // Opens in French, with the French title and card as its link preview.
+    $this->get(route('recipes.show', ['recipe' => 'a-live-link-for-every-task', 'language' => 'fr']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')->where('language', 'fr'))
+        ->assertSee('Un lien en direct pour chaque tâche · OneDrop recipes', false)
+        ->assertSee('a-live-link-for-every-task-fr-card-', false);
+})->group('VIDEO-002');
+
+test('a recipe\'s own address plays the video in the browser\'s language when it has one, English otherwise', function () {
+    $opens = fn (string $slug, ?string $accept) => $this->withHeaders($accept === null ? [] : ['Accept-Language' => $accept])
+        ->get(route('recipes.show', $slug))
+        ->assertOk()
+        ->assertHeader('Vary')
+        ->viewData('page')['props']['language'];
+
+    expect($opens('a-live-link-for-every-task', 'fr-FR,fr;q=0.9,en;q=0.8'))->toBe('fr')
+        ->and($opens('a-live-link-for-every-task', 'de-DE,de;q=0.9,fr;q=0.5'))->toBe('fr')
+        ->and($opens('a-live-link-for-every-task', 'en-US,en;q=0.9,fr;q=0.8'))->toBe('en')
+        ->and($opens('a-live-link-for-every-task', 'de-DE'))->toBe('en')
+        ->and($opens('a-live-link-for-every-task', null))->toBe('en')
+        ->and($opens('first-app-with-your-ai', 'fr-FR'))->toBe('en');
+})->group('VIDEO-002');
+
+test('a recipe\'s address in a language it has no video in is not found, and /en is the recipe\'s own address', function () {
+    $this->get('/recipes/a-live-link-for-every-task/de')->assertNotFound();
+    $this->get('/recipes/first-app-with-your-ai/fr')->assertNotFound();
+    $this->get('/recipes/a-live-link-for-every-task/en')->assertRedirect(route('recipes.show', 'a-live-link-for-every-task'));
+})->group('VIDEO-002');
+
 test('a recipe that doesn\'t exist is not found', function () {
     $this->get(route('recipes.show', 'no-such-recipe'))->assertNotFound();
 })->group('RECIPE-001');

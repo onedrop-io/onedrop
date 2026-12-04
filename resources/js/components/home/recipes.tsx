@@ -16,6 +16,16 @@ export type Recipe = {
     /** The rendered video and its poster (VIDEO-001), or null until they're rendered. */
     video: string | null;
     poster: string | null;
+    /** The video in each language it was made in (VIDEO-002), English first; empty until it's rendered. */
+    videos: {
+        code: string;
+        label: string;
+        flag: string;
+        title: string;
+        video: string;
+        poster: string | null;
+        card: string | null;
+    }[];
 };
 
 /** Keeps the page's overscroll the marketing pages' dark while it's open, like the pricing page. */
@@ -90,7 +100,7 @@ export function RecipeCard({
 }) {
     return (
         <Link
-            href={show(recipe.slug)}
+            href={show({ recipe: recipe.slug })}
             className={`group grid gap-6 rounded-3xl p-3 ring-1 ring-white/10 transition hover:bg-white/[0.03] hover:ring-[#FF4D1C]/40 focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none ${featured ? 'lg:grid-cols-[1.35fr_1fr] lg:items-center' : ''}`}
             data-test={`recipe-${recipe.slug}`}
         >

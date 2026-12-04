@@ -1,5 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check } from 'lucide-react';
+import { useState } from 'react';
 import {
     RecipeChips,
     RecipePicture,
@@ -9,17 +10,29 @@ import type { Recipe } from '@/components/home/recipes';
 import { SiteFooter } from '@/components/home/site-footer';
 import { SiteHeader } from '@/components/home/site-header';
 import { dashboard, register } from '@/routes';
-import { index as recipes } from '@/routes/recipes';
+import { index as recipes, show } from '@/routes/recipes';
 
 /** One recipe (RECIPE-001): its video, what you need, its steps, and a button to start. */
-export default function RecipePage({ recipe }: { recipe: Recipe }) {
+export default function RecipePage({
+    recipe,
+    language: opened,
+}: {
+    recipe: Recipe;
+    /** The language its address asked for (`/recipes/<slug>/fr`, VIDEO-002), English otherwise. */
+    language: string;
+}) {
     const { auth } = usePage().props;
     const isLoggedIn = Boolean(auth.user);
     useMarketingBackground();
+    const [language, setLanguage] = useState(opened);
+    const [switched, setSwitched] = useState(false);
+    const shown =
+        recipe.videos.find((version) => version.code === language) ??
+        recipe.videos[0];
 
     return (
         <>
-            <Head title={recipe.title} />
+            <Head title={shown?.title ?? recipe.title} />
 
             <div className="min-h-screen bg-[#0A0807] font-sans text-[#F5EFEA] antialiased [color-scheme:dark]">
                 <SiteHeader isLoggedIn={isLoggedIn} />
@@ -55,10 +68,13 @@ export default function RecipePage({ recipe }: { recipe: Recipe }) {
                             </p>
 
                             <div className="mt-10">
-                                {recipe.video ? (
+                                {shown ? (
                                     <video
-                                        src={recipe.video}
-                                        poster={recipe.poster ?? undefined}
+                                        key={shown.code}
+                                        src={shown.video}
+                                        poster={shown.poster ?? undefined}
+                                        autoPlay={switched}
+                                        lang={shown.code}
                                         controls
                                         playsInline
                                         preload="metadata"
@@ -67,6 +83,52 @@ export default function RecipePage({ recipe }: { recipe: Recipe }) {
                                     />
                                 ) : (
                                     <RecipePicture recipe={recipe} />
+                                )}
+                                {recipe.videos.length > 1 && (
+                                    <div
+                                        role="group"
+                                        aria-label="Video language"
+                                        className="mt-4 flex flex-wrap justify-center gap-2"
+                                        data-test="recipe-languages"
+                                    >
+                                        {recipe.videos.map((version) => (
+                                            <button
+                                                key={version.code}
+                                                type="button"
+                                                lang={version.code}
+                                                aria-pressed={
+                                                    version.code === shown?.code
+                                                }
+                                                onClick={() => {
+                                                    setLanguage(version.code);
+                                                    // Its own address, to share it in that language.
+                                                    window.history.replaceState(
+                                                        window.history.state,
+                                                        '',
+                                                        show.url({
+                                                            recipe: recipe.slug,
+                                                            language:
+                                                                version.code ===
+                                                                'en'
+                                                                    ? undefined
+                                                                    : version.code,
+                                                        }),
+                                                    );
+                                                    setSwitched(true);
+                                                }}
+                                                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-[#B3A69C] ring-1 ring-white/10 transition hover:text-white focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none aria-pressed:bg-white/10 aria-pressed:text-white aria-pressed:ring-white/25"
+                                                data-test={`recipe-language-${version.code}`}
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-base leading-none"
+                                                >
+                                                    {version.flag}
+                                                </span>
+                                                {version.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                 )}
                             </div>
                         </div>

@@ -1112,6 +1112,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Developer should be able to make a recipe's video in another language without recording it again: its words (title, captions, steps, messages, cards) in `resources/videos/translations/<name>.json` and its own track in `tracks.json`, then `composer videos:music <name>` and `composer videos:render <name>`.
 - The video should keep the original's scenes and timing, with its title card, captions, steps, phone messages, end card, poster and link-preview card in that language, and verses rapped in it; "One Drop!" and the closing tag stay sung in English.
 - The first is RECIPE-004 in French: `a-live-link-for-every-task-fr`.
+- User should be able to switch a recipe's video between its languages with flag buttons under it (🇬🇧 English, 🇫🇷 Français), shown only when it has more than one; switching plays the other one.
+- User should be able to share a recipe in another language at its own address (`/recipes/a-live-link-for-every-task/fr`), which opens on that video, with that language's title and card as its link preview; `/en` goes to the recipe's own address, and a language it has no video in is not found.
+- User should see a recipe's video in their browser's language when it has one, and in English otherwise; the page's text stays English.
 
 ## AGT-002: Choose the model and reasoning level
 

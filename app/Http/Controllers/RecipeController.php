@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Marketing\Recipe;
 use App\Marketing\Recipes;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class RecipeController extends Controller
 {
@@ -20,19 +22,35 @@ class RecipeController extends Controller
     }
 
     /**
-     * One recipe, with its video and steps; its picture and sentence are the link preview.
+     * One recipe, with its video and steps; its picture and sentence are the link preview. With a language
+     * (`/recipes/<slug>/fr`, VIDEO-002) it opens on the video in that language, and the preview is that video's card.
      */
-    public function show(Recipes $recipes, string $recipe): Response
+    public function show(Request $request, Recipes $recipes, string $recipe, ?string $language = null): SymfonyResponse
     {
         $found = $recipes->find($recipe) ?? abort(404);
 
-        return Inertia::render('recipes/show', [
+        if ($language === 'en') {
+            return to_route('recipes.show', $found->slug, 301);
+        }
+
+        $version = $language === null ? null : (collect($found->videos())->firstWhere('code', $language) ?? abort(404));
+
+        // Its own address plays the video in the browser's language when there is one (English is first, so it wins
+        // ties and is the fallback); the link preview stays English, as crawlers ask for it.
+        $codes = array_column($found->videos(), 'code') ?: ['en'];
+        $playing = $version['code'] ?? $request->getPreferredLanguage($codes) ?? 'en';
+
+        $page = Inertia::render('recipes/show', [
             'recipe' => $found->toArray(),
+            'language' => $playing,
         ])->withViewData(['meta' => array_filter([
-            'title' => "{$found->title} · OneDrop recipes",
+            'title' => ($version['title'] ?? $found->title).' · OneDrop recipes',
             'description' => $found->summary,
-            'image' => $found->card(),
-            'image_alt' => $found->title,
+            'image' => $version['card'] ?? $found->card(),
+            'image_alt' => $version['title'] ?? $found->title,
         ])]);
+
+        // So a cache never hands one visitor's language to another.
+        return $page->toResponse($request)->setVary('Accept-Language', false);
     }
 }
