@@ -13,6 +13,8 @@ final readonly class Recipe
     public const LANGUAGES = [
         'en' => ['label' => 'English', 'flag' => '🇬🇧'],
         'fr' => ['label' => 'Français', 'flag' => '🇫🇷'],
+        'es' => ['label' => 'Español', 'flag' => '🇪🇸'],
+        'zh' => ['label' => '中文', 'flag' => '🇨🇳'],
     ];
 
     /**
@@ -66,7 +68,8 @@ final readonly class Recipe
         }
 
         $media = app(Media::class);
-        $codes = array_filter($media->translations($this->slug), fn (string $code) => isset(self::LANGUAGES[$code]));
+        // In the buttons' order, not the bucket's.
+        $codes = array_values(array_intersect(array_keys(self::LANGUAGES), $media->translations($this->slug)));
 
         return array_map(fn (string $code) => [
             'code' => $code,
@@ -75,7 +78,7 @@ final readonly class Recipe
             'video' => $code === 'en' ? $this->video() : $media->url("{$this->slug}-{$code}", 'video'),
             'poster' => $code === 'en' ? $this->poster() : $media->url("{$this->slug}-{$code}", 'poster'),
             'card' => $code === 'en' ? $this->card() : $media->url("{$this->slug}-{$code}", 'card'),
-        ], ['en', ...array_values($codes)]);
+        ], ['en', ...$codes]);
     }
 
     /**

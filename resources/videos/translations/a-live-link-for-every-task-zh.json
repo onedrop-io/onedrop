@@ -1,0 +1,129 @@
+{
+    "from": "a-live-link-for-every-task",
+    "title": "每个任务一个在线链接",
+    "tagline": "每个修复、每个新功能，并排运行",
+    "audience": "适合团队",
+    "texts": {
+        "sent": "深色模式可以试用了。这个链接里只有这一处改动：",
+        "reply": "晚上看太好看了。上线吧！"
+    },
+    "words": {
+        "recipe": "OneDrop 食谱",
+        "card": "食谱",
+        "start": "在 onedrop.io 免费开始",
+        "promise": "从一个想法到上线的应用。无需代码。",
+        "watch": "一分钟看完。无需代码。"
+    },
+    "scenes": [
+        {
+            "caption": "有三件事要做？三件一起开始。",
+            "step": "开始"
+        },
+        {
+            "caption": "每个都在自己的应用副本里工作",
+            "step": "副本"
+        },
+        {
+            "caption": "各有自己的网址，并排运行",
+            "step": "网址"
+        },
+        {
+            "caption": "发出链接，收到一个“好”。",
+            "step": "分享"
+        },
+        {
+            "caption": "上线你喜欢的那个",
+            "step": "上线"
+        }
+    ],
+    "poster": {
+        "lines": ["3 个任务，", "3 个在线", "链接。"],
+        "split": 1,
+        "sub": "每个修复、每个新功能各自运行，并排摆开。",
+        "words": {
+            "pill": "自己的副本，自己的网址"
+        }
+    },
+    "track": {
+        "styles": [
+            "upbeat modern boom bap",
+            "crisp drums",
+            "funky bass line",
+            "confident clean male Mandarin Chinese rap vocal on the verses, rapped in Mandarin Chinese",
+            "teamwork energy",
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Mandarin Chinese rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in Mandarin Chinese",
+                    "quick confident flow"
+                ],
+                "lines": [
+                    "三件事要做？三件一起开干，",
+                    "深色模式、换颜色，再把小毛病修完。",
+                    "每件都有自己的应用副本在转，",
+                    "自己的小网址，一个一个都点亮全盘。"
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in Mandarin Chinese",
+                    "quick confident flow"
+                ],
+                "lines": [
+                    "并排跑起来，谁也不撞谁，",
+                    "链接发给团队，一点都不累。",
+                    "他们点开就说：今晚就上线，",
+                    "合进 Main，卡片往右边一跳一闪。"
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in Mandarin Chinese"],
+                "lines": [
+                    "每个任务一个在线链接，每个修复都在线，",
+                    "电脑合上也照样跑，这就是妙点。"
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

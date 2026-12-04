@@ -1,0 +1,134 @@
+{
+    "from": "everything-your-app-needs",
+    "title": "Todo lo que tu app necesita",
+    "tagline": "ya viene incluido",
+    "audience": "sin código",
+    "texts": null,
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "Tu propio dominio, con HTTPS",
+            "step": "Dominio"
+        },
+        {
+            "caption": "Mira quién te visita",
+            "step": "Visitas"
+        },
+        {
+            "caption": "Tus datos, como una hoja de cálculo",
+            "step": "Datos"
+        },
+        {
+            "caption": "Las cuentas de tus clientes",
+            "step": "Usuarios"
+        },
+        {
+            "caption": "Activa una función, en vivo",
+            "step": "Funciones"
+        },
+        {
+            "caption": "Fotos y archivos, en un solo lugar",
+            "step": "Archivos"
+        }
+    ],
+    "poster": {
+        "lines": ["Todo lo que", "tu app pide.", "Ya incluido."],
+        "split": 2,
+        "sub": "Dominio, visitas, datos, cuentas, funciones, archivos.",
+        "words": {
+            "domain": "Tu dominio",
+            "visitors": "Visitas",
+            "data": "Tus datos",
+            "accounts": "Cuentas",
+            "flags": "Funciones",
+            "files": "Fotos y archivos"
+        }
+    },
+    "track": {
+        "styles": [
+            "upbeat sunny hip hop",
+            "punchy bouncy bass",
+            "plucky synth riff",
+            "finger snaps",
+            "playful clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "confident and fun",
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in Spanish", "easy flow"],
+                "lines": [
+                    "Tu tienda con su nombre, candado en la puerta,",
+                    "mira quién te visita, la lista siempre abierta.",
+                    "Los pedidos en una tabla, se leen al instante,",
+                    "cada cuenta de cliente, todo por delante."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in Spanish",
+                    "easy flow",
+                    "a little more bounce"
+                ],
+                "lines": [
+                    "Activa una función, el quiz ya está en vivo,",
+                    "las fotos en su carpeta, el negocio está activo.",
+                    "Sin registros de más, sin claves que guardar,",
+                    "todo está aquí mismo, todo en un lugar."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in Spanish", "synth answers"],
+                "lines": [
+                    "Todo lo que tu app necesita ya está dentro,",
+                    "abre las Tools y disfruta el momento."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

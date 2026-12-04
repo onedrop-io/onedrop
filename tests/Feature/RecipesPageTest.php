@@ -134,6 +134,8 @@ test('the live-link recipe\'s page offers its French video, which has its own ad
             ->where('language', 'en')
             ->where('recipe.videos.0.code', 'en')
             ->where('recipe.videos.1.code', 'fr')
+            ->where('recipe.videos.2.code', 'es')
+            ->where('recipe.videos.3.code', 'zh')
             ->where('recipe.videos.1.video', fn (string $video) => str_contains($video, 'a-live-link-for-every-task-fr')));
 
     // Opens in French, with the French title and card as its link preview.
@@ -156,12 +158,12 @@ test('a recipe\'s own address plays the video in the browser\'s language when it
         ->and($opens('a-live-link-for-every-task', 'en-US,en;q=0.9,fr;q=0.8'))->toBe('en')
         ->and($opens('a-live-link-for-every-task', 'de-DE'))->toBe('en')
         ->and($opens('a-live-link-for-every-task', null))->toBe('en')
-        ->and($opens('first-app-with-your-ai', 'fr-FR'))->toBe('en');
+        ->and($opens('first-app-with-your-ai', 'zh-CN'))->toBe('en');
 })->group('VIDEO-002');
 
 test('a recipe\'s address in a language it has no video in is not found, and /en is the recipe\'s own address', function () {
     $this->get('/recipes/a-live-link-for-every-task/de')->assertNotFound();
-    $this->get('/recipes/first-app-with-your-ai/fr')->assertNotFound();
+    $this->get('/recipes/first-app-with-your-ai/zh')->assertNotFound();
     $this->get('/recipes/a-live-link-for-every-task/en')->assertRedirect(route('recipes.show', 'a-live-link-for-every-task'));
 })->group('VIDEO-002');
 

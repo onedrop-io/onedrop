@@ -1,0 +1,117 @@
+{
+    "from": "run-it-on-your-computer",
+    "title": "Córrelo en tu computadora",
+    "tagline": "con OneDrop Desktop",
+    "audience": "para desarrolladores",
+    "texts": null,
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "OneDrop, como una app en tu computadora",
+            "step": "Escritorio"
+        },
+        {
+            "caption": "Mueve un proyecto a tu propia computadora",
+            "step": "Mover"
+        },
+        {
+            "caption": "Su base de datos, ahí en localhost",
+            "step": "Puertos"
+        },
+        {
+            "caption": "Ábrelo con tus propias herramientas",
+            "step": "Herramientas"
+        },
+        {
+            "caption": "Llega a tu red, y correrlo no cuesta nada",
+            "step": "Red"
+        }
+    ],
+    "poster": {
+        "lines": ["En tu", "portátil.", "Cuesta $0."],
+        "split": 2,
+        "sub": "Tu Docker, tu editor, su base de datos en localhost.",
+        "words": {
+            "docker": "En tu Docker"
+        }
+    },
+    "track": {
+        "styles": [
+            "chill synth hip hop",
+            "late-night drive",
+            "soft analog synths",
+            "laid-back clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "nerdy and fun",
+            "90 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in Spanish", "laid-back flow"],
+                "lines": [
+                    "OneDrop en mi escritorio, en mi máquina está,",
+                    "lo corro en mi compu, con Docker por detrás.",
+                    "Bajo la imagen, lo muevo con un clic,",
+                    "mismo chat, misma vista, rápido y chic."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal, in Spanish", "laid-back flow"],
+                "lines": [
+                    "Postgres en localhost, cinco cuatro tres dos,",
+                    "psql, TablePlus, tú decides, ¡qué veloz!",
+                    "Ábrelo en tu editor, llega a tu propia red,",
+                    "correrlo no cuesta nada, ¡qué bien, ya ves!"
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 5000,
+                "styles": ["catchy rap hook, in Spanish"],
+                "lines": ["Córrelo en tu compu, sí, todo es tuyo."]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

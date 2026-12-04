@@ -1,0 +1,123 @@
+{
+    "from": "share-it-from-your-computer",
+    "title": "Compártelo desde tu computadora",
+    "tagline": "sin hosting",
+    "audience": "para desarrolladores",
+    "texts": {
+        "sent": "Ya puedes reservar escritorio. Elige el tuyo para mañana:",
+        "reply": "Me quedé el A4 junto a la ventana. ¡Qué fácil!"
+    },
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "Ya funciona en tu computadora",
+            "step": "Ejecutar"
+        },
+        {
+            "caption": "Publícala a través de Tailscale",
+            "step": "Publicar"
+        },
+        {
+            "caption": "Apruébala una vez. Ya está en línea.",
+            "step": "En línea"
+        },
+        {
+            "caption": "Tu equipo la abre. Sin hosting.",
+            "step": "Compartir"
+        }
+    ],
+    "poster": {
+        "lines": ["Comparte", "sin hosting."],
+        "split": 1,
+        "sub": "Compártela directo desde tu computadora, con Tailscale.",
+        "words": {
+            "hosting": "$0 en hosting"
+        }
+    },
+    "track": {
+        "styles": [
+            "laid-back sunny hip hop",
+            "warm bass",
+            "bright guitar licks",
+            "playful clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "relaxed and confident",
+            "92 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in Spanish", "easy flow"],
+                "lines": [
+                    "Mi app está en mi laptop, funcionando ya,",
+                    "las reservas listas, el plano claro está.",
+                    "Ni servidor ni factura que tenga que pagar,",
+                    "un clic en Publish y empiezo a navegar."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in Spanish",
+                    "easy flow",
+                    "a little more bounce"
+                ],
+                "lines": [
+                    "Privado pa'l equipo o público pa' la ciudad,",
+                    "lo apruebo en Tailscale una vez, y tranquilidad.",
+                    "Su propio enlace, con el candado arriba,",
+                    "mi compañera en el teléfono reserva, ¡qué buena vibra!"
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in Spanish", "guitar answers"],
+                "lines": [
+                    "Sin hosting, sin lío, corre desde mi lugar,",
+                    "compártelo desde tu compu, a tu ritmo, sin parar."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

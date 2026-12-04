@@ -1,0 +1,134 @@
+{
+    "from": "everything-your-app-needs",
+    "title": "Tout ce qu'il faut à votre appli",
+    "tagline": "déjà intégré",
+    "audience": "sans code",
+    "texts": null,
+    "words": {
+        "recipe": "Recette OneDrop",
+        "card": "Recette",
+        "start": "Commencez gratuitement sur onedrop.io",
+        "promise": "D'une idée à une appli en ligne. Sans code.",
+        "watch": "À voir en une minute. Sans code."
+    },
+    "scenes": [
+        {
+            "caption": "Votre propre domaine, en HTTPS",
+            "step": "Domaine"
+        },
+        {
+            "caption": "Voyez qui vous rend visite",
+            "step": "Visites"
+        },
+        {
+            "caption": "Vos données, comme un tableur",
+            "step": "Données"
+        },
+        {
+            "caption": "Les comptes de vos clients",
+            "step": "Comptes"
+        },
+        {
+            "caption": "Activez une fonction, en direct",
+            "step": "Activer"
+        },
+        {
+            "caption": "Photos et fichiers, au même endroit",
+            "step": "Fichiers"
+        }
+    ],
+    "poster": {
+        "lines": ["Tout pour", "votre appli.", "Déjà inclus."],
+        "split": 2,
+        "sub": "Domaine, visites, données, comptes, fonctions, fichiers.",
+        "words": {
+            "domain": "Votre domaine",
+            "visitors": "Visites",
+            "data": "Vos données",
+            "accounts": "Comptes",
+            "flags": "Interrupteurs",
+            "files": "Photos et fichiers"
+        }
+    },
+    "track": {
+        "styles": [
+            "upbeat sunny hip hop",
+            "punchy bouncy bass",
+            "plucky synth riff",
+            "finger snaps",
+            "playful clean male French rap vocal on the verses, rapped in French",
+            "confident and fun",
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "French rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "easy flow"],
+                "lines": [
+                    "Ta boutique à son nom, le cadenas sur la porte,",
+                    "vois qui passe chez toi, et le monde qu'il t'apporte.",
+                    "Les commandes en tableau, tu vois tout d'un regard,",
+                    "chaque compte client, rien n'est laissé au hasard."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in French",
+                    "easy flow",
+                    "a little more bounce"
+                ],
+                "lines": [
+                    "Active une fonction, le quiz est en ligne,",
+                    "les photos dans un dossier, tout le business s'aligne.",
+                    "Pas d'inscription en plus, pas de clé à garder,",
+                    "tout est déjà là, d'un seul coup, c'est réglé."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in French", "synth answers"],
+                "lines": [
+                    "Tout ce qu'il faut à ton appli, c'est déjà dedans,",
+                    "ouvre les Tools, que la fête commence, c'est le moment."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

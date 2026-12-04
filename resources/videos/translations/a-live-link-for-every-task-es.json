@@ -1,0 +1,123 @@
+{
+    "from": "a-live-link-for-every-task",
+    "title": "Un enlace en vivo para cada tarea",
+    "tagline": "cada arreglo y cada novedad, lado a lado",
+    "audience": "para equipos",
+    "texts": {
+        "sent": "El modo oscuro está listo para probar. Este enlace es solo ese cambio:",
+        "reply": "Se ve genial de noche. ¡Lánzalo!"
+    },
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en vivo. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "¿Tres cosas por hacer? Empieza las tres.",
+            "step": "Empezar"
+        },
+        {
+            "caption": "Cada una trabaja en su propia copia de la app",
+            "step": "Copia"
+        },
+        {
+            "caption": "En su propia dirección, lado a lado",
+            "step": "Dirección"
+        },
+        {
+            "caption": "Envía el enlace. Recibe un sí.",
+            "step": "Compartir"
+        },
+        {
+            "caption": "Lanza la que más te guste",
+            "step": "Lanzar"
+        }
+    ],
+    "poster": {
+        "lines": ["3 tareas.", "3 enlaces", "en vivo."],
+        "split": 1,
+        "sub": "Cada arreglo y cada novedad corre aparte, lado a lado.",
+        "words": {
+            "pill": "Su propia copia, su propia dirección"
+        }
+    },
+    "track": {
+        "styles": [
+            "upbeat modern boom bap",
+            "crisp drums",
+            "funky bass line",
+            "confident clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "teamwork energy",
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in Spanish", "quick confident flow"],
+                "lines": [
+                    "¿Tres cosas por hacer? Lanza las tres a la vez,",
+                    "modo oscuro, colores, un bug fuera, ya lo ves.",
+                    "Cada una en su copia de la aplicación,",
+                    "con su propia dirección, lista y en acción."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal, in Spanish", "quick confident flow"],
+                "lines": [
+                    "Lado a lado, sin choques, todo va bien,",
+                    "manda el link al equipo, que lo vean también.",
+                    "Lo abren y te dicen: ¡dale, ya está!,",
+                    "aplícalo a Main y la tarjeta se va."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in Spanish"],
+                "lines": [
+                    "Un link en vivo por tarea, por cada arreglo,",
+                    "sigue andando aunque cierres la tapa, ese es el juego."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

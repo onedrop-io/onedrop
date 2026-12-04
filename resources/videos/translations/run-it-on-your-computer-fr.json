@@ -1,0 +1,117 @@
+{
+    "from": "run-it-on-your-computer",
+    "title": "Lancez-le sur votre ordinateur",
+    "tagline": "avec OneDrop Desktop",
+    "audience": "pour les développeurs",
+    "texts": null,
+    "words": {
+        "recipe": "Recette OneDrop",
+        "card": "Recette",
+        "start": "Commencez gratuitement sur onedrop.io",
+        "promise": "D'une idée à une appli en ligne. Sans code.",
+        "watch": "À voir en une minute. Sans code."
+    },
+    "scenes": [
+        {
+            "caption": "OneDrop, en appli sur votre ordinateur",
+            "step": "Bureau"
+        },
+        {
+            "caption": "Passez un projet sur votre ordinateur",
+            "step": "Déplacer"
+        },
+        {
+            "caption": "Sa base de données, sur localhost",
+            "step": "Ports"
+        },
+        {
+            "caption": "Ouvrez-le avec vos propres outils",
+            "step": "Outils"
+        },
+        {
+            "caption": "Il atteint votre réseau, et ne coûte rien",
+            "step": "Réseau"
+        }
+    ],
+    "poster": {
+        "lines": ["Sur votre", "ordi.", "Coût : 0 €."],
+        "split": 2,
+        "sub": "Votre Docker, votre éditeur, sa base sur localhost.",
+        "words": {
+            "docker": "Dans votre Docker"
+        }
+    },
+    "track": {
+        "styles": [
+            "chill synth hip hop",
+            "late-night drive",
+            "soft analog synths",
+            "laid-back clean male French rap vocal on the verses, rapped in French",
+            "nerdy and fun",
+            "90 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "French rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "laid-back flow"],
+                "lines": [
+                    "OneDrop sur le bureau, direct sur ma machine,",
+                    "ça tourne sur cet ordi, Docker en sourdine.",
+                    "Je télécharge l'image, je le bouge d'un clic,",
+                    "même chat, même aperçu, c'est rapide et pratique."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "laid-back flow"],
+                "lines": [
+                    "Postgres sur localhost, cinq quatre trois deux,",
+                    "psql, TablePlus, tout ce que tu veux.",
+                    "Ouvre-le dans ton éditeur, touche ton propre réseau,",
+                    "zéro euro pour tourner, franchement c'est cadeau."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 5000,
+                "styles": ["catchy rap hook, in French"],
+                "lines": ["Fais-le tourner chez toi, ouais, tout est à toi."]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

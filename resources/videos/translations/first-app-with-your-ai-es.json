@@ -1,0 +1,128 @@
+{
+    "from": "first-app-with-your-ai",
+    "title": "Tu primera app",
+    "tagline": "con la IA que ya pagas",
+    "audience": "para principiantes",
+    "texts": {
+        "sent": "¡Comida del domingo! Apúntate aquí para que no lleguen cinco ensaladas:",
+        "reply": "¡Listo! Nadie llevaba bebidas, así que yo traigo limonada."
+    },
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "¿Ya pagas Claude o ChatGPT? Úsalo aquí.",
+            "step": "Conectar"
+        },
+        {
+            "caption": "Di lo que quieres, con tus palabras",
+            "step": "Describir"
+        },
+        {
+            "caption": "Mira cómo tu app se construye sola",
+            "step": "Construir"
+        },
+        {
+            "caption": "Ponla en línea con un clic",
+            "step": "Publicar"
+        },
+        {
+            "caption": "Envía el enlace. Se abre en cualquier teléfono.",
+            "step": "Compartir"
+        }
+    ],
+    "poster": {
+        "lines": ["Tu IA.", "Tu app", "en vivo."],
+        "split": 1,
+        "sub": "Hecha con el plan de Claude o ChatGPT que ya pagas.",
+        "words": {
+            "live": "En línea con un clic",
+            "subscription": "Usar mi suscripción de Claude"
+        }
+    },
+    "track": {
+        "styles": [
+            "light playful hip hop",
+            "sunny bouncy beat",
+            "acoustic guitar riff",
+            "hand claps",
+            "friendly clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "feel-good",
+            "92 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 14000,
+                "styles": ["rap vocal, in Spanish", "relaxed flow"],
+                "lines": [
+                    "Ya pagas la IA, pues ponla a trabajar,",
+                    "conecta tu plan, ¡qué fácil de usar!",
+                    "Di lo que quieres en una frase, sin más,",
+                    "¿una lista pa' la comida? Pídela y verás."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 14000,
+                "styles": ["rap vocal, in Spanish", "a little more energy"],
+                "lines": [
+                    "Lo planea, lo construye, revisa lo que hizo,",
+                    "lo ves armarse solo, sin código, sin hechizo.",
+                    "Tu app en la vista previa, haz clic y mira bien,",
+                    "¿quieres algo distinto? Pídelo también."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["catchy rap hook, in Spanish", "claps up front"],
+                "lines": [
+                    "Dale a Publish, sale un link, mándalo al grupo,",
+                    "todos traen algo y saben quién trae qué, ¡qué lujo!",
+                    "Una idea, una app, lista en diez,",
+                    "¿tienes otra idea? ¡Hazlo otra vez!"
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

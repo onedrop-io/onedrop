@@ -41,7 +41,12 @@ export function Root() {
                 width={POSTER_WIDTH}
                 height={POSTER_HEIGHT}
                 durationInFrames={1}
-                defaultProps={{ name: '', picture: null }}
+                defaultProps={{
+                    name: '',
+                    picture: null,
+                    from: null,
+                    poster: null,
+                }}
             />
         </>
     );

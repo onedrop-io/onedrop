@@ -312,11 +312,14 @@ type Design = {
     split: number;
     /** One plain line under it. */
     sub: string;
-    art: (accent: string) => ReactNode;
+    art: (accent: string, say: Say) => ReactNode;
 };
 
+/** A word on the poster, in the video's language: the translation's `poster.words[key]`, or the English. */
+type Say = (key: string, english: string) => string;
+
 /** RECIPE-004's picture: the task board's column and two of its previews at their own addresses. */
-const liveLinksArt = (pill: string) => (accent: string) => (
+const liveLinksArt = (accent: string, say: Say) => (
     <>
         <Place left={1000} top={120} rotate={-7}>
             <div
@@ -341,7 +344,7 @@ const liveLinksArt = (pill: string) => (accent: string) => (
         </Place>
         <Place left={1050} top={860} rotate={-3} z={4}>
             <Pill dot={accent} size={30}>
-                {pill}
+                {say('pill', 'Its own copy, its own address')}
             </Pill>
         </Place>
     </>
@@ -354,7 +357,7 @@ const POSTERS: Record<string, Design> = {
         lines: ['Your AI plan.', 'A live app.'],
         split: 1,
         sub: 'Built on the Claude or ChatGPT plan you already pay for.',
-        art: (accent) => (
+        art: (accent, say) => (
             <>
                 <Place left={1035} top={150} rotate={-3}>
                     <Window address="potluck-sign-up-1.onedrop.dev" light>
@@ -370,12 +373,12 @@ const POSTERS: Record<string, Design> = {
                 </Place>
                 <Place left={1070} top={850} rotate={-3} z={3}>
                     <Pill dot="#34D399" size={34}>
-                        Live in one click
+                        {say('live', 'Live in one click')}
                     </Pill>
                 </Place>
                 <Place left={1140} top={92} rotate={-3} z={3}>
                     <Pill size={28} background={accent} color="#fff">
-                        Use my Claude subscription
+                        {say('subscription', 'Use my Claude subscription')}
                     </Pill>
                 </Place>
             </>
@@ -387,7 +390,7 @@ const POSTERS: Record<string, Design> = {
         lines: ['Their app.', 'Your app.'],
         split: 1,
         sub: 'Start from any open-source app. Say what to change.',
-        art: (accent) => (
+        art: (accent, say) => (
             <>
                 <Place left={990} top={130} rotate={-5}>
                     <div
@@ -421,7 +424,7 @@ const POSTERS: Record<string, Design> = {
                 </Place>
                 <Place left={1090} top={870} rotate={-3} z={3}>
                     <Pill size={30} background={accent} color="#fff">
-                        Now it’s Nana’s Kitchen
+                        {say('renamed', 'Now it’s Nana’s Kitchen')}
                     </Pill>
                 </Place>
             </>
@@ -433,15 +436,7 @@ const POSTERS: Record<string, Design> = {
         lines: ['3 tasks.', '3 live links.'],
         split: 1,
         sub: 'Every fix and feature runs on its own, side by side.',
-        art: liveLinksArt('Its own copy, its own address'),
-    },
-    // RECIPE-004 in French: the same picture, in its own words.
-    'a-live-link-for-every-task-fr': {
-        accent: '#7C7CFF',
-        lines: ['3 tâches.', '3 liens', 'en direct.'],
-        split: 1,
-        sub: 'Chaque correctif, chaque nouveauté tourne à part, côte à côte.',
-        art: liveLinksArt('Sa propre copie, sa propre adresse'),
+        art: liveLinksArt,
     },
     // RECIPE-005: run a project in your own computer's Docker with the desktop app.
     'run-it-on-your-computer': {
@@ -449,7 +444,7 @@ const POSTERS: Record<string, Design> = {
         lines: ['On your laptop.', '$0 to run.'],
         split: 1,
         sub: 'Your Docker, your editor, its database on localhost.',
-        art: (accent) => (
+        art: (accent, say) => (
             <>
                 <Place left={985} top={150} rotate={-3}>
                     <Window>
@@ -477,7 +472,7 @@ const POSTERS: Record<string, Design> = {
                 </Place>
                 <Place left={1560} top={96} rotate={6} z={3}>
                     <Pill dot={accent} size={30}>
-                        In your Docker
+                        {say('docker', 'In your Docker')}
                     </Pill>
                 </Place>
             </>
@@ -489,7 +484,7 @@ const POSTERS: Record<string, Design> = {
         lines: ['One click.', 'Every part', 'in its place.'],
         split: 1,
         sub: 'On your team’s own hosting accounts, billed to you.',
-        art: (accent) => (
+        art: (accent, say) => (
             <>
                 <Place left={1560} top={150} rotate={6}>
                     <Phone frame="0029" width={300} height={560} />
@@ -505,10 +500,10 @@ const POSTERS: Record<string, Design> = {
                         }}
                     >
                         {[
-                            ['The app', 'Fly.io'],
-                            ['Its data', 'Neon'],
-                            ['Reminders', 'Upstash'],
-                            ['Photos', 'Cloudflare'],
+                            [say('app', 'The app'), 'Fly.io'],
+                            [say('data', 'Its data'), 'Neon'],
+                            [say('reminders', 'Reminders'), 'Upstash'],
+                            [say('photos', 'Photos'), 'Cloudflare'],
                         ].map(([part, where], index) => (
                             <div
                                 key={part}
@@ -553,7 +548,7 @@ const POSTERS: Record<string, Design> = {
                 </Place>
                 <Place left={1040} top={740} rotate={-3} z={3}>
                     <Pill dot={accent} size={32}>
-                        All on your accounts
+                        {say('accounts', 'All on your accounts')}
                     </Pill>
                 </Place>
             </>
@@ -565,7 +560,7 @@ const POSTERS: Record<string, Design> = {
         lines: ['No hosting', 'needed.'],
         split: 1,
         sub: 'Share it straight from your computer, through Tailscale.',
-        art: (accent) => (
+        art: (accent, say) => (
             <>
                 <Place left={985} top={170} rotate={-3}>
                     <Window address="Your computer" light>
@@ -592,7 +587,7 @@ const POSTERS: Record<string, Design> = {
                 </Place>
                 <Place left={1080} top={872} rotate={-2} z={3}>
                     <Pill size={30} background={accent} color={INK}>
-                        $0 hosting
+                        {say('hosting', '$0 hosting')}
                     </Pill>
                 </Place>
             </>
@@ -604,19 +599,19 @@ const POSTERS: Record<string, Design> = {
         lines: ['Everything', 'your app needs.', 'Built in.'],
         split: 2,
         sub: 'Domain, visitors, data, accounts, flags, files.',
-        art: () => <ToolGrid />,
+        art: (_accent, say) => <ToolGrid say={say} />,
     },
 };
 
 /** Six tiles, one for each tool, from its moment in the video. */
-function ToolGrid() {
+function ToolGrid({ say }: { say: Say }) {
     const tiles: [string, string, Crop][] = [
-        ['Your domain', '0001', [849, 300, 558, 250]],
-        ['Visitors', '0004', [849, 282, 558, 330]],
-        ['Your data', '0007', [849, 380, 558, 250]],
-        ['Accounts', '0010', [849, 402, 558, 250]],
-        ['Feature flags', '0015', [849, 400, 558, 244]],
-        ['Photos & files', '0020', [849, 330, 558, 250]],
+        [say('domain', 'Your domain'), '0001', [849, 300, 558, 250]],
+        [say('visitors', 'Visitors'), '0004', [849, 282, 558, 330]],
+        [say('data', 'Your data'), '0007', [849, 380, 558, 250]],
+        [say('accounts', 'Accounts'), '0010', [849, 402, 558, 250]],
+        [say('flags', 'Feature flags'), '0015', [849, 400, 558, 244]],
+        [say('files', 'Photos & files'), '0020', [849, 330, 558, 250]],
     ];
 
     return (
@@ -674,12 +669,25 @@ function ToolGrid() {
 export function Thumbnail({
     name,
     picture,
+    from,
+    poster,
 }: {
     name: string;
     picture: string | null;
+    /** A video in another language (VIDEO-002) takes its original's design… */
+    from?: string | null;
+    /** …with its own headline, line and words. */
+    poster?: {
+        lines?: string[];
+        split?: number;
+        sub?: string;
+        words?: Record<string, string>;
+    } | null;
 }) {
     useBrandFonts();
-    const design = POSTERS[name];
+    const original = POSTERS[from ?? name];
+    const design = original && { ...original, ...poster };
+    const say: Say = (key, english) => poster?.words?.[key] ?? english;
 
     if (!design) {
         return (
@@ -725,7 +733,7 @@ export function Thumbnail({
                         'radial-gradient(ellipse 70% 70% at 70% 50%, black, transparent 80%)',
                 }}
             />
-            {art(accent)}
+            {art(accent, say)}
             <div
                 style={{
                     position: 'absolute',
@@ -766,7 +774,12 @@ export function Thumbnail({
                         fontFamily: DISPLAY,
                         fontSize: 150,
                         fontWeight: 800,
-                        letterSpacing: '-0.05em',
+                        // Chinese characters touch at the Latin headline's tight spacing.
+                        letterSpacing: lines.some((line) =>
+                            /[\u3000-\u9fff]/.test(line),
+                        )
+                            ? '0.02em'
+                            : '-0.05em',
                         lineHeight: 0.94,
                     }}
                 >

@@ -9,10 +9,12 @@
 //                                                    only the posters and cards, keeping the rendered video
 import {
     copyFileSync,
+    linkSync,
     existsSync,
     mkdirSync,
     readFileSync,
     readdirSync,
+    rmSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -75,8 +77,23 @@ async function render(name, postersOnly) {
     const translation = existsSync(translationPath)
         ? JSON.parse(readFileSync(translationPath, 'utf8'))
         : null;
-    const dir = join(RECORDINGS, translation?.from ?? name);
-    const recorded = JSON.parse(readFileSync(join(dir, 'film.json'), 'utf8'));
+    // Its own folder, with the original's frames hard-linked in (no copies), so two languages of one video can render
+    // at once without sharing a music.mp3.
+    const dir = join(RECORDINGS, name);
+    const source = join(RECORDINGS, translation?.from ?? name);
+
+    if (translation) {
+        rmSync(join(dir, 'frames'), { recursive: true, force: true });
+        mkdirSync(join(dir, 'frames'), { recursive: true });
+
+        for (const frame of readdirSync(join(source, 'frames'))) {
+            linkSync(join(source, 'frames', frame), join(dir, 'frames', frame));
+        }
+    }
+
+    const recorded = JSON.parse(
+        readFileSync(join(source, 'film.json'), 'utf8'),
+    );
     const film = translation
         ? {
               ...recorded,
@@ -166,7 +183,12 @@ async function render(name, postersOnly) {
     }
 
     // The poster: its design in Thumbnail.tsx, made to sell the video's idea at a glance.
-    const posterProps = { name, picture };
+    const posterProps = {
+        name,
+        picture,
+        from: translation?.from ?? null,
+        poster: translation?.poster ?? null,
+    };
     await renderStill({
         serveUrl,
         composition: await selectComposition({

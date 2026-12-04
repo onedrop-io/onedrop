@@ -1,0 +1,131 @@
+{
+    "from": "your-apps-on-your-own-accounts",
+    "title": "Vos applis, sur vos propres comptes",
+    "tagline": "un clic, chaque pièce à sa place",
+    "audience": "pour les équipes",
+    "texts": {
+        "sent": "Les réservations sont ouvertes ! Réservez un créneau pour votre toutou :",
+        "reply": "Biscuit réservé jeudi à 9 h 🐾"
+    },
+    "words": {
+        "recipe": "Recette OneDrop",
+        "card": "Recette",
+        "start": "Commencez gratuitement sur onedrop.io",
+        "promise": "D'une idée à une appli en ligne. Sans code.",
+        "watch": "À voir en une minute. Sans code."
+    },
+    "scenes": [
+        {
+            "caption": "Connectez les comptes de l'équipe, une fois",
+            "step": "Connecter"
+        },
+        {
+            "caption": "Votre appli a plusieurs parties",
+            "step": "Créer"
+        },
+        {
+            "caption": "Cliquez sur Publish. C'est tout.",
+            "step": "Publier"
+        },
+        {
+            "caption": "Chaque partie trouve sa place, déjà branchée",
+            "step": "Brancher"
+        },
+        {
+            "caption": "En ligne, sur vos propres comptes",
+            "step": "En ligne"
+        }
+    ],
+    "poster": {
+        "lines": ["Un clic.", "Chaque pièce", "à sa place."],
+        "split": 1,
+        "sub": "Sur les comptes d'hébergement de votre équipe, à votre nom.",
+        "words": {
+            "app": "L'appli",
+            "data": "Ses données",
+            "reminders": "Rappels",
+            "photos": "Photos",
+            "accounts": "Tout sur vos comptes"
+        }
+    },
+    "track": {
+        "styles": [
+            "bright summery hip hop",
+            "bouncy bass",
+            "whistled melody",
+            "playful clean male French rap vocal on the verses, rapped in French",
+            "sunny and easygoing",
+            "94 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "French rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "easy flow"],
+                "lines": [
+                    "Connecte les comptes de l'équipe, une fois, c'est réglé,",
+                    "les factures arrivent chez toi, tout est à toi, c'est carré.",
+                    "Une appli pour les toutous, elle a plusieurs morceaux,",
+                    "les réservations, les photos, les rappels, tout est beau."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in French",
+                    "easy flow",
+                    "a little more bounce"
+                ],
+                "lines": [
+                    "Clique sur Publish, c'est tout, pas de liste, pas de stress,",
+                    "chaque pièce trouve sa maison, le reste suit, quelle adresse.",
+                    "La base de données, les photos, les rappels aussi,",
+                    "tout est branché ensemble, ça n'attend plus que toi, ici."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in French", "whistle answers"],
+                "lines": [
+                    "Ton appli, tes comptes, en ligne en un clic,",
+                    "chaque pièce à sa place, et ça part, c'est magique."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

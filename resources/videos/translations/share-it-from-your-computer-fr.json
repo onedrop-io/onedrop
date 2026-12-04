@@ -1,0 +1,123 @@
+{
+    "from": "share-it-from-your-computer",
+    "title": "Partagez-la depuis votre ordinateur",
+    "tagline": "sans hébergement",
+    "audience": "pour les développeurs",
+    "texts": {
+        "sent": "La réservation des bureaux est en ligne. Prenez le vôtre pour demain :",
+        "reply": "J'ai pris A4 près de la fenêtre. Trop simple !"
+    },
+    "words": {
+        "recipe": "Recette OneDrop",
+        "card": "Recette",
+        "start": "Commencez gratuitement sur onedrop.io",
+        "promise": "D'une idée à une appli en ligne. Sans code.",
+        "watch": "À voir en une minute. Sans code."
+    },
+    "scenes": [
+        {
+            "caption": "Elle tourne déjà sur votre ordinateur",
+            "step": "Lancer"
+        },
+        {
+            "caption": "Publiez-la via Tailscale",
+            "step": "Publier"
+        },
+        {
+            "caption": "Approuvez une fois. C'est en ligne.",
+            "step": "En ligne"
+        },
+        {
+            "caption": "Votre équipe l'ouvre. Sans hébergement.",
+            "step": "Partager"
+        }
+    ],
+    "poster": {
+        "lines": ["Pas de", "serveur", "à louer."],
+        "split": 1,
+        "sub": "Partagez-la depuis votre ordinateur, via Tailscale.",
+        "words": {
+            "hosting": "0 € d'hébergement"
+        }
+    },
+    "track": {
+        "styles": [
+            "laid-back sunny hip hop",
+            "warm bass",
+            "bright guitar licks",
+            "playful clean male French rap vocal on the verses, rapped in French",
+            "relaxed and confident",
+            "92 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "French rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal, in French", "easy flow"],
+                "lines": [
+                    "Mon appli tourne déjà, là, sur mon portable,",
+                    "la résa des bureaux est prête, le plan est stable.",
+                    "Pas de serveur à louer, pas de facture à payer,",
+                    "un clic sur Publish, et c'est parti, on est lancés."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": [
+                    "rap vocal, in French",
+                    "easy flow",
+                    "a little more bounce"
+                ],
+                "lines": [
+                    "Privé pour l'équipe, ou public pour la ville,",
+                    "j'approuve dans Tailscale, une fois, c'est facile.",
+                    "Un lien rien qu'à elle, le cadenas tout en haut,",
+                    "ma collègue sur son tel réserve son bureau."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook, in French", "guitar answers"],
+                "lines": [
+                    "Pas besoin d'hébergeur, ça tourne de chez moi,",
+                    "partage-la depuis ton ordi, à ton rythme, comme ça."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

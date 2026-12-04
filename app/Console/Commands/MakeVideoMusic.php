@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
 #[Signature('videos:music {names?* : Videos to make music for (all in tracks.json when none are given)}')]
-#[Description('Make each recipe video\'s own track with ElevenLabs Music, from its styles and lyrics in resources/videos/music/tracks.json.')]
+#[Description('Make each recipe video\'s own track with ElevenLabs Music, from its styles and lyrics in resources/videos/music/tracks.json (or, for a video in another language, its translation).')]
 class MakeVideoMusic extends Command
 {
     /** How many times a busy ElevenLabs is asked again, and how long to wait in between (seconds). */
@@ -38,13 +38,18 @@ class MakeVideoMusic extends Command
         $names = $this->argument('names') ?: array_keys($tracks);
 
         foreach ($names as $name) {
-            if (! isset($tracks[$name])) {
-                $this->components->error("No track for {$name} in resources/videos/music/tracks.json.");
+            // A video in another language keeps its track with its words (VIDEO-002).
+            $translation = resource_path("videos/translations/{$name}.json");
+            $track = (is_file($translation) ? json_decode(File::get($translation), true, flags: JSON_THROW_ON_ERROR)['track'] ?? null : null)
+                ?? $tracks[$name] ?? null;
+
+            if ($track === null) {
+                $this->components->error("No track for {$name} in resources/videos/music/tracks.json or its translation.");
 
                 return self::FAILURE;
             }
 
-            $response = $this->compose($key, $tracks[$name]);
+            $response = $this->compose($key, $track);
 
             if (! $response->successful()) {
                 $this->components->error("{$name}: ElevenLabs said {$response->status()}: {$response->body()}");

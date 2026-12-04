@@ -24,7 +24,13 @@ Every video has its own track, `resources/videos/music/<video name>.mp3`: light 
 
 ## In another language
 
-*In another language:** write the video's words (title, tagline, captions and steps, the phone's messages, the cards' lines) in `resources/videos/translations/<name>-<lang>.json` with `from` set to the original video, add `<name>-<lang>` to `tracks.json` with lyrics in that language, then run `composer videos:music`, `composer videos:render` and `composer videos:publish` for it. It reuses the original's recording. See `a-live-link-for-every-task-fr`. "One Drop!" and the tag stay sung in English: ask for verses in that language with the brand name sung in English, or ElevenLabs may leave the intro out.
+A recipe's video in another language reuses its original's recording and changes only what it says. Everything it says lives in one file, `resources/videos/translations/<name>-<lang>.json`, with `from` set to the original video:
+
+- its words: `title`, `tagline`, `audience`, the phone's `texts`, the cards' `words`, and each scene's `caption` and `step`;
+- `poster`: the headline `lines` (and `split`), the `sub` line, and `words` for each `say('key', …)` label in the original's design in `Thumbnail.tsx`;
+- `track`: the original's track from `tracks.json` with verses in that language. Keep the `Intro` and `Tag` sections sung in English, the same in every video.
+
+Then run `composer videos:music <name>-<lang>`, `composer videos:render <name>-<lang>` and `composer videos:publish <name>-<lang>`; the recipe's page shows its flag once the language is in `Recipe::LANGUAGES`. It renders in its own folder, with the original's frames hard-linked in. Check the sung "One Drop!" on the separated vocals, not on the mix: Whisper doesn't hear it under the beat. Pull them out with Demucs (`python -m demucs --two-stems=vocals`) and run Whisper on the first 6 seconds.
 
 ## Make one
 

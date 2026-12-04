@@ -1,0 +1,126 @@
+{
+    "from": "make-an-open-source-app-yours",
+    "title": "Haz tuya una app de código abierto",
+    "tagline": "y alójala donde quieras",
+    "audience": "sin saber programar",
+    "texts": {
+        "sent": "¡Hice una app con las recetas de la abuela! Imprime cualquiera desde aquí:",
+        "reply": "¡La tarta de manzana! La imprimo ya para el domingo."
+    },
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "¿Te gusta una app de código abierto? Parte de ella.",
+            "step": "Elegir"
+        },
+        {
+            "caption": "Di qué cambiarías, con tus palabras",
+            "step": "Describir"
+        },
+        {
+            "caption": "La IA la hace tuya",
+            "step": "Cambiar"
+        },
+        {
+            "caption": "Alójala donde quieras",
+            "step": "Alojar"
+        },
+        {
+            "caption": "Tu propia copia, en línea para todos",
+            "step": "Compartir"
+        }
+    ],
+    "poster": {
+        "lines": ["Era suya.", "Ahora, tuya."],
+        "split": 1,
+        "sub": "Parte de cualquier app de código abierto. Di qué cambiar.",
+        "words": {
+            "renamed": "Ahora es Nana’s Kitchen"
+        }
+    },
+    "track": {
+        "styles": [
+            "laid-back lo-fi hip hop",
+            "warm mellow keys",
+            "vinyl crackle",
+            "smooth clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "cozy",
+            "86 bpm",
+            "a sweet female singer for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 13000,
+                "styles": ["rap vocal, in Spanish", "smooth flow"],
+                "lines": [
+                    "Hay una app en GitHub, abierta y sin pagar,",
+                    "escribe el nombre del dueño, elígela y a empezar.",
+                    "Alguien la construyó, ahora es tu turno,",
+                    "la misma base buena con un nuevo rumbo."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 14000,
+                "styles": ["rap vocal, in Spanish", "smooth flow"],
+                "lines": [
+                    "Llámala Nana's Kitchen, con colores de cocina,",
+                    "un botón de imprimir en cada receta, qué fina.",
+                    "La IA la lee, la edita, la arma con calma,",
+                    "mírala en la vista previa, y te llega al alma."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["catchy rap hook, in Spanish", "warm"],
+                "lines": [
+                    "Alójala donde quieras, Vercel está en la lista,",
+                    "dale a Publish y ya está en vivo, a la vista.",
+                    "Tu copia, tus reglas, la cambias cualquier día,",
+                    "código abierto, hecho tuyo, ¡qué alegría!"
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 8000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}
