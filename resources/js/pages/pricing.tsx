@@ -131,17 +131,19 @@ const COMPARISON = [
         topic: 'Self-hosting',
         us: 'Free, forever',
         them: 'Not an option',
+        selfHosting: true,
     },
 ];
 
-const FAQS = [
+/** The pricing questions; self-hosting only on an install that exposes its source (HOME-007). */
+const faqs = (exposeSource: boolean) => [
     {
         question: 'How do the included AI credits work?',
         answer: 'Anyone on your plan who hasn’t connected their own AI builds with the plan’s credits, which cover model usage at provider rates. People who connect a Claude or ChatGPT plan or an API key never use credits. Unused credits roll over for one month, and you can top up any time at provider rates.',
     },
     {
         question: 'Can I bring my own AI on every plan?',
-        answer: 'Yes, including the free self-hosted plan. Use your Claude Pro or Max plan or your ChatGPT Plus or Pro plan, or paste a key from Anthropic, OpenAI, Google, OpenRouter, or Ollama. You pay your provider directly, and we add nothing on top.',
+        answer: `Yes${exposeSource ? ', including the free self-hosted plan' : ''}. Use your Claude Pro or Max plan or your ChatGPT Plus or Pro plan, or paste a key from Anthropic, OpenAI, Google, OpenRouter, or Ollama. You pay your provider directly, and we add nothing on top.`,
     },
     {
         question: 'Who counts as a builder?',
@@ -154,10 +156,11 @@ const FAQS = [
     {
         question: 'Is self-hosting really free?',
         answer: 'Yes. OneDrop is source available and free to self-host. Run it on your laptop, any Ubuntu server, or AWS with every feature and no limits. You only pay for your servers and your AI.',
+        selfHosting: true,
     },
     {
         question: 'Can I leave whenever I want?',
-        answer: 'Yes. Cancel any time and keep all your code. It’s standard code, so you can move it to a self-hosted OneDrop or anywhere else.',
+        answer: `Yes. Cancel any time and keep all your code. It’s standard code, so you can move it ${exposeSource ? 'to a self-hosted OneDrop or anywhere else' : 'anywhere you like'}.`,
     },
 ];
 
@@ -342,8 +345,18 @@ function BillingToggle({
 }
 
 export default function Pricing() {
-    const { auth } = usePage().props;
+    const { auth, exposeSource } = usePage().props;
     const isLoggedIn = Boolean(auth.user);
+    // The Self-hosted plan and the self-hosting rows only on an install that exposes its source (HOME-007).
+    const plans = PLANS.filter(
+        (plan) => exposeSource || plan.id !== 'self-hosted',
+    );
+    const comparison = COMPARISON.filter(
+        (row) => exposeSource || !row.selfHosting,
+    );
+    const visibleFaqs = faqs(exposeSource).filter(
+        (faq) => exposeSource || !faq.selfHosting,
+    );
     const [billing, setBilling] = useState<Billing>('annual');
 
     useEffect(() => {
@@ -388,8 +401,10 @@ export default function Pricing() {
                     </section>
 
                     <section className="mx-auto max-w-6xl px-6 pb-24">
-                        <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                            {PLANS.map((plan) => (
+                        <ul
+                            className={`grid gap-6 md:grid-cols-2 ${plans.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}
+                        >
+                            {plans.map((plan) => (
                                 <PlanCard
                                     key={plan.id}
                                     plan={plan}
@@ -399,8 +414,9 @@ export default function Pricing() {
                             ))}
                         </ul>
                         <p className="mt-8 text-center text-sm text-[#7D7068]">
-                            Prices in US dollars. Need more than 50 builders?
-                            Self-host with no limits.
+                            Prices in US dollars.
+                            {exposeSource &&
+                                ' Need more than 50 builders? Self-host with no limits.'}
                         </p>
                     </section>
 
@@ -457,7 +473,7 @@ export default function Pricing() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {COMPARISON.map((row) => (
+                                    {comparison.map((row) => (
                                         <tr
                                             key={row.topic}
                                             className="border-t border-white/10"
@@ -489,7 +505,7 @@ export default function Pricing() {
                             Pricing questions
                         </h2>
                         <dl className="mt-10 divide-y divide-[#2A2320]">
-                            {FAQS.map((faq) => (
+                            {visibleFaqs.map((faq) => (
                                 <div key={faq.question} className="py-6">
                                     <dt className="font-display text-lg font-bold">
                                         {faq.question}

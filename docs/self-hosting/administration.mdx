@@ -2,6 +2,7 @@
 title: "Administer OneDrop"
 sidebarTitle: "Administration"
 description: "Change the name and logo, sandbox providers, domain, and database backups, and monitor the server, from the app."
+noindex: true
 ---
 
 Admins find install-wide settings under **Admin** in [Settings](/guides/settings). The first account on a new install is an admin; admins can make others admins from **Users** (see [Groups and users](/guides/groups-and-users)).
@@ -9,6 +10,8 @@ Admins find install-wide settings under **Admin** in [Settings](/guides/settings
 Settings saved here win over the matching values in `.env`. OneDrop tells running queue workers to restart after their current job, so they use the new settings too.
 
 ## Organizations
+
+A self-hosted OneDrop has one organization, named after the install. Everyone who signs up joins it, and the first account owns it. Admins run it, and can see and manage every group, project and invite in it, so nothing changes for a single company. Everyone stays in that one organization: to take someone out, an admin deletes their account. Platform admins run the install itself; on the hosted install that doesn't give them access to a company's projects.
 
 On the hosted install (`APP_MULTI_TENANT=true`), **Organizations** under **Admin** lists every organization, newest first: its address, owners, and how many members and projects it has. Search by name or address. Owners link to their user pages; the list never opens an organization's projects. See [Organizations](/guides/organizations).
 

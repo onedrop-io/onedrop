@@ -214,9 +214,9 @@ Numbers are collected inside the sandbox: its proxy logs each request and sample
 <Note>
     Locations come from what sits in front of your app. On OneDrop's hosted
     service, the Cloudflare gateway adds each visitor's country, region, city
-    and approximate coordinates (rounded to about 1 km). Self-hosted, a CDN that
-    adds location headers (Cloudflare, CloudFront or Vercel) does the same.
-    Without one (local Docker, Tailscale), the map and the Countries and Cities
+    and approximate coordinates (rounded to about 1 km). A CDN that adds
+    location headers (Cloudflare, CloudFront or Vercel) does the same. Without
+    one (an app on your tailnet, for one), the map and the Countries and Cities
     lists stay empty. Nothing is looked up from IP addresses.
 </Note>
 
@@ -311,9 +311,8 @@ When the project is published to [Hosting](/guides/hosting), a **Sandbox / Hoste
 
 <Note>
     The database is reached from inside the sandbox, so connection details and
-    passwords never leave it. Sandboxes created before this feature need a
-    rebuilt image; they then [update
-    themselves](/self-hosting/sandboxes#sandboxes-update-themselves).
+    passwords never leave it. Sandboxes created before this feature move to
+    the new image on their own.
 </Note>
 
 ## Files

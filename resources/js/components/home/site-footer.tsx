@@ -1,12 +1,14 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { GitHubMark } from '@/components/home/github-mark';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
 import { pricing } from '@/routes';
 import { index as recipes } from '@/routes/recipes';
 
-/** The marketing pages' footer. */
+/** The marketing pages' footer; the GitHub link only on an install that exposes its source (HOME-007). */
 export function SiteFooter() {
+    const { exposeSource } = usePage().props;
+
     return (
         <footer className="border-t border-[#2A2320]">
             <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-8 text-sm text-[#B3A69C] sm:flex-row sm:items-center">
@@ -34,13 +36,15 @@ export function SiteFooter() {
                 <a href={DOCUMENTATION_URL} className="hover:text-white">
                     Docs
                 </a>
-                <a
-                    href={REPOSITORY_URL}
-                    className="flex items-center gap-1.5 hover:text-white"
-                >
-                    <GitHubMark className="size-4" />
-                    Source on GitHub
-                </a>
+                {exposeSource && (
+                    <a
+                        href={REPOSITORY_URL}
+                        className="flex items-center gap-1.5 hover:text-white"
+                    >
+                        <GitHubMark className="size-4" />
+                        Source on GitHub
+                    </a>
+                )}
             </div>
             <p className="mx-auto max-w-6xl px-6 pb-6 text-xs text-[#7D7068]">
                 Planet maps by{' '}

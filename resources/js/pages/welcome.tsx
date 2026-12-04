@@ -212,7 +212,8 @@ const STEPS = [
     },
 ];
 
-const COMPARISON = [
+/** The comparison with hosted builders; self-hosting only on an install that exposes its source (HOME-007). */
+const comparison = (exposeSource: boolean) => [
     {
         topic: 'Where your apps and data live',
         us: 'Our hosting, your cloud accounts, or your own servers',
@@ -230,7 +231,9 @@ const COMPARISON = [
     },
     {
         topic: 'What it costs',
-        us: 'Free to start. Free to self-host.',
+        us: exposeSource
+            ? 'Free to start. Free to self-host.'
+            : 'Free to start, no AI account needed.',
         them: 'Another monthly plan',
     },
     {
@@ -240,14 +243,15 @@ const COMPARISON = [
     },
 ];
 
-const FAQS = [
+/** The questions people ask first; self-hosting only on an install that exposes its source (HOME-007). */
+const faqs = (exposeSource: boolean) => [
     {
         question: 'Do I need to know how to code?',
         answer: 'No. If you can describe what you want to a coworker, you can build it here. Developers can still open the files and terminal whenever they like.',
     },
     {
         question: 'Do I have to install anything?',
-        answer: `No. ${BRAND} works in your browser: sign up and start building. There’s a desktop app if you’d like it in a window of its own, and you can self-host the whole thing on your laptop or your own server.`,
+        answer: `No. ${BRAND} works in your browser: sign up and start building. There’s a desktop app if you’d like it in a window of its own${exposeSource ? ', and you can self-host the whole thing on your laptop or your own server' : ''}.`,
     },
     {
         question: 'Which AI does it use?',
@@ -259,7 +263,7 @@ const FAQS = [
     },
     {
         question: 'Where do my apps run?',
-        answer: `While you build, in a private sandbox of its own. When you publish, on our hosting, your own Fly.io and Cloudflare accounts, your own domain, or your team’s Tailscale network. Self-host ${BRAND} and it all runs on your laptop or your own servers instead.`,
+        answer: `While you build, in a private sandbox of its own. When you publish, on our hosting, your own Fly.io and Cloudflare accounts, your own domain, or your team’s Tailscale network.${exposeSource ? ` Self-host ${BRAND} and it all runs on your laptop or your own servers instead.` : ''}`,
     },
     {
         question: 'Who can see what I build?',
@@ -267,7 +271,7 @@ const FAQS = [
     },
     {
         question: 'What does it cost?',
-        answer: `Signing up is free and comes with AI credits to build with. Paid plans start at $16 a month, with no markup on your own AI and more credits included. Self-hosting ${BRAND} is free: the code is source available, so you only pay your AI provider and for your own servers. See the pricing page for details.`,
+        answer: `Signing up is free and comes with AI credits to build with. Paid plans start at $16 a month, with no markup on your own AI and more credits included.${exposeSource ? ` Self-hosting ${BRAND} is free: the code is source available, so you only pay your AI provider and for your own servers.` : ''} See the pricing page for details.`,
     },
     {
         question: 'What if the AI gets something wrong?',
@@ -680,7 +684,7 @@ export default function Welcome({
     featured?: FeaturedApp[];
     compose: boolean;
 }) {
-    const { auth } = usePage().props;
+    const { auth, exposeSource } = usePage().props;
     const isLoggedIn = Boolean(auth.user);
     const dropRef = useRef<HTMLDivElement>(null);
 
@@ -739,13 +743,17 @@ export default function Welcome({
                                     >
                                         get the desktop app
                                     </a>
-                                    , or{' '}
-                                    <a
-                                        href="#install"
-                                        className="text-[#FF9A5C] underline-offset-4 hover:underline"
-                                    >
-                                        self-host it free
-                                    </a>
+                                    {exposeSource && (
+                                        <>
+                                            , or{' '}
+                                            <a
+                                                href="#install"
+                                                className="text-[#FF9A5C] underline-offset-4 hover:underline"
+                                            >
+                                                self-host it free
+                                            </a>
+                                        </>
+                                    )}
                                     .
                                 </p>
                             </div>
@@ -958,19 +966,22 @@ export default function Welcome({
                                     you on free credits, then builds on your own
                                     AI plan or key at cost, and runs your apps
                                     on our hosting, your cloud accounts, or your
-                                    own servers. Want it all in-house? Self-host
-                                    it.
+                                    own servers.
+                                    {exposeSource &&
+                                        ' Want it all in-house? Self-host it.'}
                                 </p>
-                                <a
-                                    href="#install"
-                                    className="mt-8 inline-flex items-center gap-2 rounded-xl px-5 py-3 font-semibold text-[#F5EFEA] ring-1 ring-[#3A302B] hover:bg-[#151110]"
-                                >
-                                    Self-host it in one command
-                                    <ArrowDown
-                                        aria-hidden="true"
-                                        className="size-4 text-[#FF9A5C]"
-                                    />
-                                </a>
+                                {exposeSource && (
+                                    <a
+                                        href="#install"
+                                        className="mt-8 inline-flex items-center gap-2 rounded-xl px-5 py-3 font-semibold text-[#F5EFEA] ring-1 ring-[#3A302B] hover:bg-[#151110]"
+                                    >
+                                        Self-host it in one command
+                                        <ArrowDown
+                                            aria-hidden="true"
+                                            className="size-4 text-[#FF9A5C]"
+                                        />
+                                    </a>
+                                )}
                             </div>
                             <div className="overflow-hidden rounded-2xl ring-1 ring-white/10">
                                 <table className="w-full text-left text-sm">
@@ -990,7 +1001,7 @@ export default function Welcome({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {COMPARISON.map((row) => (
+                                        {comparison(exposeSource).map((row) => (
                                             <tr
                                                 key={row.topic}
                                                 className="border-t border-white/10"
@@ -1017,7 +1028,7 @@ export default function Welcome({
 
                     <DesktopSection />
 
-                    <InstallSection />
+                    {exposeSource && <InstallSection />}
 
                     <section
                         id="faq"
@@ -1027,7 +1038,7 @@ export default function Welcome({
                             Questions people ask first
                         </h2>
                         <div className="mt-10 divide-y divide-[#2A2320] border-y border-[#2A2320]">
-                            {FAQS.map((faq) => (
+                            {faqs(exposeSource).map((faq) => (
                                 <details key={faq.question} className="group">
                                     <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-display text-lg font-bold focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                                         {faq.question}

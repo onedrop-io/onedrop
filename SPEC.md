@@ -970,7 +970,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should see the three steps after installing (run the command, create the admin account, connect an AI), what it needs (macOS or Linux, Docker, 5 GB of disk, an AI plan or key), how to update, and links to the install guide and the source on GitHub.
 - Visitor should see a section for the desktop app (DESK-004) before Install that sells what only it can do: reach their own network while building (DESK-009), the project's ports on their computer (DESK-007), opening a project in their editor (DESK-008), running projects on their own computer (DESK-010), and living in the menu bar (DESK-011), with a download button for their system (Mac, Windows or Linux), links to every download (Mac Apple Silicon and Intel, Windows, Linux AppImage and .deb), that it signs in with their OneDrop account or to a OneDrop their team runs (with a link to create an account when logged out), and a link to its guide; they should be able to jump there with "Download" in the top bar and the hero's "get the desktop app".
 - Visitor should be able to jump to the Install section ("Self-host it in one command") from "Self-host" in the top bar, the hero's "self-host it free", and the comparison with hosted builders.
-- Visitor should see a GitHub logo in the top bar and footer that opens the repository (github.com/onedrop-io/onedrop).
+- Visitor should see a GitHub logo in the top bar and footer that opens the repository (github.com/onedrop-io/onedrop), on an install that exposes its source (HOME-007).
 - Logged-out visitor should be able to go to sign up or log in; logged-in user should see a button to open their dashboard instead.
 
 ## HOME-005: Three ways to use OneDrop
@@ -1001,7 +1001,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see the wordmark's cursor blink while hovering over it (not with reduced motion on).
 - User should see the same mark on the sign-in pages, as the browser tab's icon, on the home page's header and footer, on link previews, in the docs and as the desktop app's icon.
 - User should see OneDrop in the browser tab title.
-- User should find Repository and Documentation links (under Help in the account menu) that go to OneDrop's GitHub repository (github.com/onedrop-io/onedrop) and its docs site (docs.onedrop.io).
+- User should find Repository and Documentation links (under Help in the account menu) that go to OneDrop's GitHub repository (github.com/onedrop-io/onedrop) and its docs site (docs.onedrop.io); Repository only on an install that exposes its source (HOME-007).
 
 ## SET-001: Account menu and settings modal
 
@@ -1022,6 +1022,16 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see the whole app in the theme straight away: pages, sidebar, menus and dialogs, code in chat and diffs (added, removed and changed lines, hunk headers and +/− counts in the theme's own greens, reds and blues), the file editor and SQL runner, logs and consoles, and the Shell's terminal.
 - User should see the same theme after a reload or on their next visit in that browser, without a flash of another theme.
 - OneDrop Dark should stay the default.
+
+## HOME-007: Source and self-hosting shown only when the install exposes them
+
+- `APP_EXPOSE_SOURCE` is off by default; turning it on shows that OneDrop's source is available.
+- With it off, visitor shouldn't see a GitHub link to OneDrop's repository anywhere in the app: not the home page's top bar, footer or Install section, nor Help → Repository in the account menu or the app header.
+- With it off, visitor shouldn't see self-hosting pitched on the home page: no "Self-host" in the top bar, no "self-host it free" in the hero, no third "On your own servers" way (just the browser and the desktop), no Install section, and no self-hosting in the comparison, the questions or the Product menu.
+- With it off, visitor should see the Solo, Team and Business plans on the pricing page, without the Self-hosted plan, its comparison row, its question, or "Self-host with no limits".
+- With it on, everything above shows as HOME-001, HOME-005, BRAND-001 and PRICE-001 describe.
+- Desktop downloads still come from the repository's releases either way.
+- The public docs (introduction, pricing, guides) shouldn't mention self-hosting, the source, its license or the GitHub repository; installing, self-hosting and development are in the Self-hosting & development tab, hidden and private, kept up to date for when it's shown.
 
 ## HOME-004: Start a project from the home page
 
@@ -1709,7 +1719,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## PRICE-001: Pricing page
 
 - Visitor should be able to open a Pricing page from the home page's top bar and footer.
-- Visitor should see four plans: Self-hosted (free, source available, no limits), Solo, Team, and Business, with Team highlighted.
+- Visitor should see four plans: Self-hosted (free, source available, no limits; only on an install that exposes its source, HOME-007), Solo, Team, and Business, with Team highlighted.
 - Visitor should see that every plan works with their own AI (a Claude or ChatGPT plan, or an API key) with no markup, and that paid plans include monthly AI credits for people who haven't connected their own.
 - Visitor should be able to switch between monthly and yearly prices; yearly is the default and saves 20%.
 - Visitor should see the pricing promises (no markup on your AI, hosting never uses credits, published apps never pause, flat prices instead of per seat), a comparison with hosted builders, and pricing questions.

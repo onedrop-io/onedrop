@@ -54,6 +54,16 @@ test('the home page animation has its own page, on every install', function (boo
         ->assertInertia(fn (Assert $page) => $page->component('universe'));
 })->with(['hosted' => true, 'self-hosted' => false])->group('HOME-006');
 
+test('pages say whether the install exposes its source, off by default', function () {
+    $this->get(route('home'))
+        ->assertInertia(fn (Assert $page) => $page->where('exposeSource', false));
+
+    config(['app.expose_source' => true]);
+
+    $this->get(route('home'))
+        ->assertInertia(fn (Assert $page) => $page->where('exposeSource', true));
+})->group('HOME-007');
+
 test('the home page features the first recipes', function () {
     $this->get(route('home'))
         ->assertOk()

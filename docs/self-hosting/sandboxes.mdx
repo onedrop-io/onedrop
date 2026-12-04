@@ -1,6 +1,7 @@
 ---
 title: 'Sandboxes'
 description: "How project sandboxes run in Docker, on Blaxel or on Runtime Cloud, what's inside them, and how to maintain them."
+noindex: true
 ---
 
 Each project runs in its own sandbox. Locally that's a Docker container made from the `onedrop-sandbox` image. In production it's a microVM made from the same image, on [Blaxel](https://blaxel.ai) or [Runtime Cloud](https://withruntime.com).
@@ -25,6 +26,8 @@ Build or rebuild it with:
 php artisan sandbox:build-image
 ```
 
+[Share cards](/guides/share) are made with headless Chromium inside the image, so rebuild it after updating. Sandboxes pick up the new image once their project sits unused.
+
 ## Container setup
 
 Each container gets:
@@ -33,6 +36,7 @@ Each container gets:
 - Ports published on `127.0.0.1` only: the proxy (preview) and the terminal
 - The `onedrop.sandbox` label, so you can find all sandboxes
 - The owner's default AI key as an environment variable, passed by name so it never appears in the process list
+- [App Storage](/guides/app-storage) at `/data/storage`: a folder on the host mounted into the sandbox, `storage/app/sandboxes/project-<id>/storage` in OneDrop's directory (change it with `SANDBOX_DOCKER_STORAGE_PATH`). Buckets survive the container being deleted, and you can open them directly. Buckets in sandboxes from before App Storage move to the host folder when they update.
 
 ## Docker inside sandboxes
 

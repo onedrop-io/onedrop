@@ -31,6 +31,8 @@ declare module '@inertiajs/core' {
             joinableOrganizations: OrganizationSummary[];
             /** Whether the install serves many organizations (hosted) rather than one (self-hosted). */
             multiTenant: boolean;
+            /** Whether to show the GitHub links and the self-hosting pitch (HOME-007; `APP_EXPOSE_SOURCE`). */
+            exposeSource: boolean;
             /** LogRocket session recording (ADMIN-008); null unless the install sets `LOGROCKET_APP_ID`. */
             logRocket: { appId: string; proxyUrl: string | null } | null;
             /** The admin signed in as this user (USR-003); null when nobody is impersonating. */

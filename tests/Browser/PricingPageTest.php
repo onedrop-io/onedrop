@@ -3,9 +3,9 @@
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 
-// Only the hosted install has the home page (HOME-005).
+// Only the hosted install has the home page (HOME-005). These tests show the source and self-hosting (HOME-007).
 beforeEach(function () {
-    config(['app.multi_tenant' => true]);
+    config(['app.multi_tenant' => true, 'app.expose_source' => true]);
 });
 
 test('a visitor compares plans and switches between yearly and monthly prices', function () {
@@ -24,6 +24,20 @@ test('a visitor compares plans and switches between yearly and monthly prices', 
         ->assertSee('Pricing questions')
         ->assertNoJavaScriptErrors();
 })->group('PRICE-001');
+
+test('without the source exposed, the pricing page has no Self-hosted plan', function () {
+    config(['app.expose_source' => false]);
+
+    visit('/pricing')
+        ->assertSee('Bring your own AI. We never mark it up.')
+        ->assertNotPresent('@plan-self-hosted')
+        ->assertPresent('@plan-team')
+        ->assertDontSee('Self-host')
+        ->assertDontSee('self-host')
+        ->assertDontSee('source available')
+        ->assertNotPresent('a[href="https://github.com/onedrop-io/onedrop"]')
+        ->assertNoJavaScriptErrors();
+})->group('HOME-007', 'PRICE-001');
 
 test('a visitor starts signing up from a paid plan', function () {
     visit('/pricing')

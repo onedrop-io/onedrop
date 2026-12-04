@@ -3,9 +3,9 @@
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 
-// Only the hosted install has the home page (HOME-005).
+// Only the hosted install has the home page (HOME-005). These tests show the source and self-hosting (HOME-007).
 beforeEach(function () {
-    config(['app.multi_tenant' => true]);
+    config(['app.multi_tenant' => true, 'app.expose_source' => true]);
 });
 
 test('a visitor reads the home page and goes to sign up', function () {
@@ -112,6 +112,23 @@ test('hovering over the logo pops its cursor into particles and it comes back', 
         ->assertAttribute('@logo-cursor', 'data-state', 'idle')
         ->assertNoJavaScriptErrors();
 })->group('HOME-001');
+
+test('without the source exposed, the home page has no GitHub links or self-hosting', function () {
+    config(['app.expose_source' => false]);
+
+    visit('/')
+        ->assertSee('for production.')
+        ->assertNotPresent('a[href="https://github.com/onedrop-io/onedrop"]')
+        ->assertNotPresent('#install')
+        ->assertNotPresent('a[href="#install"]')
+        ->assertNotPresent('a[href="/#install"]')
+        ->assertNotPresent('@way-self-host')
+        ->assertPresent('@way-desktop')
+        ->assertDontSee('self-host')
+        ->assertDontSee('Self-host')
+        ->assertDontSee('source available')
+        ->assertNoJavaScriptErrors();
+})->group('HOME-007');
 
 test('the dev user sees a button to open their dashboard', function () {
     $this->seed(DatabaseSeeder::class);

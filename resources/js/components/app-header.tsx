@@ -48,7 +48,7 @@ const mainNavItems: NavItem[] = [
     },
 ];
 
-const rightNavItems: NavItem[] = [
+const RIGHT_NAV_ITEMS: NavItem[] = [
     {
         title: 'Repository',
         href: REPOSITORY_URL,
@@ -66,8 +66,12 @@ const activeItemStyles =
 
 export function AppHeader({ breadcrumbs = [] }: Props) {
     const page = usePage();
-    const { auth } = page.props;
+    const { auth, exposeSource } = page.props;
     const getInitials = useInitials();
+    // The Repository link only on an install that exposes its source (HOME-007).
+    const rightNavItems = exposeSource
+        ? RIGHT_NAV_ITEMS
+        : RIGHT_NAV_ITEMS.filter((item) => item.href !== REPOSITORY_URL);
     const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();
 
     return (

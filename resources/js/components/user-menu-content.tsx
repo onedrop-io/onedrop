@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     ChartArea,
     BookOpen,
@@ -61,6 +61,7 @@ export function UserMenuContent({ user, onCreateOrganization }: Props) {
     const organization = useOrganization();
     const { appearance, resolvedTheme, updateAppearance } = useAppearance();
     const { chosen: mode, choose: chooseMode } = useBuildMode();
+    const { exposeSource } = usePage().props;
 
     const handleLogout = () => {
         cleanup();
@@ -224,17 +225,19 @@ export function UserMenuContent({ user, onCreateOrganization }: Props) {
                                 Documentation
                             </a>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                            <a
-                                href={REPOSITORY_URL}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="cursor-pointer"
-                            >
-                                <FolderGit2 />
-                                Repository
-                            </a>
-                        </DropdownMenuItem>
+                        {exposeSource && (
+                            <DropdownMenuItem asChild>
+                                <a
+                                    href={REPOSITORY_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="cursor-pointer"
+                                >
+                                    <FolderGit2 />
+                                    Repository
+                                </a>
+                            </DropdownMenuItem>
+                        )}
                     </DropdownMenuSubContent>
                 </DropdownMenuSub>
             </DropdownMenuGroup>

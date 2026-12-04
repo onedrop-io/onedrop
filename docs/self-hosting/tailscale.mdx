@@ -1,6 +1,7 @@
 ---
 title: 'Tailscale publishing'
 description: 'Set up your tailnet so projects can be published privately or publicly.'
+noindex: true
 ---
 
 Publishing runs a small Tailscale container next to each published project's sandbox. It shares the sandbox's network, joins your tailnet as its own device named after the project, and serves the app with `tailscale serve` (private) or `tailscale funnel` (public).

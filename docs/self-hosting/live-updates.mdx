@@ -1,6 +1,7 @@
 ---
 title: "Live updates"
 description: "Run Laravel Reverb so the workspace updates the moment something changes."
+noindex: true
 ---
 
 The project page updates live: chat replies, the agent's progress, the sandbox's status, publishing, sharing, and the Files panel. So does the sidebar, for projects whose agent is working or whose title or icon is on its way. OneDrop pushes a short "this project changed" signal over WebSockets with [Laravel Reverb](https://reverb.laravel.com), and the page then reloads only its live data. Nothing about the project goes over the socket itself.

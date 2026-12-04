@@ -19,9 +19,22 @@ const EXPLORE_LINKS = [
 
 /**
  * The "Product" dropdown in the home page's top bar: every feature with a
- * one-line summary, plus links to the other parts of the page.
+ * one-line summary, plus links to the other parts of the page. Self-hosting
+ * is named only on an install that exposes its source (HOME-007).
  */
-export function ProductMenu({ features }: { features: ProductMenuFeature[] }) {
+export function ProductMenu({
+    features,
+    exposeSource,
+}: {
+    features: ProductMenuFeature[];
+    exposeSource: boolean;
+}) {
+    const exploreLinks = EXPLORE_LINKS.map((link) =>
+        link.href === '/#ways' && !exposeSource
+            ? { ...link, label: 'Browser or desktop' }
+            : link,
+    );
+
     return (
         <NavigationMenu.Root className="relative">
             <NavigationMenu.List className="flex items-center">
@@ -94,7 +107,7 @@ export function ProductMenu({ features }: { features: ProductMenuFeature[] }) {
                                     Explore
                                 </p>
                                 <ul>
-                                    {EXPLORE_LINKS.map((link) => (
+                                    {exploreLinks.map((link) => (
                                         <li key={link.href}>
                                             <NavigationMenu.Link asChild>
                                                 <a

@@ -1,6 +1,7 @@
 ---
 title: 'Desktop app: tunnels and devices'
 description: 'How the desktop app reaches sandboxes (ports, SSH, your network) and how the hosted app reaches projects running on a computer.'
+noindex: true
 ---
 
 The desktop app does four things a browser can't (DESK-007..010): forward a sandbox's ports to `localhost`, open a project in an editor over SSH, let a sandbox reach hosts on the user's network, and run a project's sandbox in the computer's own Docker. Two mechanisms carry all of it:

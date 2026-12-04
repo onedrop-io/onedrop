@@ -1,6 +1,7 @@
 ---
 title: "Architecture"
 description: "How the control plane, sandboxes, agent, and publishing fit together."
+noindex: true
 ---
 
 OneDrop is a Laravel 13 application (Inertia + React) that coordinates work happening elsewhere. It follows one rule: **Laravel never holds a long-lived connection or supervises a process.** Long-running work happens in the sandbox or in short, retried queue jobs.

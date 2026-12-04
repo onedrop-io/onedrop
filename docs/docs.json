@@ -49,12 +49,7 @@
                     {
                         "group": "Get started",
                         "icon": "rocket",
-                        "pages": [
-                            "introduction",
-                            "install",
-                            "quickstart",
-                            "pricing"
-                        ]
+                        "pages": ["introduction", "pricing"]
                     },
                     {
                         "group": "Recipes",
@@ -128,6 +123,7 @@
                         "group": "Self-hosting",
                         "icon": "cloud",
                         "pages": [
+                            "install",
                             "self-hosting/deploy-aws",
                             "self-hosting/install-anywhere",
                             "self-hosting/server-mode",
@@ -140,21 +136,26 @@
                             "self-hosting/sandboxes",
                             "self-hosting/hosting",
                             "self-hosting/tailscale"
-                        ]
+                        ],
+                        "public": false
                     },
                     {
                         "group": "Development",
                         "icon": "code",
                         "pages": [
+                            "quickstart",
                             "development/architecture",
                             "development/desktop-link",
                             "development/contributing",
                             "development/scenarios",
                             "development/videos",
-                            "development/troubleshooting"
-                        ]
+                            "development/troubleshooting",
+                            "development/desktop-app"
+                        ],
+                        "public": false
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "tab": "Manual testing",
@@ -197,10 +198,5 @@
                 ]
             }
         ]
-    },
-    "footer": {
-        "socials": {
-            "github": "https://github.com/onedrop-io/onedrop"
-        }
     }
 }

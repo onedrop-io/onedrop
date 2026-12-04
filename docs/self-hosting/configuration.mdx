@@ -1,6 +1,7 @@
 ---
 title: 'Configuration'
 description: 'Environment variables that control sandboxes, the agent, and publishing.'
+noindex: true
 ---
 
 OneDrop is a Laravel application, so the usual Laravel settings (`APP_URL`, `DB_*`, `QUEUE_CONNECTION`, and so on) apply. Keep the queue's `retry_after` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`; 3700 seconds by default) longer than OneDrop's longest job, an hour, or long jobs such as task copies fail when a second worker takes them over.
@@ -108,6 +109,7 @@ Hosting providers (Fly.io, Cloudflare, Neon, Upstash) have their own variables, 
 
 | Variable            | Default                               | Description                                                                                                                                                                                                         |
 | ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_EXPOSE_SOURCE` | `false`                               | Show that OneDrop's source is available: the GitHub links in the app and, on the home and pricing pages, the self-hosting pitch (the Install section and the Self-hosted plan). |
 | `AUTH_VERIFY_EMAIL` | `true` (`false` when `APP_ENV=local`) | Require new accounts to verify their email. Set to `false` on servers without outgoing email.                                                                                                                       |
 | `APP_MULTI_TENANT`  | `false`                               | Serve many [organizations](/guides/organizations), as the hosted OneDrop does: signing up without an invite makes a new organization. Leave it off for your own install, where everyone joins its one organization. |
 

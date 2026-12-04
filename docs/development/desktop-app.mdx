@@ -1,0 +1,15 @@
+---
+title: 'Desktop app from source'
+description: 'Run and build the OneDrop desktop app (DESK-001) from the repository.'
+noindex: true
+---
+
+The app lives in `desktop/`: Tauri, running the web app's own pages (`resources/js`) and talking to the install over HTTP with the token it got when you signed in. You need [Rust](https://www.rust-lang.org/tools/install) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system, and PHP with `composer install` done, since the web's typed routes are generated from Laravel.
+
+```bash
+composer install && npm install
+npm run desktop:dev     # opens the app, reloading as you change desktop/src
+npm run desktop:build   # installers in desktop/src-tauri/target/release/bundle
+```
+
+See [Desktop app](/guides/desktop-app) for what it does.

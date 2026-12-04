@@ -93,6 +93,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Expose Source
+    |--------------------------------------------------------------------------
+    |
+    | Whether the app shows that OneDrop's source is available: the GitHub
+    | links, and the home and pricing pages' self-hosting pitch (Install
+    | section, Self-hosted plan). Off by default (HOME-007).
+    |
+    */
+
+    'expose_source' => (bool) env('APP_EXPOSE_SOURCE', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

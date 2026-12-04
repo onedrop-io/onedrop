@@ -51,7 +51,7 @@ The Commands view also shows code for reading and writing the bucket in Node.js 
 
 Buckets are folders under `$APP_STORAGE_DIR` (`/data/storage` in the sandbox), so the app uses its stack's normal file tools, not an SDK.
 
-With Docker sandboxes, on a laptop or a server, `/data/storage` is a folder on the host mounted into the sandbox: `storage/app/sandboxes/project-<id>/storage` in the app builder's directory. Buckets survive the sandbox's container being deleted, and you can open them directly. Change the location with `SANDBOX_DOCKER_STORAGE_PATH` ([configuration](/self-hosting/configuration)). In Laravel, a bucket is a local disk:
+In Laravel, a bucket is a local disk:
 
 ```php config/filesystems.php
 'photos' => [
@@ -64,9 +64,6 @@ With Docker sandboxes, on a laptop or a server, `/data/storage` is a folder on t
 The agent follows a guide (`/opt/onedrop/guides/storage.md` in the sandbox): it validates uploads on the server, names objects itself instead of trusting uploaded file names, stores object keys in the database, and serves files through app routes that check who can see them.
 
 <Note>
-    Sandboxes created before App Storage existed need the new sandbox image.
-    After `php artisan sandbox:build-image`, they [update
-    themselves](/self-hosting/sandboxes#sandboxes-update-themselves) and keep
-    their buckets; buckets that were inside the container move to the host
-    folder.
+    Sandboxes created before App Storage existed move to the new sandbox image
+    on their own and keep their buckets.
 </Note>

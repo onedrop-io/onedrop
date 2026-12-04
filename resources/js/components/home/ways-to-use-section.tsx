@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowRight, Download, Globe, Monitor, Server } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { InstallCommand } from '@/components/home/install-command';
@@ -55,10 +55,12 @@ function Way({
 /**
  * The home page's three ways to use OneDrop, side by side, each with what it takes to start (HOME-005): the browser
  * is where most people start; the desktop app's download and the install command are right here, with the rest
- * (every download, servers and own domains) in their sections further down.
+ * (every download, servers and own domains) in their sections further down. Self-hosting is the third way only on
+ * an install that exposes its source (HOME-007); otherwise there are two.
  */
 export function WaysToUseSection({ isLoggedIn }: { isLoggedIn: boolean }) {
     const download = useDesktopDownload();
+    const { exposeSource } = usePage().props;
 
     return (
         <section id="ways" className="scroll-mt-16">
@@ -67,10 +69,13 @@ export function WaysToUseSection({ isLoggedIn }: { isLoggedIn: boolean }) {
                     Use it wherever suits you
                 </h2>
                 <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#B3A69C]">
-                    Most people start in the browser. The desktop app and
-                    self-hosting are there when you want them.
+                    {exposeSource
+                        ? 'Most people start in the browser. The desktop app and self-hosting are there when you want them.'
+                        : 'Most people start in the browser. The desktop app is there when you want it.'}
                 </p>
-                <ul className="mt-12 grid gap-4 lg:grid-cols-3">
+                <ul
+                    className={`mt-12 grid gap-4 ${exposeSource ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}
+                >
                     <Way
                         id="browser"
                         icon={Globe}
@@ -122,24 +127,26 @@ export function WaysToUseSection({ isLoggedIn }: { isLoggedIn: boolean }) {
                         </div>
                     </Way>
 
-                    <Way
-                        id="self-host"
-                        icon={Server}
-                        title="On your own servers"
-                        body="Free and source available, with every feature and no limits. One command runs it on your Mac or Linux laptop; Docker is all it needs."
-                    >
-                        <InstallCommand
-                            command={INSTALL_COMMAND}
-                            name="way-install-command"
-                        />
-                        <a href="#install" className={moreLinkClass}>
-                            On a server or your own domain
-                            <ArrowRight
-                                aria-hidden="true"
-                                className="size-3.5"
+                    {exposeSource && (
+                        <Way
+                            id="self-host"
+                            icon={Server}
+                            title="On your own servers"
+                            body="Free and source available, with every feature and no limits. One command runs it on your Mac or Linux laptop; Docker is all it needs."
+                        >
+                            <InstallCommand
+                                command={INSTALL_COMMAND}
+                                name="way-install-command"
                             />
-                        </a>
-                    </Way>
+                            <a href="#install" className={moreLinkClass}>
+                                On a server or your own domain
+                                <ArrowRight
+                                    aria-hidden="true"
+                                    className="size-3.5"
+                                />
+                            </a>
+                        </Way>
+                    )}
                 </ul>
             </div>
         </section>

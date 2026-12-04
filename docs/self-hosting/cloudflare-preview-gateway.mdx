@@ -1,6 +1,7 @@
 ---
 title: 'Previews on Laravel Cloud'
 description: 'Serve project previews and shells through a Cloudflare Worker when OneDrop runs on Laravel Cloud with Blaxel or Runtime sandboxes.'
+noindex: true
 ---
 
 On a server, Caddy serves each project's preview and shell at its own address and checks every request with OneDrop ([Previews and shells on a server](/self-hosting/server-mode)). Laravel Cloud has no Caddy, so a Cloudflare Worker does the same job in front of the sandbox's provider:

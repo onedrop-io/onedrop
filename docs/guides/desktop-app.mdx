@@ -65,8 +65,8 @@ While the app is open, the agent, the Shell and the preview reach those hosts th
 
 <Note>
     Apps published to OneDrop's hosting run in the cloud, so they can't reach
-    your network. For an app that needs it after it's published,
-    [self-host OneDrop](/install) or publish it to your tailnet.
+    your network. For an app that needs it after it's published, publish it
+    to your tailnet.
 </Note>
 
 ### Run it on your computer
@@ -91,14 +91,3 @@ If the app says your OneDrop is older than the app, some pages may not work unti
 ## Sign out
 
 Click **Log out** in the account menu at the bottom of the sidebar. To sign the app out on a computer you no longer have, open **Settings → Desktop app** and click **Sign out** next to it.
-
-## Run it from source
-
-The app lives in `desktop/`: Tauri, running the web app's own pages (`resources/js`) and talking to the install over HTTP with the token it got when you signed in. You need [Rust](https://www.rust-lang.org/tools/install) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system, and PHP with `composer install` done, since the web's typed routes are generated from Laravel.
-
-```bash
-composer install && npm install
-npm run desktop:dev     # opens the app, reloading as you change desktop/src
-npm run desktop:build   # installers in desktop/src-tauri/target/release/bundle
-```
-

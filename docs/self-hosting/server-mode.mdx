@@ -1,6 +1,7 @@
 ---
 title: 'Previews and shells on a server'
 description: 'How project previews and shells are served securely when OneDrop runs on a server.'
+noindex: true
 ---
 
 On a laptop, the browser reaches each sandbox directly on `127.0.0.1`. On a server, sandboxes still listen only on `127.0.0.1`, and Caddy serves them at public HTTPS addresses:
