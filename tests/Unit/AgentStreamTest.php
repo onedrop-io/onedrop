@@ -47,6 +47,33 @@ test('Claude Code\'s partial messages become pieces of a block, and the finished
     ]);
 })->group('AGT-017');
 
+test('a Claude Code tool call is sent as soon as it starts, and again as each field the chat shows is written', function () {
+    $delta = fn (string $json) => ['type' => 'stream_event', 'event' => ['type' => 'content_block_delta', 'index' => 1, 'delta' => ['type' => 'input_json_delta', 'partial_json' => $json]]];
+
+    $events = agentStream('const t = new m.ClaudeTranslator("run"); return input.flatMap((e) => t.translate(e)).map((e) => e.message.content[0].input);', [
+        ['type' => 'stream_event', 'event' => ['type' => 'message_start', 'message' => ['model' => 'claude-x']]],
+        ['type' => 'stream_event', 'event' => ['type' => 'content_block_start', 'index' => 1, 'content_block' => ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'Write', 'input' => []]]],
+        $delta('{"file_path": "/workspace/RE'),
+        $delta('ADME.md", "content": "# Hello'),
+        $delta(' \\"world\\""}'),
+        // A subtask's calls aren't the chat's.
+        ['type' => 'stream_event', 'parent_tool_use_id' => 'toolu_1', 'event' => ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'tool_use', 'id' => 'toolu_2', 'name' => 'Read']]],
+    ]);
+
+    // The file's contents never go: only the fields the chat shows.
+    expect($events)->toBe([[], ['file_path' => '/workspace/README.md']]);
+})->group('AGT-019');
+
+test('a tool call\'s fields are read from its partial input only once complete', function () {
+    $input = agentStream('return input.map((json) => m.partialInput(json));', [
+        '{"command": "npm run bu',
+        '{"command": "npm run build", "description": "Build',
+        '{"description": "Say \\"hi\\"", "command": "echo',
+    ]);
+
+    expect($input)->toBe([[], ['command' => 'npm run build'], ['description' => 'Say "hi"']]);
+})->group('AGT-019');
+
 test('Claude Code\'s tool results keep a little output and turn edits and new files into diffs', function () {
     $events = agentStream('const t = new m.ClaudeTranslator("run"); return input.flatMap((e) => t.translate(e)).filter((e) => e.type === "user").map((e) => e.message.content[0]);', [
         ['type' => 'assistant', 'message' => ['content' => [
@@ -92,6 +119,8 @@ test('OpenCode\'s server events become its run events for the run\'s own session
     expect($events['out'])->toBe([
         ['type' => 'onedrop.delta', 'block' => 'prt_t', 'kind' => 'text', 'delta' => 'Do'],
         ['sessionID' => 'ses_1', 'type' => 'text', 'part' => ['id' => 'prt_t', 'type' => 'text', 'text' => 'Done']],
+        // Still being written (AGT-019).
+        ['sessionID' => 'ses_1', 'type' => 'tool_use', 'part' => ['id' => 'prt_x', 'callID' => 'c1', 'type' => 'tool', 'tool' => 'read', 'state' => ['status' => 'pending', 'input' => [], 'metadata' => []]]],
         ['sessionID' => 'ses_1', 'type' => 'tool_use', 'part' => ['id' => 'prt_x', 'callID' => 'c1', 'type' => 'tool', 'tool' => 'read', 'state' => ['status' => 'running', 'input' => ['filePath' => '/workspace/a'], 'metadata' => []]]],
         ['sessionID' => 'ses_1', 'type' => 'tool_use', 'part' => ['id' => 'prt_x', 'callID' => 'c1', 'type' => 'tool', 'tool' => 'read', 'state' => ['status' => 'completed', 'input' => ['filePath' => '/workspace/a'], 'metadata' => []]]],
     ])->and($events['idle'])->toBeTrue();

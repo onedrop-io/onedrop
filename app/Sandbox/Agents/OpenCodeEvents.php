@@ -52,10 +52,13 @@ class OpenCodeEvents extends AgentEvents
         $failed = ($state['status'] ?? null) === 'error';
 
         $line = match ($part['tool'] ?? null) {
-            'write' => "Creating {$path}",
+            // A call still being written (pending, AGT-019) has no input yet.
+            'write' => $path !== '' ? "Creating {$path}" : 'Writing a file',
             'edit', 'multiedit', 'patch' => $path !== '' ? "Editing {$path}" : 'Editing files',
-            'read' => "Reading {$path}",
-            'bash' => 'Running '.($input['description'] ?? '`'.Str::limit((string) ($input['command'] ?? ''), 80).'`'),
+            'read' => $path !== '' ? "Reading {$path}" : 'Reading a file',
+            'bash' => isset($input['description']) || isset($input['command'])
+                ? 'Running '.($input['description'] ?? '`'.Str::limit((string) $input['command'], 80).'`')
+                : 'Writing a command',
             'glob', 'grep', 'list' => 'Looking through the code',
             'todowrite', 'todoread' => 'Planning next steps',
             'webfetch', 'websearch' => 'Looking things up',

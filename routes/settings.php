@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Settings\AgentConnectionController;
-use App\Http\Controllers\Settings\BuildModeController;
 use App\Http\Controllers\Settings\DesktopDeviceController;
 use App\Http\Controllers\Settings\HomeFolderController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -32,7 +31,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
     Route::inertia('settings/notifications', 'settings/notifications')->name('notifications.edit');
-    Route::put('settings/build-mode', BuildModeController::class)->name('build-mode.update');
 
     Route::get('settings/home-folder', [HomeFolderController::class, 'index'])->name('home-folder.index');
     Route::delete('settings/home-folder/{item}', [HomeFolderController::class, 'destroy'])->whereNumber('item')->name('home-folder.destroy');

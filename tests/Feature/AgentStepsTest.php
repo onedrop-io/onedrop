@@ -66,6 +66,33 @@ test('a Claude Code tool call shows as running, then done with its command, outp
     ]);
 })->group('AGT-017');
 
+test('a Claude Code tool call shows while the model writes it, then names its file, and stays one step', function () {
+    // What the forwarder sends as the call is written: no input yet, then its file once that's complete (AGT-019).
+    $writing = fn (array $input) => ['type' => 'assistant', 'message' => ['content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'Write', 'input' => $input]]]];
+
+    agentEvents('claude_code', [$writing([])])->assertOk();
+
+    expect(steps($this->project))->toBe([['Writing a file', 'running', null]]);
+
+    agentEvents('claude_code', [
+        $writing(['file_path' => '/workspace/README.md']),
+        // The finished call, then its result.
+        $writing(['file_path' => '/workspace/README.md']),
+        ['type' => 'user', 'message' => ['content' => [['type' => 'tool_result', 'tool_use_id' => 'toolu_1', 'is_error' => false, 'content' => 'Created']]]],
+    ])->assertOk();
+
+    expect(steps($this->project))->toBe([['Creating README.md', 'done', ['path' => 'README.md', 'output' => 'Created']]]);
+})->group('AGT-019');
+
+test('a command or read still being written says so', function () {
+    agentEvents('claude_code', [['type' => 'assistant', 'message' => ['content' => [
+        ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'Bash', 'input' => []],
+        ['type' => 'tool_use', 'id' => 'toolu_2', 'name' => 'Read', 'input' => []],
+    ]]]])->assertOk();
+
+    expect(collect(steps($this->project))->pluck(0)->all())->toBe(['Writing a command', 'Reading a file']);
+})->group('AGT-019');
+
 test('a failed tool call shows as failed with its error', function () {
     agentEvents('claude_code', [
         ['type' => 'assistant', 'message' => ['content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'Bash', 'input' => ['command' => 'npm run nope']]]]],
@@ -162,6 +189,16 @@ test('an OpenCode tool call reported as it starts and as it finishes is one step
     agentEvents('opencode', [$tool('completed', ['output' => 'Edit applied', 'metadata' => ['diff' => "@@ -1 +1 @@\n-x\n+y"]])]);
     expect(steps($this->project))->toBe([['Editing app.js', 'done', ['path' => 'app.js', 'output' => 'Edit applied', 'diff' => "@@ -1 +1 @@\n-x\n+y"]]]);
 })->group('AGT-017');
+
+test('an OpenCode tool call still being written shows, then becomes the running step', function () {
+    $tool = fn (string $status, array $input) => ['type' => 'tool_use', 'part' => ['id' => 'prt_1', 'callID' => 'call_1', 'tool' => 'write', 'state' => ['status' => $status, 'input' => $input]]];
+
+    agentEvents('opencode', [$tool('pending', [])]);
+    expect(steps($this->project))->toBe([['Writing a file', 'running', null]]);
+
+    agentEvents('opencode', [$tool('running', ['filePath' => '/workspace/notes.md'])]);
+    expect(steps($this->project))->toBe([['Creating notes.md', 'running', ['path' => 'notes.md']]]);
+})->group('AGT-019');
 
 test('Codex commands and file changes show their output and diffs, matched within the turn', function () {
     // An earlier turn's step with the same id (older forwarders' Codex numbered items afresh each run).

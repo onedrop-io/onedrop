@@ -4,9 +4,7 @@ import {
     Package,
     PenLine,
     Shuffle,
-    SlidersHorizontal,
     Sparkles,
-    Wand2,
     X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -26,14 +24,12 @@ import {
     TemplatesPanel,
     tones,
 } from '@/components/ways-to-start';
-import { useBuildMode } from '@/hooks/use-build-mode';
 import { useOrganization } from '@/hooks/use-organization';
 import { indexTemplates, matchTemplates } from '@/lib/template-match';
 import { cn } from '@/lib/utils';
 import type {
     AgentSelection,
     AppTemplate,
-    BuildMode,
     CatalogTemplate,
     FeaturedApp,
 } from '@/types';
@@ -99,7 +95,6 @@ export default function CreateProject({
     // Starting a project from a free app's or template's details, and why it couldn't.
     const [starting, setStarting] = useState(false);
     const [startError, setStartError] = useState<string | null>(null);
-    const { chosen: mode, simple, choose: chooseMode } = useBuildMode();
     // Which way to start is showing (PRJ-001): what they picked on the home page, back from connecting GitHub
     // (the repository import), or "Something new".
     const [way, setWay] = useState<Way>(() => {
@@ -109,8 +104,8 @@ export default function CreateProject({
 
         return start?.template || github.returned !== null ? 'existing' : 'new';
     });
-    // Their own repository goes under "Something that exists", in Advanced mode (PRJ-009, PRJ-013).
-    const importing = way === 'existing' && !simple;
+    // Their own repository goes under "Something that exists" (PRJ-009).
+    const importing = way === 'existing';
     const [repository, setRepository] = useState('');
     const firstName = auth.user.name.split(' ')[0];
     const [openedStart, setOpenedStart] = useState(false);
@@ -192,21 +187,14 @@ export default function CreateProject({
             <div className="flex flex-1 flex-col justify-center px-4 py-10">
                 <div className="mx-auto w-full max-w-3xl space-y-8">
                     <div className="space-y-2">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <h1 className="text-3xl font-medium tracking-tight md:text-4xl">
-                                {firstName}, what are we working on today?
-                            </h1>
-                            {mode && (
-                                <ModeSwitch mode={mode} onChange={chooseMode} />
-                            )}
-                        </div>
+                        <h1 className="text-3xl font-medium tracking-tight md:text-4xl">
+                            {firstName}, what are we working on today?
+                        </h1>
                         <p className="text-muted-foreground">
                             Pick how you’d like to start. You can change
                             anything later by chatting with the AI.
                         </p>
                     </div>
-
-                    {!mode && <ModeChooser onChoose={chooseMode} />}
 
                     {remix && (
                         <p
@@ -228,11 +216,6 @@ export default function CreateProject({
                             <WayButton
                                 key={option.way}
                                 option={option}
-                                description={
-                                    option.way === 'existing' && !simple
-                                        ? 'A free app, or your own code.'
-                                        : option.description
-                                }
                                 pressed={way === option.way}
                                 onClick={() => setWay(option.way)}
                             />
@@ -425,18 +408,16 @@ const WAYS: {
         tone: 'app',
         icon: Package,
         title: 'Something that exists',
-        description: 'A free app, already built.',
+        description: 'A free app, or your own code.',
     },
 ];
 
 function WayButton({
     option,
-    description,
     pressed,
     onClick,
 }: {
     option: (typeof WAYS)[number];
-    description: string;
     pressed: boolean;
     onClick: () => void;
 }) {
@@ -467,104 +448,10 @@ function WayButton({
                     {option.title}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                    {description}
+                    {option.description}
                 </span>
             </span>
         </button>
-    );
-}
-
-/** The two modes, in the words the chooser and the switch use (PRJ-013). */
-const MODES: {
-    mode: BuildMode;
-    icon: LucideIcon;
-    title: string;
-    description: string;
-}[] = [
-    {
-        mode: 'simple',
-        icon: Wand2,
-        title: 'Simple',
-        description: 'I describe it, the AI handles the technical side.',
-    },
-    {
-        mode: 'advanced',
-        icon: SlidersHorizontal,
-        title: 'Advanced',
-        description: 'I want models, files, the shell and git.',
-    },
-];
-
-/** Asked the first time they're here: how much of the builder to show (PRJ-013). */
-function ModeChooser({ onChoose }: { onChoose: (mode: BuildMode) => void }) {
-    return (
-        <div
-            className="space-y-3 rounded-2xl border border-dashed p-4 sm:p-5"
-            data-test="mode-chooser"
-        >
-            <div className="space-y-0.5">
-                <h2 className="font-semibold">How do you like to build?</h2>
-                <p className="text-sm text-muted-foreground">
-                    You can switch any time.
-                </p>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-                {MODES.map(({ mode, icon: Icon, title, description }) => (
-                    <button
-                        key={mode}
-                        type="button"
-                        onClick={() => onChoose(mode)}
-                        className="flex items-start gap-3 rounded-xl border border-input bg-background p-3 text-left transition-colors hover:border-foreground/30 hover:bg-muted/50"
-                        data-test={`mode-${mode}`}
-                    >
-                        <Icon className="mt-0.5 size-4 shrink-0" />
-                        <span>
-                            <span className="block text-sm font-medium">
-                                {title}
-                            </span>
-                            <span className="block text-xs text-muted-foreground">
-                                {description}
-                            </span>
-                        </span>
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-/** Simple / Advanced, once they've chosen (PRJ-013). */
-function ModeSwitch({
-    mode,
-    onChange,
-}: {
-    mode: BuildMode;
-    onChange: (mode: BuildMode) => void;
-}) {
-    return (
-        <div
-            className="inline-flex shrink-0 rounded-lg border p-0.5 text-xs"
-            role="group"
-            aria-label="Mode"
-        >
-            {MODES.map((option) => (
-                <button
-                    key={option.mode}
-                    type="button"
-                    onClick={() => onChange(option.mode)}
-                    aria-pressed={mode === option.mode}
-                    title={option.description}
-                    className={cn(
-                        'rounded-md px-2.5 py-1 text-muted-foreground transition-colors hover:text-foreground',
-                        mode === option.mode &&
-                            'bg-muted font-medium text-foreground',
-                    )}
-                    data-test={`mode-switch-${option.mode}`}
-                >
-                    {option.title}
-                </button>
-            ))}
-        </div>
     );
 }
 

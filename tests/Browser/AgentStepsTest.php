@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\BuildMode;
 use App\Enums\MessageRole;
 use App\Enums\ProjectStatus;
 use App\Models\AgentConnection;
@@ -55,16 +54,5 @@ test('the agent\'s steps expand to what they did, and the reply being written sh
         ->assertSeeIn('[data-test="git-diff"]', 'expect(1).toBe(1)')
         ->click('[data-test="step-toggle"]:has-text("Thinking")')
         ->assertSeeIn('[data-test="step-detail"] strong', 'tests')
-        ->assertNoJavaScriptErrors();
-})->group('AGT-017');
-
-test('in Simple mode steps stay plain lines that don\'t expand', function () {
-    $this->user->forceFill(['build_mode' => BuildMode::Simple])->save();
-    $this->actingAs($this->user);
-
-    visit("/projects/{$this->project->id}")
-        ->assertVisible('@message-activity')
-        ->assertMissing('@step-toggle')
-        ->assertSeeIn('@message-streaming', 'Fixed the test.')
         ->assertNoJavaScriptErrors();
 })->group('AGT-017');

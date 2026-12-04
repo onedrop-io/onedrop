@@ -9,7 +9,7 @@ After logging in you see **"what are we working on today?"** and three ways to s
 
 - **Something new** (picked to begin with): type a description of the app you want and press Enter.
 - **From a template**: pick a ready-made business app, change anything, then send it.
-- **Something that exists**: pick a popular open-source app and OneDrop sets it up for you, or (in [Advanced mode](#simple-and-advanced-modes)) bring your own repository.
+- **Something that exists**: pick a popular open-source app and OneDrop sets it up for you, or bring your own repository.
 
 As you type, OneDrop checks whether a template or free app already does what you describe. If one does, up to three show under the message box as **This might already exist**. Click one to open its details (what you typed is kept after its description), click **No thanks** to hide them, or just send yours to start from scratch.
 
@@ -31,15 +31,6 @@ If the sandbox can't start, the preview says "Sandbox didn't start" and why. Cli
 <Tip>
     The same three ways to start are on your install's home page. Pick one there before you have an account, and it stays beside the sign-up form (with **Not now** to drop it), then waits on the new-project page once you've signed up and connected an AI.
 </Tip>
-
-### Simple and Advanced modes
-
-The first time you open this page, OneDrop asks **How do you like to build?**
-
-- **Simple**: you describe it, and the AI handles the technical side. New projects open with just Tools and Preview and the files panel closed, and the chat says what the agent is doing in plain words ("Building the orders page" rather than a file path). Nothing is hidden for good: the agent and model pickers and **Commit** are still there, you can add Shell, Console or Services from **+**, and whatever you open or hide stays that way next time. Only the repository import is left to Advanced.
-- **Advanced**: everything shows: models, files, the shell and git.
-
-Switch any time with **Simple / Advanced** at the top right of the page, or **Mode** in the [account menu](/guides/settings#account-menu). Your choice is saved to your account, so it follows you to other devices. Switching to Simple shows the chat and closes the files panel once; after that your layout is remembered as usual. Simple mode never turns anything off: the agent's work is still saved after every turn. Until you choose, everything shows.
 
 ### Start from a template
 
@@ -67,7 +58,7 @@ Registries are listed in `config/sandbox.php` under `template_registries`. Each 
 
 ### Start from a repository
 
-To work on an app you already have, switch to Advanced mode and click **Something that exists**. A repository field shows above the message box, with the free apps below it. Enter any of these:
+To work on an app you already have, click **Something that exists**. A repository field shows above the message box, with the free apps below it. Enter any of these:
 
 - `owner/name`, for a GitHub repository
 - A GitHub link, such as `https://github.com/acme/website`. A link to a branch (`…/tree/redesign`) imports that branch instead of the default one.
@@ -106,11 +97,11 @@ Asking for React, Tailwind, a website, or a landing page still gets this setup, 
 
 The chat updates on its own while the agent works:
 
-- **Thinking…** appears as soon as you send a message
-- Short grey lines show each step, such as "Creating src/App.tsx" or "Running Install dependencies", as soon as the agent starts it: a spinner while it runs, a red cross if it fails (in Simple mode, in plain words, such as "Building the app", with a step repeated in a row shown once)
+- **Thinking…** appears as soon as you send a message. While the model thinks, its newest lines show under it, so you can see what it's thinking about
+- Short grey lines show each step, such as "Creating src/App.tsx" or "Running Install dependencies", as soon as the agent starts writing it: a spinner while it's written and runs, a red cross if it fails. Writing a big file can take the model a minute, and the step shows the whole time, with the file's name as soon as the model has written it. With Codex, a step shows once it starts running
 - The agent's replies appear word by word as it writes them, formatted with headings, lists, links, tables, and syntax-highlighted code blocks (links open in a new tab), with every agent: OpenCode, Claude Code and Codex
 
-In Advanced mode, click a step to see what it did:
+Click a step to see what it did:
 
 - **A command**: the command and its output (the end of long output, where errors usually are)
 - **A file edit or a new file**: the change as a diff, colored like Source Control's

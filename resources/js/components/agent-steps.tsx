@@ -78,15 +78,13 @@ function StepLine({
 }
 
 /**
- * An activity line in the chat. In Advanced mode a step with details expands to them, fetched the first time it's
- * opened; in Simple mode (PRJ-013) steps stay plain words.
+ * An activity line in the chat. A step with details expands to them, fetched the first time it's opened.
  */
 export function AgentStep({
     projectId,
     message,
     live,
     working,
-    simple,
 }: {
     projectId: number;
     message: ChatMessage;
@@ -94,9 +92,8 @@ export function AgentStep({
     live: boolean;
     /** The agent is still at work, so a running step is still running. */
     working: boolean;
-    simple: boolean;
 }) {
-    const text = simple ? (message.plain ?? message.content) : message.content;
+    const text = message.content;
     const running = working && message.step?.status === 'running';
     const [detail, setDetail] = useState<AgentStepDetail | null>(null);
     const [failed, setFailed] = useState(false);
@@ -124,7 +121,7 @@ export function AgentStep({
             .catch(() => setFailed(true));
     }, [open, status, projectId, message.id]);
 
-    if (simple || !message.step?.expandable) {
+    if (!message.step?.expandable) {
         return (
             <p
                 className="flex items-center gap-2 text-sm text-muted-foreground"
@@ -244,15 +241,10 @@ function StepDetail({
 
 /**
  * The reply or thinking the agent is writing right now. A reply renders as it will once saved; thinking shows as
- * "Thinking…", open on its text while it's written in Advanced mode (it closes once saved, as a step).
+ * "Thinking…", open on its newest lines while it's written (it closes once saved, as a step), so it's clear what the
+ * agent is thinking about.
  */
-export function StreamingBlock({
-    stream,
-    simple,
-}: {
-    stream: AgentStream;
-    simple: boolean;
-}) {
+export function StreamingBlock({ stream }: { stream: AgentStream }) {
     const box = useRef<HTMLDivElement>(null);
 
     // Thinking shows its newest lines.
@@ -280,14 +272,12 @@ export function StreamingBlock({
                 <BrainIcon className="size-3 shrink-0" />
                 <span className="shimmer-text">Thinking…</span>
             </p>
-            {!simple && (
-                <div
-                    ref={box}
-                    className="mt-2 ml-5 max-h-32 overflow-hidden border-l-2 pl-3 text-xs leading-relaxed"
-                >
-                    <ChatMarkdown content={stream.text} streaming />
-                </div>
-            )}
+            <div
+                ref={box}
+                className="mt-2 ml-5 max-h-32 overflow-hidden border-l-2 pl-3 text-xs leading-relaxed"
+            >
+                <ChatMarkdown content={stream.text} streaming />
+            </div>
         </div>
     );
 }

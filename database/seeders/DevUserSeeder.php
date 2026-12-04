@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Enums\AgentProvider;
-use App\Enums\BuildMode;
 use App\Enums\CredentialType;
 use App\Enums\GroupRole;
 use App\Enums\OrganizationRole;
@@ -31,11 +30,9 @@ class DevUserSeeder extends Seeder
 
     private function createDevUsers(): User
     {
-        // Advanced, since the dev user drives the files, shell and git (PRJ-013).
         $dev = User::query()->where('email', 'dev@example.com')->first() ?? User::factory()->admin()->create([
             'name' => 'Dev User',
             'email' => 'dev@example.com',
-            'build_mode' => BuildMode::Advanced,
         ]);
 
         $member = User::query()->where('email', 'sam@example.com')->first() ?? User::factory()->create([

@@ -237,7 +237,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## PRJ-001: Start a new project
 
 - After logging in, user should see a "what are we working on today?" prompt with suggestions.
-- User should see three ways to start as a row of choices under the greeting, each with a one-line explanation: "Something new" (describe it; picked to begin with), "From a template", and "Something that exists" (a free open-source app, or in Advanced mode their own repository). Only the picked one's things show: the prompt for "Something new", the templates for "From a template", and the free apps (with the repository import above them in Advanced mode) for "Something that exists".
+- User should see three ways to start as a row of choices under the greeting, each with a one-line explanation: "Something new" (describe it; picked to begin with), "From a template", and "Something that exists" (a free open-source app, or their own repository). Only the picked one's things show: the prompt for "Something new", the templates for "From a template", and the free apps (with the repository import above them in Advanced mode) for "Something that exists".
 - When what the user types sounds like a template or free app that already exists (a word from its name, or two or more from its tags or description), user should see up to three of them under the prompt as "This might already exist", each marked Template or Free app. Picking one opens its details, with what they typed kept after its description; "No thanks" hides them until the prompt is cleared; sending starts from scratch as usual. Free apps that can't run here aren't offered.
 - User should be able to describe an app and submit it to create a project.
 - User should be taken to the project workspace after creating it.
@@ -355,7 +355,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## PRJ-009: Start a project from a repository
 
-- In Advanced mode (PRJ-013), user should see a repository field above the prompt when they pick "Something that exists" on the new-project page, with the free apps under it; in Simple mode it isn't offered.
+- User should see a repository field above the prompt when they pick "Something that exists" on the new-project page, with the free apps under it.
 - User should be able to type `owner/name`, paste a GitHub link (a `/tree/<branch>` link imports that branch), or any HTTPS git URL, and send it to create a project from that repository.
 - When they've connected GitHub (the GitHub App), user should see their repositories (across their installations, most recently pushed first, private ones marked, empty ones left out) suggested as they type, and be able to pick one.
 - Without connecting anything, user should see public GitHub repositories suggested as they type (after their own, when connected): `owner` suggests that owner's most recently pushed repositories, then other repositories with it in their name; `owner/na` (or a GitHub link) suggests that owner's repositories whose name matches. Empty repositories are left out, and a failed or rate-limited search just suggests nothing.
@@ -383,17 +383,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The check should use the project owner's OpenRouter connection when they have one, otherwise the platform's `OPENROUTER_API_KEY`. Without either, or when Jev can't be reached, isn't sure (below 50%) or doesn't answer, nothing changes: the turn shows as done, as before.
 - A turn the user stopped, or that has no reply from the agent, shouldn't be labelled.
 
-## PRJ-013: Simple and Advanced modes
+## PRJ-013: One builder for everyone
 
-- The first time user opens the new-project page, they should be asked "How do you like to build?" with two choices: "Simple" (describe it, the AI handles the technical side) and "Advanced" (models, files, the shell and git). Until they choose, everything shows, as in Advanced.
-- User should be able to switch modes at any time from a "Simple / Advanced" switch on the new-project page and from the account menu. The choice is remembered on their account, across devices.
-- Simple mode only simplifies how things start; it should never hide the workspace's tools for good. User should see the agent, model and reasoning picker (on the new-project page and in the chat) and the workspace's git menu (Commit, push, pull request) in both modes. The repository import is offered only in Advanced mode.
-- In Simple mode, a new project's workspace should open with just Tools and Preview (no Shell, Services or Console tabs) and the files panel closed, but user should still be able to add any tab from "+" and open the files panel; tabs they already have open stay open.
-- What user opens or hides (the chat, the files panel, tabs) should be remembered in both modes, so it's the same after a reload.
-- Switching to Simple should show the chat and close the files panel, once; after that their choices are remembered again.
-- In Simple mode, user should see the agent's steps in the chat in plain words, like the sidebar's ("Building the orders page", not "Editing resources/js/pages/orders/index.tsx"), with a step repeated in a row shown once.
-- Advanced mode should show everything, as before.
-- The dev user should be seeded in Advanced mode.
+- User should get the same builder whoever they are: no "Simple" and "Advanced" modes, no "How do you like to build?" question, and no mode switch on the new-project page or in the account menu.
+- User should be able to import their own repository from "Something that exists" on the new-project page.
+- User should see the agent's steps in the chat as they are ("Editing resources/js/pages/orders/index.tsx"), each expanding to what it did (AGT-017); the sidebar and the board keep the plain words ("Building the orders page", PRJ-006).
+- What user opens or hides (the chat, the files panel, tabs) should be remembered, so it's the same after a reload.
 
 ## SBX-001: A sandbox per project
 
@@ -1064,7 +1059,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## RECIPE-003: Recipe: make an open-source app yours, and host it where you like
 
-- Visitor should see how someone starts from an open-source app on GitHub, has the AI change it in plain words, and hosts their copy where they choose: pick the repository on the new-project page (PRJ-009, Advanced mode), say what to change, check it in the preview, and publish it to Hosting on Vercel or on Fly.io and Cloudflare (HOST-001, HOST-011).
+- Visitor should see how someone starts from an open-source app on GitHub, has the AI change it in plain words, and hosts their copy where they choose: pick the repository on the new-project page (PRJ-009), say what to change, check it in the preview, and publish it to Hosting on Vercel or on Fly.io and Cloudflare (HOST-001, HOST-011).
 - Visitor should be told to check that the app's licence allows changes.
 - Visitor should see it in a video of about a minute and a picture, both recorded from the real app (VIDEO-001).
 
@@ -1224,12 +1219,19 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see the agent's reply appear word by word as the model writes it, with every agent (Claude Code, OpenCode and Codex), formatted as markdown while it streams (half-written bold text, a link or a code block doesn't flash as raw markdown).
 - User should see a step as soon as the agent starts it (e.g. "Running npm install" with a spinner), and see it marked failed when it fails.
 - User should be able to expand a step to see what it did: the command and its output, a file edit or new file as a diff, a search and what it found, or a page the agent looked up.
-- User should see "Thinking…" while the model thinks and be able to expand it to read the thinking, live while it's written and afterwards (Codex shows a summary of it).
+- User should see "Thinking…" while the model thinks, with its newest lines under it as they're written, and be able to expand the saved step to read the thinking (Codex shows a summary of it).
 - Secrets the sandbox holds (the organization's secrets, provider keys, tokens) should never appear in a step's output, the thinking or a reply; they show as `[hidden]`.
-- In Simple mode, steps should stay plain one-line descriptions that don't expand, and replies should still stream.
 - Opening or reloading the chat while the agent writes should show the reply written so far, and continue it.
 - Without live updates (an install without Reverb), the reply should still appear as it's written, about once a second.
 - Steps from before this change, or from a sandbox not yet updated, should still show as plain lines.
+
+## AGT-019: See a step while the agent writes it
+
+- User should see a step as soon as the model starts writing a tool call, with a spinner, not only once the call is written: writing a big file or a long command can take a minute, which used to show as a bare "Working…".
+- User should see the step say what it can before its details are written ("Writing a file", "Editing files", "Writing a command"), then name the file or command as soon as the model has written it ("Creating README.md").
+- The step being written and the step running should be one line: when the call runs and finishes, the same line shows its spinner, then its result.
+- This should work with Claude Code and OpenCode. Codex doesn't say what it's writing, so its steps show when they start running.
+- Secrets in a step being written should show as `[hidden]`, as in every step.
 
 ## AGT-008: Laravel by default
 

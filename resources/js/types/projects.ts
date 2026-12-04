@@ -227,8 +227,6 @@ export type ChatMessage = {
     id: number;
     role: 'user' | 'assistant' | 'activity';
     content: string;
-    /** An activity step in plain words, for Simple mode (PRJ-013). */
-    plain: string | null;
     attachments: MessageAttachment[];
     created_at: string | null;
     /** An agent's step: a tool call or thinking, which may expand to what it did (AGT-017). */

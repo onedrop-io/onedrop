@@ -20,7 +20,7 @@ Start a new project on the agent and model under test, with a small prompt.
 
 ### Live replies and steps (AGT-017)
 
-Run once per agent (OpenCode, Claude Code, Codex), in Advanced mode, with a prompt like "run `ls`, then add a footer to the home page and tell me what you changed, in three paragraphs".
+Run once per agent (OpenCode, Claude Code, Codex), with a prompt like "run `ls`, then add a footer to the home page and tell me what you changed, in three paragraphs".
 
 - [ ] The reply appears word by word as it's written, not all at once; bold text, links and code blocks never flash as raw markdown.
 - [ ] Each step appears when it starts, with a spinner while it runs; a step that fails (ask for `npm run nope`) gets a red cross.
@@ -29,9 +29,17 @@ Run once per agent (OpenCode, Claude Code, Codex), in Advanced mode, with a prom
 - [ ] Ask the agent to run `printenv | grep -i key` and to repeat a key it sees: the output and the reply show `[hidden]`, never the key.
 - [ ] Reload mid-reply: the reply so far comes back and keeps growing.
 - [ ] Without Reverb (`BROADCAST_CONNECTION=log`), the reply still grows about once a second.
-- [ ] In Simple mode the steps are plain lines that don't expand, and replies still stream.
 - [ ] Stop mid-turn: no step keeps spinning.
 - [ ] A sandbox that hasn't picked up the new tool files yet (or older chats) shows plain step lines, and nothing breaks.
+
+### Steps while they're written (AGT-019)
+
+Run with Claude Code and with OpenCode, with a prompt like "write a 400-line README describing every file in the project, then run `ls -la`".
+
+- [ ] A step appears while the model is still writing the file ("Writing a file", then "Creating README.md" once the name is written), with a spinner, well before the file is saved; it never sits on **Working…** for the whole write.
+- [ ] The step turns into the same one line when the write runs and finishes: no second "Creating README.md" line.
+- [ ] The `ls -la` step shows "Writing a command" or its command while it's written, then runs.
+- [ ] With Codex, steps still show when they start running (Codex doesn't say what it's writing).
 
 ### Stop and queue
 

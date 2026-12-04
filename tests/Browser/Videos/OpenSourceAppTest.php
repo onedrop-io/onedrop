@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\BuildMode;
 use App\Enums\MessageRole;
 use App\Jobs\AppendAgentEvent;
 use App\Models\AgentConnection;
@@ -80,7 +79,6 @@ beforeEach(function () {
 
     $this->seed(DatabaseSeeder::class);
     $this->dev = User::where('email', 'dev@example.com')->sole();
-    $this->dev->update(['build_mode' => BuildMode::Advanced]);
     AgentConnection::factory()->for($this->dev)->create();
     $this->actingAs($this->dev);
 });

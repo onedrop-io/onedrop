@@ -57,10 +57,13 @@ class ClaudeCodeEvents extends AgentEvents
         $path = Str::after((string) ($input['file_path'] ?? $input['notebook_path'] ?? $input['path'] ?? ''), '/workspace/');
 
         return match ($tool) {
-            'Write' => "Creating {$path}",
+            // A call still being written (AGT-019) may not have its file or command yet.
+            'Write' => $path !== '' ? "Creating {$path}" : 'Writing a file',
             'Edit', 'MultiEdit', 'NotebookEdit' => $path !== '' ? "Editing {$path}" : 'Editing files',
-            'Read' => "Reading {$path}",
-            'Bash' => 'Running '.($input['description'] ?? '`'.Str::limit((string) ($input['command'] ?? ''), 80).'`'),
+            'Read' => $path !== '' ? "Reading {$path}" : 'Reading a file',
+            'Bash' => isset($input['description']) || isset($input['command'])
+                ? 'Running '.($input['description'] ?? '`'.Str::limit((string) $input['command'], 80).'`')
+                : 'Writing a command',
             'Glob', 'Grep', 'LS' => 'Looking through the code',
             'TodoWrite' => 'Planning next steps',
             'WebFetch', 'WebSearch' => 'Looking things up',

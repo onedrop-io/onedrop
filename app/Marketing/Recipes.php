@@ -61,7 +61,7 @@ class Recipes
                 steps: [
                     [
                         'title' => 'Pick the app',
-                        'body' => 'On the new-project page, switch to Advanced, choose Something that exists, and paste the app’s GitHub link, or start typing its owner’s name and pick it from the suggestions. Check its licence allows changes (most do: MIT, Apache, GPL).',
+                        'body' => 'On the new-project page, choose Something that exists, and paste the app’s GitHub link, or start typing its owner’s name and pick it from the suggestions. Check its licence allows changes (most do: MIT, Apache, GPL).',
                     ],
                     [
                         'title' => 'Say what to change',

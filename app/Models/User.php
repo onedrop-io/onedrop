@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\AgentHarness;
 use App\Enums\AgentProvider;
-use App\Enums\BuildMode;
 use App\Enums\OrganizationRole;
 use App\Enums\ProjectKind;
 use App\Enums\ProjectSort;
@@ -56,12 +55,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
-     * The sidebar sorts projects by last updated until they choose otherwise (PRJ-010), and Simple or Advanced
-     * is asked on the new-project page (PRJ-013).
+     * The sidebar sorts projects by last updated until they choose otherwise (PRJ-010).
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['project_sort' => 'updated', 'build_mode' => null];
+    protected $attributes = ['project_sort' => 'updated'];
 
     /** @var array<int, OrganizationRole|null> the user's role in each organization looked up so far */
     protected array $organizationRoles = [];
@@ -94,7 +92,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'recent_models' => 'array',
             'agent_preference' => 'array',
             'project_sort' => ProjectSort::class,
-            'build_mode' => BuildMode::class,
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
             'last_active_at' => 'datetime',

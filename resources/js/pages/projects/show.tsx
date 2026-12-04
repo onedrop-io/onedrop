@@ -159,11 +159,6 @@ import TaskStartPicker, {
 } from '@/components/workspace/task-start-picker';
 import type { TaskStart } from '@/components/workspace/task-start-picker';
 import { isLocalHostname, useIsRemote } from '@/hooks/use-is-remote';
-import {
-    CHAT_OPEN_KEY,
-    FILES_OPEN_KEY,
-    useBuildMode,
-} from '@/hooks/use-build-mode';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useAgentStream } from '@/hooks/use-agent-stream';
@@ -314,7 +309,6 @@ export default function ShowProject({
     /** Claude Code runs on the owner's own Claude sign-in in the sandbox (AI-005). */
     claudeSubscription: boolean;
 }) {
-    const { simple } = useBuildMode();
     // On a phone or small tablet the chat and the workspace are tabs, one at a time (LAYOUT-006).
     const [mobileView, setMobileView] = useState<'chat' | 'workspace'>('chat');
     // Share as a sheet, opened from the header's "⋯" menu on a phone (LAYOUT-007).
@@ -356,13 +350,12 @@ export default function ShowProject({
         CHAT_WIDTH_KEY,
         CHAT_WIDTH,
     );
-    // Hidden or shown, as last left in this browser (LAYOUT-001), in either mode; read after mount so server and
-    // client HTML match. Switching to Simple shows it again (PRJ-013).
+    // Hidden or shown, as last left in this browser (LAYOUT-001); read after mount so server and client HTML match.
     const [chatOpen, setChatOpen] = useState(true);
 
     useEffect(() => {
         setChatOpen(localStorage.getItem(CHAT_OPEN_KEY) !== 'false');
-    }, [simple]);
+    }, []);
 
     const toggleChat = () => {
         localStorage.setItem(CHAT_OPEN_KEY, String(!chatOpen));
@@ -629,20 +622,6 @@ function ChatPanel({
     /** The workspace has been left long enough for the sandbox to pause (SBX-014): nothing should wake it. */
     away: boolean;
 }) {
-    const { simple } = useBuildMode();
-    // In Simple mode a step repeated in a row ("Building the app" three times) shows once (PRJ-013).
-    const shownMessages = simple
-        ? messages.filter((message, index) => {
-              const previous = messages[index - 1];
-
-              return !(
-                  message.role === 'activity' &&
-                  previous?.role === 'activity' &&
-                  (previous.plain ?? previous.content) ===
-                      (message.plain ?? message.content)
-              );
-          })
-        : messages;
     const bottom = useRef<HTMLDivElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const [draft, setDraft] = useState<string | undefined>(undefined);
@@ -843,21 +822,18 @@ function ChatPanel({
                         }
                     />
                 )}
-                {shownMessages.map((message, index) => (
+                {messages.map((message, index) => (
                     <MessageItem
                         key={message.id}
                         projectId={project.id}
                         message={message}
-                        simple={simple}
                         working={working}
                         live={
-                            working &&
-                            !stream &&
-                            index === shownMessages.length - 1
+                            working && !stream && index === messages.length - 1
                         }
                     />
                 ))}
-                {stream && <StreamingBlock stream={stream} simple={simple} />}
+                {stream && <StreamingBlock stream={stream} />}
                 {working && !stream && (
                     <p
                         className="flex items-center gap-2 text-sm text-muted-foreground"
@@ -1022,7 +998,6 @@ function MessageItem({
     message,
     live = false,
     working = false,
-    simple = false,
 }: {
     projectId: number;
     message: ChatMessage;
@@ -1030,8 +1005,6 @@ function MessageItem({
     live?: boolean;
     /** The agent is at work, so its running steps show as running (AGT-017). */
     working?: boolean;
-    /** Steps in plain words (PRJ-013). */
-    simple?: boolean;
 }) {
     if (message.role === 'user') {
         return (
@@ -1059,7 +1032,6 @@ function MessageItem({
                 message={message}
                 live={live}
                 working={working}
-                simple={simple}
             />
         );
     }
@@ -1193,7 +1165,6 @@ function WorkspacePanel({
     // The URL says what to show (TASK-004): `?tab=tools&tool=database`, `?tab=file&file=…`, `?tab=console`.
     // `?tool=git` alone (e.g. back from connecting GitHub) opens that Tools section.
     const { url: pageUrl } = usePage();
-    const { simple } = useBuildMode();
     const [initialView] = useState(() => viewFromUrl(pageUrl));
     // `?tool=git` (from before Source Control had its own tab) opened that tab, not a Tools section.
     const [tool, setTool] = useState<string | null>(
@@ -1217,8 +1188,7 @@ function WorkspacePanel({
                   ? (asked as PaneTab)
                   : 'preview';
 
-        // Simple mode opens with just Tools and Preview; the rest are still in "+" (PRJ-013).
-        return panes.initialLayout(first, simple || computer ? [] : undefined);
+        return panes.initialLayout(first, computer ? [] : undefined);
     });
     const tab = panes.focusedTab(layout);
     const showTab = (kind: PaneTab, paneId?: number) =>
@@ -1378,10 +1348,9 @@ function WorkspacePanel({
         FILES_WIDTH,
     );
 
-    // Use the last choice saved in this browser, in either mode; otherwise open by default only where there's room
-    // for chat, preview and files, and not in Simple mode (PRJ-013), whose switch closes it again. On a phone the
-    // panel covers the workspace, so it always starts closed there. Decided after mount so server-rendered and
-    // client HTML match.
+    // Use the last choice saved in this browser; otherwise open by default only where there's room for chat, preview
+    // and files. On a phone the panel covers the workspace, so it always starts closed there. Decided after mount so
+    // server-rendered and client HTML match.
     useEffect(() => {
         setHideHidden(localStorage.getItem(HIDE_HIDDEN_KEY) === 'true');
     }, []);
@@ -1395,13 +1364,10 @@ function WorkspacePanel({
 
         if (saved !== null) {
             setFilesOpen(saved === 'true');
-        } else if (
-            !simple &&
-            window.matchMedia('(min-width: 1440px)').matches
-        ) {
+        } else if (window.matchMedia('(min-width: 1440px)').matches) {
             setFilesOpen(true);
         }
-    }, [simple]);
+    }, []);
 
     const toggleFiles = () => {
         if (!isPhone()) {
@@ -3528,6 +3494,10 @@ function isPhone(): boolean {
 }
 
 /** localStorage keys and limits for the chat and files panel widths, in px. */
+/** localStorage key for whether the chat was last left showing (LAYOUT-001). */
+const CHAT_OPEN_KEY = 'onedrop.chat-open';
+/** localStorage key for whether the files panel was last left open. */
+const FILES_OPEN_KEY = 'onedrop.files-open';
 const CHAT_WIDTH_KEY = 'onedrop.chat-width';
 const CHAT_WIDTH = { initial: 448, min: 280, max: 960 };
 const FILES_WIDTH_KEY = 'onedrop.files-width';

@@ -211,6 +211,39 @@ const INPUT_FIELDS = [
     'query',
 ];
 
+/** How much of a tool call's input, as it's written, is read for the fields the chat shows. */
+const TOOL_INPUT_SCAN = 8192;
+
+/**
+ * The fields the chat shows from a tool call's input that's still being written (partial JSON): only those whose text
+ * is complete, and a command cut as a finished one is.
+ */
+export function partialInput(json) {
+    const input = {};
+
+    for (const key of INPUT_FIELDS) {
+        const match = json.match(
+            new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`),
+        );
+
+        if (!match) {
+            continue;
+        }
+
+        try {
+            input[key] = JSON.parse(`"${match[1]}"`);
+        } catch {
+            // Cut off inside an escape; it's sent once complete.
+        }
+    }
+
+    if (typeof input.command === 'string') {
+        input.command = input.command.slice(0, LIMITS.command);
+    }
+
+    return input;
+}
+
 /**
  * Claude Code's `--output-format stream-json --verbose --include-partial-messages` events, compacted: the stream's
  * pieces become `onedrop.delta`s, each finished text or thinking block carries the id its pieces had (`block`), and
@@ -304,6 +337,7 @@ export class ClaudeTranslator {
             case 'message_start':
                 this.streaming = new Map();
                 this.unclaimed = [];
+                this.model = event.message?.model;
 
                 return [];
             case 'content_block_start': {
@@ -316,10 +350,32 @@ export class ClaudeTranslator {
                     this.unclaimed.push(block);
                 }
 
+                // A tool call shows as soon as the model starts writing it (AGT-019), not once it's written: writing
+                // a whole file can take a minute.
+                if (type === 'tool_use' && event.content_block.id) {
+                    const call = {
+                        type,
+                        id: event.content_block.id,
+                        name: event.content_block.name,
+                        json: '',
+                        sent: '{}',
+                    };
+
+                    this.streaming.set(event.index, call);
+
+                    return [this.toolStarted(call, {})];
+                }
+
                 return [];
             }
             case 'content_block_delta': {
                 const block = this.streaming.get(event.index);
+
+                if (block?.type === 'tool_use') {
+                    return event.delta?.type === 'input_json_delta'
+                        ? this.toolInput(block, event.delta.partial_json)
+                        : [];
+                }
                 const delta =
                     event.delta?.type === 'text_delta'
                         ? event.delta.text
@@ -345,6 +401,43 @@ export class ClaudeTranslator {
             default:
                 return [];
         }
+    }
+
+    /** A tool call being written, as an assistant event with what's known of its input so far. */
+    toolStarted(call, input) {
+        return {
+            type: 'assistant',
+            message: {
+                model: this.model,
+                content: [
+                    { type: 'tool_use', id: call.id, name: call.name, input },
+                ],
+            },
+        };
+    }
+
+    /**
+     * More of a tool call's input as it's written: sent again once a field the chat shows (its file, command or
+     * description) is complete. Only the start is read, where those fields are, so a long file isn't searched again
+     * with every piece.
+     */
+    toolInput(call, partial) {
+        if (typeof partial !== 'string' || call.json.length > TOOL_INPUT_SCAN) {
+            return [];
+        }
+
+        call.json += partial;
+
+        const input = partialInput(call.json.slice(0, TOOL_INPUT_SCAN));
+        const sent = JSON.stringify(input);
+
+        if (sent === call.sent) {
+            return [];
+        }
+
+        call.sent = sent;
+
+        return [this.toolStarted(call, input)];
     }
 
     // The id the next block of this type was streamed with, if any.
@@ -596,11 +689,8 @@ export class OpenCodeTranslator {
             case 'tool': {
                 const status = part.state?.status;
 
-                // Pending has no input yet; running and finished are each reported once.
-                if (
-                    status === 'pending' ||
-                    this.toolStates.get(part.id) === status
-                ) {
+                // Pending (the model is still writing the call, AGT-019), running and finished are each reported once.
+                if (this.toolStates.get(part.id) === status) {
                     return [];
                 }
 

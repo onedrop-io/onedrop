@@ -58,7 +58,7 @@ function ordered(tabs: PaneTab[]): PaneTab[] {
 const DEFAULT_TABS: PaneTab[] = ['shell', 'services', 'console'];
 
 /**
- * The default layout: one pane with Tools, Preview and the default tabs (none in Simple mode, PRJ-013), plus
+ * The default layout: one pane with Tools, Preview and the default tabs, plus
  * `active` (a tab the URL asks for) showing.
  */
 export function initialLayout(
