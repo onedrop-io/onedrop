@@ -1,6 +1,6 @@
 ---
-title: 'Sign-in providers'
-description: 'Manual tests for signing in with real providers, which the Socialite fakes skip.'
+title: 'Sign-in'
+description: 'Manual tests for signing in with real providers and required two-factor sign-in, which the fakes skip.'
 noindex: true
 ---
 
@@ -29,6 +29,22 @@ Needs two OneDrop logins with different emails (say one per organization) and on
 - [ ] Waiting more than 10 minutes on **Choose an account** before picking goes back to **Log in** with "That sign-in has expired."
 - [ ] A project owned by the second login gets `GITHUB_TOKEN` (Tools → Secrets shows it from that login's GitHub), and `docker pull ghcr.io/<owner>/<private image>` works in its Shell.
 - [ ] Disconnecting GitHub from one login leaves the other connected, and sign-in with GitHub then goes straight in as the one still connected.
+
+## AUTH-004: Required two-factor sign-in
+
+Needs real passkeys and an authenticator app, which the fakes skip. Use a password login and a provider-only login, both in one organization.
+
+- [ ] As an owner without two-factor, **Settings → Organization → General → Require two-factor sign-in** is disabled and says to set it up yourself first.
+- [ ] After adding a passkey in **Settings → Security**, the switch turns on and shows how many members don't have it yet.
+- [ ] Signed in as a member without it, the next page goes to **Secure your account**, which names the organization. Adding a passkey (Touch ID, a phone, a security key) shows **Continue**, which goes back to the page you were on.
+- [ ] As another member, setting up an authenticator app instead: scan the QR code, enter the code, see the recovery codes, **Continue**. Logging out and in asks for the code.
+- [ ] A provider-only account (signed up with GitHub) can add a passkey and an authenticator app without setting a password.
+- [ ] With only one passkey and no app, its delete button is disabled in **Settings → Security**; with only the app, **Disable 2FA** is disabled with a note.
+- [ ] An open preview or Shell tab of a member without it stops loading and says to set up two-factor sign-in; after setting it up, **Reopen** works.
+- [ ] The desktop app signed in as a member without it shows **Secure your account**; signing it in fresh goes through setup first and then finishes in the app.
+- [ ] As a platform admin, **Reset two-factor** on a member who needs it (with no passkey) signs them out in their browser; signing in again goes to **Secure your account**.
+- [ ] Impersonating a member without it opens the app normally, with no setup page.
+- [ ] Turning the switch off: members without it use the app again on their next page.
 
 ## GIT-032: Connect GitHub after sign-up
 

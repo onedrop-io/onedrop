@@ -429,6 +429,32 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Whether the user must use two-factor sign-in (AUTH-004): a platform admin on a production install, or someone in
+     * an organization that requires it.
+     */
+    public function mustUseTwoFactor(): bool
+    {
+        return ($this->is_admin && app()->isProduction())
+            || $this->organizations()->where('require_two_factor', true)->exists();
+    }
+
+    /**
+     * Whether the user has a second factor (AUTH-004): a confirmed authenticator app or a passkey.
+     */
+    public function hasTwoFactor(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->passkeys()->exists();
+    }
+
+    /**
+     * Whether the user must set up two-factor sign-in before doing anything else (AUTH-004).
+     */
+    public function needsTwoFactorSetup(): bool
+    {
+        return ! $this->hasEnabledTwoFactorAuthentication() && $this->mustUseTwoFactor() && ! $this->passkeys()->exists();
+    }
+
+    /**
      * How many ways the user can log in: their password, connected
      * providers, and passkeys.
      */

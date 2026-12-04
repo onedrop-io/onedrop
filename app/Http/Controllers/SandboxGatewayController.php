@@ -221,6 +221,11 @@ class SandboxGatewayController extends Controller
                 return $this->loginRequired($target, $pass ? 'expired' : 'no-cookie', $sandbox->project);
             }
 
+            // Someone who must set up two-factor sign-in first (AUTH-004), even with a pass from before it was required.
+            if ($user->needsTwoFactorSetup()) {
+                return $this->loginRequired($target, 'two-factor', $sandbox->project);
+            }
+
             // Previews and shells are for the project's people; a privately published app for its organization.
             $allowed = $target['kind'] === Gateway::APP
                 ? $user->belongsToOrganization($sandbox->project->organization_id)

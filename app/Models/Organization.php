@@ -33,11 +33,12 @@ use Illuminate\Support\Str;
  * @property array<string, array<string, mixed>>|null $hosting_accounts Its own hosting accounts (HOST-003): provider => settings
  * @property int|null $max_task_copies Most task copies one of its projects runs at once (TASK-003), or null for no limit of its own
  * @property bool $computers_enabled Whether its people get their own computer (CMP-003)
+ * @property bool $require_two_factor Whether everyone in it must use two-factor sign-in (AUTH-004)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read OrganizationMember $pivot Set on organizations loaded through a user's organizations
  */
-#[Fillable(['name', 'slug', 'logo_path', 'logo_hash', 'max_task_copies', 'computers_enabled'])]
+#[Fillable(['name', 'slug', 'logo_path', 'logo_hash', 'max_task_copies', 'computers_enabled', 'require_two_factor'])]
 #[Hidden(['ai_credits_key', 'ai_credits_key_hash', 'hosting_accounts'])]
 class Organization extends Model
 {
@@ -57,6 +58,7 @@ class Organization extends Model
             'hosting_accounts' => 'encrypted:array',
             'max_task_copies' => 'integer',
             'computers_enabled' => 'boolean',
+            'require_two_factor' => 'boolean',
         ];
     }
 

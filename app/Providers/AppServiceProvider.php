@@ -144,6 +144,12 @@ class AppServiceProvider extends ServiceProvider
             if ($method !== null && $event->user instanceof User) {
                 $event->user->forceFill(['last_login_at' => now(), 'last_login_method' => $method])->saveQuietly();
             }
+
+            // The password was typed just now, so setting up a required two-factor sign-in (AUTH-004) right after
+            // doesn't ask for it again.
+            if (in_array($request->route()?->getName(), ['login.store', 'register.store'], true) && $request->hasSession()) {
+                $request->session()->put('auth.password_confirmed_at', time());
+            }
         });
 
         // Signing out while impersonating ends it too (USR-003).

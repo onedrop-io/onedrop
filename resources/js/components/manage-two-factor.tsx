@@ -12,6 +12,8 @@ export type Props = {
     canManageTwoFactor?: boolean;
     requiresConfirmation?: boolean;
     twoFactorEnabled?: boolean;
+    /** Two-factor sign-in is required and this is their only second factor, so it stays on (AUTH-004). */
+    keepEnabled?: boolean;
 };
 
 export default function ManageTwoFactor(props: Props) {
@@ -65,13 +67,24 @@ export default function ManageTwoFactor(props: Props) {
                                 <Button
                                     variant="destructive"
                                     type="submit"
-                                    disabled={processing}
+                                    disabled={processing || props.keepEnabled}
+                                    data-test="disable-two-factor"
                                 >
                                     Disable 2FA
                                 </Button>
                             )}
                         </Form>
                     </div>
+
+                    {props.keepEnabled && (
+                        <p
+                            className="text-sm text-muted-foreground"
+                            data-test="two-factor-kept"
+                        >
+                            Two-factor sign-in is required for your account. Add
+                            a passkey before turning this off.
+                        </p>
+                    )}
 
                     <TwoFactorRecoveryCodes
                         recoveryCodesList={recoveryCodesList}

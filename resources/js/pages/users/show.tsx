@@ -394,7 +394,7 @@ export default function UserShow({
                                 <ConfirmAction
                                     label="Reset two-factor"
                                     title={`Turn off two-factor for ${user.name}?`}
-                                    description="They'll sign in with just their password or provider until they set two-factor up again. Use this when they've lost their device."
+                                    description="They'll sign in with just their password or provider until they set two-factor up again. Use this when they've lost their device. If two-factor is required for them, they're also signed out everywhere and set it up again after signing in."
                                     href={UserController.resetTwoFactor(
                                         user.id,
                                     )}

@@ -7,6 +7,7 @@ use App\Http\Controllers\Settings\McpServerController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SocialAccountController;
+use App\Http\Controllers\Settings\TwoFactorRequiredController;
 use App\Http\Middleware\RequirePasswordIfSet;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,12 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    // "Secure your account": setting up two-factor sign-in when it's required (AUTH-004).
+    Route::get('two-factor/required', [TwoFactorRequiredController::class, 'show'])
+        ->middleware(RequirePasswordIfSet::class)
+        ->name('two-factor.required');
+    Route::post('two-factor/required', [TwoFactorRequiredController::class, 'continue'])->name('two-factor.required.continue');
+
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])

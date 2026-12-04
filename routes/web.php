@@ -531,6 +531,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('apps/{project}/pin', [AppController::class, 'pin'])->name('apps.pin');
         Route::delete('apps/{project}/pin', [AppController::class, 'unpin'])->name('apps.unpin');
 
+        // Everyone in it must use two-factor sign-in (AUTH-004).
+        Route::put('two-factor', [OrganizationController::class, 'updateTwoFactor'])->name('organizations.two-factor.update');
+
         // The user's own computer (CMP-001): only theirs, made the first time they open it.
         Route::put('computers', [OrganizationController::class, 'updateComputers'])->name('organizations.computers.update');
         Route::get('computer', [ComputerController::class, 'show'])->name('computers.show');

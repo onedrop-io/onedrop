@@ -19,6 +19,7 @@ type Props = {
     passwordRules: string;
     hasPassword: boolean;
     socialAccounts: SocialAccountRow[];
+    twoFactorRequired: boolean;
 } & ManagePasskeysProps &
     ManageTwoFactorProps;
 
@@ -147,28 +148,23 @@ export default function Security(props: Props) {
                 loginMethodCount={loginMethodCount}
             />
 
-            {props.hasPassword ? (
-                <>
-                    <ManageTwoFactor
-                        canManageTwoFactor={props.canManageTwoFactor}
-                        requiresConfirmation={props.requiresConfirmation}
-                        twoFactorEnabled={props.twoFactorEnabled}
-                    />
+            <ManageTwoFactor
+                canManageTwoFactor={props.canManageTwoFactor}
+                requiresConfirmation={props.requiresConfirmation}
+                twoFactorEnabled={props.twoFactorEnabled}
+                keepEnabled={
+                    props.twoFactorRequired &&
+                    (props.passkeys?.length ?? 0) === 0
+                }
+            />
 
-                    <ManagePasskeys
-                        canManagePasskeys={props.canManagePasskeys}
-                        passkeys={props.passkeys}
-                    />
-                </>
-            ) : (
-                <p
-                    className="text-sm text-muted-foreground"
-                    data-test="needs-password-note"
-                >
-                    Set a password to turn on two-factor authentication and
-                    passkeys.
-                </p>
-            )}
+            <ManagePasskeys
+                canManagePasskeys={props.canManagePasskeys}
+                passkeys={props.passkeys}
+                keepLastPasskey={
+                    props.twoFactorRequired && !props.twoFactorEnabled
+                }
+            />
         </>
     );
 }

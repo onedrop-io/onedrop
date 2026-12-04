@@ -39,7 +39,9 @@ test('a new person signs up with GitHub, then connects Google from security sett
         ->assertSee('Set a password')
         ->assertSeeIn('@social-account-github', 'ada@example.com')
         ->assertSeeIn('@social-account-google', 'Not connected')
-        ->assertSee('Set a password to turn on two-factor authentication and passkeys.')
+        // Two-factor sign-in and passkeys don't need a password first (AUTH-002, AUTH-004).
+        ->assertSee('Enable 2FA')
+        ->assertSee('Passkeys')
         ->assertNoJavaScriptErrors();
 
     Socialite::fake('google', SocialiteUser::fake([

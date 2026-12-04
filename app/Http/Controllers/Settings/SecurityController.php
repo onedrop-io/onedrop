@@ -24,25 +24,12 @@ class SecurityController extends Controller
         $props = [
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
             'canManagePasskeys' => Features::canManagePasskeys(),
-            'passkeys' => Features::canManagePasskeys()
-                ? $request->user()
-                    ->passkeys()
-                    ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
-                    ->latest()
-                    ->get()
-                    ->map(fn ($passkey) => [
-                        'id' => $passkey->id,
-                        'name' => $passkey->name,
-                        'authenticator' => $passkey->authenticator,
-                        'created_at_diff' => $passkey->created_at->diffForHumans(),
-                        'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
-                    ])
-                    ->values()
-                    ->all()
-                : [],
+            'passkeys' => self::passkeys($request->user()),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'hasPassword' => $request->user()->hasPassword(),
             'socialAccounts' => $this->socialAccounts($request->user()),
+            // Whether removing their last second factor is refused (AUTH-004).
+            'twoFactorRequired' => $request->user()->mustUseTwoFactor(),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {
@@ -53,6 +40,32 @@ class SecurityController extends Controller
         }
 
         return Inertia::render('settings/security', $props);
+    }
+
+    /**
+     * The user's passkeys, newest first, for the passkey list.
+     *
+     * @return list<array{id: int, name: string, authenticator: mixed, created_at_diff: string, last_used_at_diff: string|null}>
+     */
+    public static function passkeys(User $user): array
+    {
+        if (! Features::canManagePasskeys()) {
+            return [];
+        }
+
+        return $user->passkeys()
+            ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
+            ->latest()
+            ->get()
+            ->map(fn ($passkey) => [
+                'id' => $passkey->id,
+                'name' => $passkey->name,
+                'authenticator' => $passkey->authenticator,
+                'created_at_diff' => $passkey->created_at->diffForHumans(),
+                'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

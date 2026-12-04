@@ -52,8 +52,9 @@ class OrganizationController extends Controller
     }
 
     /**
-     * General settings: its name, address, logo, computers and task copy limit (ORG-005, CMP-003, TASK-003), for its
-     * owners and admins. Members have nothing to change here, so they go to its members.
+     * General settings: its name, address, logo, computers, task copy limit and required two-factor sign-in (ORG-005,
+     * CMP-003, TASK-003, AUTH-004), for its owners and admins. Members have nothing to change here, so they go to its
+     * members.
      */
     public function edit(Request $request): Response|RedirectResponse
     {
@@ -69,6 +70,15 @@ class OrganizationController extends Controller
             'computers' => config('sandbox.computers.enabled') ? ['enabled' => $organization->computers_enabled !== false] : null,
             // Most task copies one of its projects runs at once (TASK-003), and the install's own limit, if any.
             'taskCopies' => ['limit' => $organization->max_task_copies, 'install_limit' => config('sandbox.max_task_copies')],
+            // Whether everyone needs two-factor sign-in (AUTH-004), whether the viewer has it, and who doesn't yet.
+            'twoFactor' => [
+                'required' => $organization->require_two_factor,
+                'you_have_it' => $request->user()->hasTwoFactor(),
+                'members_without' => $organization->members()
+                    ->whereNull('two_factor_confirmed_at')
+                    ->whereDoesntHave('passkeys')
+                    ->count(),
+            ],
         ]);
     }
 
@@ -129,6 +139,29 @@ class OrganizationController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $enabled ? __('Computers turned on.') : __('Computers turned off.')]);
+
+        return to_route('organizations.edit', $organization);
+    }
+
+    /**
+     * Require two-factor sign-in for everyone in it, or stop (AUTH-004). Only someone who has it can turn it on, so
+     * they aren't sent to set it up by their own switch.
+     */
+    public function updateTwoFactor(Request $request): RedirectResponse
+    {
+        $organization = ResolveOrganization::current($request);
+
+        abort_unless($organization->isManagedBy($request->user()), 403);
+
+        $required = $request->validate(['required' => ['required', 'boolean']])['required'];
+
+        if ($required && ! $request->user()->hasTwoFactor()) {
+            throw ValidationException::withMessages(['required' => __('Set up two-factor sign-in for yourself first, in Settings → Security.')]);
+        }
+
+        $organization->update(['require_two_factor' => $required]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $required ? __('Two-factor sign-in is now required.') : __('Two-factor sign-in is no longer required.')]);
 
         return to_route('organizations.edit', $organization);
     }

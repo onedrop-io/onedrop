@@ -9,6 +9,8 @@ import type { Passkey } from '@/types/auth';
 export type Props = {
     canManagePasskeys?: boolean;
     passkeys?: Passkey[];
+    /** Two-factor sign-in is required and this is the only kind they have, so the last passkey stays (AUTH-004). */
+    keepLastPasskey?: boolean;
 };
 
 const EmptyState = () => {
@@ -58,6 +60,11 @@ export default function ManagePasskeys(props: Props) {
                             key={passkey.id}
                             passkey={passkey}
                             onDelete={handleDelete}
+                            lockedReason={
+                                props.keepLastPasskey && passkeys.length <= 1
+                                    ? 'Two-factor sign-in is required. Add another passkey or an authenticator app first.'
+                                    : undefined
+                            }
                         />
                     ))
                 ) : (

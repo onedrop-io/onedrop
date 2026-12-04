@@ -15,9 +15,15 @@ import type { Passkey } from '@/types/auth';
 type Props = {
     passkey: Passkey;
     onDelete: (id: number, onError: () => void) => void;
+    /** Why it can't be removed, such as being the last second factor of someone who must use one (AUTH-004). */
+    lockedReason?: string;
 };
 
-export default function PasskeyItem({ passkey, onDelete }: Props) {
+export default function PasskeyItem({
+    passkey,
+    onDelete,
+    lockedReason,
+}: Props) {
     const [isDeleting, setIsDeleting] = useState(false);
 
     const handleDelete = () => {
@@ -62,6 +68,9 @@ export default function PasskeyItem({ passkey, onDelete }: Props) {
                         variant="ghost"
                         size="sm"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        disabled={lockedReason !== undefined}
+                        title={lockedReason}
+                        data-test="remove-passkey"
                     >
                         <Trash2 className="h-4 w-4" />
                         <span className="sr-only">Remove</span>

@@ -16,7 +16,9 @@
 <body>
 <main>
     <h1>Open this preview from the app builder</h1>
-    @if ($reason === 'expired')
+    @if ($reason === 'two-factor')
+        <p>Set up two-factor sign-in in the app builder, then reopen this.</p>
+    @elseif ($reason === 'expired')
         <p>Your access to this preview has expired. Reopen it from the app builder.</p>
     @else
         <p>Open this preview from the app builder. If this keeps happening, allow cookies for this site (some privacy settings and extensions block them inside frames).</p>

@@ -84,6 +84,7 @@ Its pages are under **Organization** in [Settings](/guides/settings). Everyone i
 - **Rename it, or change its address** in **General**. The address is the `/o/<slug>` part of its pages: lowercase letters, numbers and dashes. Links to the old address stop working.
 - **Change roles** in **Members**, with the menu next to each person.
 - **Limit task copies.** In **General**, set the most [task copies](/guides/tasks#each-tasks-own-copy-of-the-app) one of its projects runs at once; each is a sandbox that costs money to run. Leave it empty for no limit of its own. When the install has a lower limit, that one applies.
+- **Require two-factor sign-in** in **General**. See [Require two-factor sign-in](#require-two-factor-sign-in).
 - **Share secrets with its projects** in **Secrets**: environment variables like an AWS profile, for all projects or selected ones. See [Organization secrets](/guides/secrets#organization-secrets).
 - **Connect its own hosting accounts** (Fly.io, Cloudflare, Neon, Upstash) in **Hosting accounts**, so its apps are [hosted](/guides/hosting#use-your-organizations-own-accounts) there and billed to it.
 - **Remove someone**. They leave the organization's groups and lose its projects right away; the projects stay in the organization. Anyone can **Leave** an organization the same way.
@@ -91,6 +92,20 @@ Its pages are under **Organization** in [Settings](/guides/settings). Everyone i
 {/* source:on
 On your own install everyone stays in its one organization. To take someone out, an admin deletes their account.
 /source:on */}
+
+## Require two-factor sign-in
+
+Projects hold code, secrets and running apps, so an owner or admin can require everyone in the organization to sign in with a second factor: a **passkey** (recommended) or an **authenticator app**. Turn on **Require two-factor sign-in** in **Settings → Organization → General**. It's off for a new organization.
+
+- You need two-factor sign-in yourself before you can turn it on. Set it up in **Settings → Security**.
+- The switch shows how many members don't have it yet. Each of them is sent to **Secure your account** on their next page, where they add a passkey or an authenticator app, save their recovery codes and continue to where they were going. Until then they can't use the app, the desktop app, previews or shells.
+- Belonging to any organization that requires it means using it everywhere, in every organization you're in.
+- While it's required, you can't turn off your authenticator app or delete your last passkey if it's your only second factor. Add another one first.
+- Someone who lost their device can ask an admin to **Reset two-factor** on their user page. They're signed out everywhere and set it up again after signing in.
+
+<Note>
+On a production install, platform admins always need two-factor sign-in, whatever their organizations say: they can impersonate people and run the install.
+</Note>
 
 ## Email domains
 

@@ -11,15 +11,24 @@ import { Switch } from '@/components/ui/switch';
 import { useOrganization } from '@/hooks/use-organization';
 import { edit } from '@/routes/organizations';
 
-/** An organization's general settings: name, address, logo, computers and task copy limit (ORG-005, CMP-003, TASK-003). */
+/**
+ * An organization's general settings: name, address, logo, computers, task copy limit and required two-factor sign-in
+ * (ORG-005, CMP-003, TASK-003, AUTH-004).
+ */
 export default function OrganizationEdit({
     details,
     computers,
     taskCopies,
+    twoFactor,
 }: {
     details: { name: string; slug: string; logo_url: string | null };
     computers: { enabled: boolean } | null;
     taskCopies: { limit: number | null; install_limit: number | null };
+    twoFactor: {
+        required: boolean;
+        you_have_it: boolean;
+        members_without: number;
+    };
 }) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const organization = useOrganization();
@@ -161,6 +170,62 @@ export default function OrganizationEdit({
                         )}
                     </div>
                     <InputError message={errors.logo} />
+                </section>
+
+                <section className="space-y-4">
+                    <Heading
+                        variant="small"
+                        title="Two-factor sign-in"
+                        description="Require everyone to sign in with a passkey or an authenticator app as well as their password or provider. Anyone without one is asked to set it up on their next page."
+                    />
+                    <div className="flex items-center gap-3 text-sm">
+                        <Switch
+                            checked={twoFactor.required}
+                            disabled={
+                                !twoFactor.required && !twoFactor.you_have_it
+                            }
+                            label={`Require two-factor sign-in for everyone in ${details.name}`}
+                            testId="organization-two-factor"
+                            onChange={(required) =>
+                                router.put(
+                                    OrganizationController.updateTwoFactor.url(
+                                        organization.slug,
+                                    ),
+                                    { required },
+                                    { preserveScroll: true },
+                                )
+                            }
+                        />
+                        <span>
+                            Require two-factor sign-in for everyone in{' '}
+                            {details.name}
+                        </span>
+                    </div>
+                    {!twoFactor.required && !twoFactor.you_have_it && (
+                        <p
+                            className="text-sm text-muted-foreground"
+                            data-test="organization-two-factor-yourself"
+                        >
+                            Set up two-factor sign-in for yourself first, in
+                            Settings → Security.
+                        </p>
+                    )}
+                    {twoFactor.members_without > 0 && (
+                        <p
+                            className="text-sm text-muted-foreground"
+                            data-test="organization-two-factor-members-without"
+                        >
+                            {twoFactor.members_without}{' '}
+                            {twoFactor.members_without === 1
+                                ? 'member doesn’t'
+                                : 'members don’t'}{' '}
+                            have two-factor sign-in yet
+                            {twoFactor.required
+                                ? ' and will be asked to set it up.'
+                                : '. They’ll be asked to set it up when you turn this on.'}
+                        </p>
+                    )}
+                    <InputError message={errors.required} />
                 </section>
 
                 {computers && (

@@ -8,6 +8,8 @@ use App\Http\Middleware\LimitSandboxWaits;
 use App\Http\Middleware\OnlySandboxCallsThroughTunnel;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RecordUserActivity;
+use App\Http\Middleware\RequirePasswordIfSet;
+use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\UseBuiltAssetsForRemoteRequests;
 use App\Http\Middleware\UseDesktopToken;
@@ -67,6 +69,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'agent.connected' => EnsureAgentConnected::class,
             'organization' => ResolveOrganization::class,
+            // Someone who signs in only with a provider has no password to confirm before setting up two-factor sign-in
+            // or a passkey (AUTH-002, AUTH-004).
+            'password.confirm' => RequirePasswordIfSet::class,
         ]);
 
         $middleware->web(replace: [
@@ -78,6 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             BlockWhileImpersonating::class,
+            RequireTwoFactor::class,
             RecordUserActivity::class,
             UseTaskSandbox::class,
             AddLinkHeadersForPreloadedAssets::class,

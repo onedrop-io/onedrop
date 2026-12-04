@@ -214,12 +214,7 @@ class UserController extends Controller
     {
         abort_if($request->user()->is($user), 403, __('Sign yourself out from Settings → Security.'));
 
-        if (config('session.driver') === 'database') {
-            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-        }
-
-        $user->setRememberToken(Str::random(60));
-        $user->saveQuietly();
+        $this->signOutEverywhere($user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name was signed out everywhere.', ['name' => $user->name])]);
 
@@ -239,9 +234,31 @@ class UserController extends Controller
             'two_factor_confirmed_at' => null,
         ])->save();
 
+        // Someone who must use it sets it up again after signing in, not in a session someone else may hold (AUTH-004).
+        if ($user->needsTwoFactorSetup()) {
+            $this->signOutEverywhere($user);
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Two-factor sign-in for :name was reset and they were signed out everywhere.', ['name' => $user->name])]);
+
+            return to_route('users.show', $user);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Two-factor sign-in for :name was turned off.', ['name' => $user->name])]);
 
         return to_route('users.show', $user);
+    }
+
+    /**
+     * Delete the user's database sessions and rotate their remember-me token.
+     */
+    protected function signOutEverywhere(User $user): void
+    {
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+        }
+
+        $user->setRememberToken(Str::random(60));
+        $user->saveQuietly();
     }
 
     /**
