@@ -10,6 +10,7 @@ use Database\Seeders\DevUserSeeder;
 use Database\Seeders\Scenarios\ChatHistory;
 use Database\Seeders\Scenarios\Cookbook;
 use Database\Seeders\Scenarios\DeskBooking;
+use Database\Seeders\Scenarios\DogGroomer;
 use Database\Seeders\Scenarios\FailedSandbox;
 use Database\Seeders\Scenarios\PotluckSignup;
 use Database\Seeders\Scenarios\Scenario;
@@ -72,6 +73,11 @@ test('the scenarios hold what they say', function () {
     $desks = (new DeskBooking)->load($dev);
     expect($desks->device_id)->toBeNull()
         ->and($desks->messages()->where('role', 'assistant')->value('content'))->toBe(DeskBooking::REPLY);
+
+    $groomer = (new DogGroomer)->load($dev);
+    expect($groomer->publish_status)->toBeNull()
+        ->and($groomer->hostedServices()->exists())->toBeFalse()
+        ->and($groomer->messages()->where('role', 'assistant')->value('content'))->toBe(DogGroomer::REPLY);
 })->group('FIXTURE-001');
 
 test('a scenario builds the same thing every time', function () {

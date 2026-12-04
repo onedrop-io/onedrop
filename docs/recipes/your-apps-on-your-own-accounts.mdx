@@ -1,0 +1,49 @@
+---
+title: 'Your apps, on your own accounts'
+sidebarTitle: 'Your apps, on your own accounts'
+description: "Connect your team's hosting accounts once. Then one click puts each part of an app where it fits, hooked up and billed to you."
+---
+
+Most apps are more than one thing: the app itself, somewhere to keep its data, somewhere for photos and files, something to send reminders. Your team connects its own hosting accounts once. After that, anyone can click **Publish**, and OneDrop puts each part of the app in the account that suits it and hooks them all up. The apps run on your accounts, and the bills come to you.
+
+<video
+    controls
+    playsInline
+    preload="metadata"
+    className="aspect-video w-full rounded-xl"
+    poster="/images/recipes/your-apps-on-your-own-accounts.jpg"
+    src="https://media.onedrop.io/recipes/your-apps-on-your-own-accounts-11864f28de.mp4"
+></video>
+
+**You need:** an app in OneDrop you'd like to put online; your team's accounts with the hosting providers you use (Fly.io, Cloudflare, Neon, Upstash or Vercel); and to be an owner or admin of your organization in OneDrop, to connect them. It takes about 10 minutes.
+
+<Steps>
+    <Step title="Connect your accounts, once">
+        In **Settings**, open **Hosting accounts**, click **Connect** beside
+        each provider your team uses, and paste its key. Connect one or all of
+        them; anything you don't connect uses OneDrop's, when it's set up. See
+        [Host an app](/guides/hosting#use-your-organizations-own-accounts).
+    </Step>
+    <Step title="Build your app as usual">
+        Ask for what you need in plain words: "customers book a slot, upload a
+        photo of their dog, and get a reminder the day before." You don't have
+        to say where anything goes.
+    </Step>
+    <Step title="Click Publish">
+        Choose **Hosting** and click **Publish**. OneDrop works out what your
+        app is made of and puts each part where it fits: the app on Fly.io, its
+        data on Neon, reminders on Upstash, photos on Cloudflare. It hooks them
+        together and checks the app starts before it goes live.
+    </Step>
+    <Step title="See what went where">
+        Click **Manage hosting** to see each part, the provider it's on, and
+        that it's in your account. Change the app later and click **Update**:
+        everything stays where it is, data included.
+    </Step>
+</Steps>
+
+<Tip>
+    Keys you paste are stored encrypted and never shown again, and they never
+    reach your app or its sandbox. Each part only gets what it needs to talk to
+    the others.
+</Tip>

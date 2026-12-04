@@ -5,9 +5,10 @@
             "sunny bouncy beat",
             "acoustic guitar riff",
             "hand claps",
-            "friendly clean male rap vocal",
+            "friendly clean male rap vocal on the verses",
             "feel-good",
-            "92 bpm"
+            "92 bpm",
+            "a sweet female singer for the opening call and the closing tag"
         ],
         "avoid": [
             "explicit lyrics",
@@ -20,8 +21,12 @@
             {
                 "name": "Intro",
                 "ms": 4000,
-                "styles": ["instrumental", "guitar riff builds"],
-                "lines": []
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
             },
             {
                 "name": "Verse 1",
@@ -57,10 +62,15 @@
                 ]
             },
             {
-                "name": "Outro",
+                "name": "Tag",
                 "ms": 7000,
-                "styles": ["instrumental", "guitar riff winds down"],
-                "lines": []
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
     },
@@ -69,9 +79,10 @@
             "laid-back lo-fi hip hop",
             "warm mellow keys",
             "vinyl crackle",
-            "smooth clean male rap vocal",
+            "smooth clean male rap vocal on the verses",
             "cozy",
-            "86 bpm"
+            "86 bpm",
+            "a sweet female singer for the opening call and the closing tag"
         ],
         "avoid": [
             "explicit lyrics",
@@ -84,8 +95,12 @@
             {
                 "name": "Intro",
                 "ms": 4000,
-                "styles": ["instrumental", "keys and soft drums"],
-                "lines": []
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
             },
             {
                 "name": "Verse 1",
@@ -121,10 +136,15 @@
                 ]
             },
             {
-                "name": "Outro",
+                "name": "Tag",
                 "ms": 8000,
-                "styles": ["instrumental", "keys fade"],
-                "lines": []
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
     },
@@ -133,17 +153,22 @@
             "upbeat modern boom bap",
             "crisp drums",
             "funky bass line",
-            "confident clean male rap vocal",
+            "confident clean male rap vocal on the verses",
             "teamwork energy",
-            "96 bpm"
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag"
         ],
         "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
         "sections": [
             {
                 "name": "Intro",
                 "ms": 4000,
-                "styles": ["instrumental", "drum fill into the beat"],
-                "lines": []
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
             },
             {
                 "name": "Verse 1",
@@ -177,10 +202,15 @@
                 ]
             },
             {
-                "name": "Outro",
-                "ms": 6000,
-                "styles": ["instrumental", "beat rides out"],
-                "lines": []
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
     },
@@ -189,17 +219,22 @@
             "chill synth hip hop",
             "late-night drive",
             "soft analog synths",
-            "laid-back clean male rap vocal",
+            "laid-back clean male rap vocal on the verses",
             "nerdy and fun",
-            "90 bpm"
+            "90 bpm",
+            "a sweet female singer for the opening call and the closing tag"
         ],
         "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
         "sections": [
             {
                 "name": "Intro",
                 "ms": 4000,
-                "styles": ["instrumental", "synth pad swells"],
-                "lines": []
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
             },
             {
                 "name": "Verse 1",
@@ -230,10 +265,81 @@
                 "lines": ["Run it on your computer, yeah, it's all yours."]
             },
             {
-                "name": "Outro",
-                "ms": 6000,
-                "styles": ["instrumental", "synths fade"],
-                "lines": []
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    },
+    "your-apps-on-your-own-accounts": {
+        "styles": [
+            "bright summery hip hop",
+            "bouncy bass",
+            "whistled melody",
+            "playful clean male rap vocal on the verses",
+            "sunny and easygoing",
+            "94 bpm",
+            "a sweet female singer for the opening call and the closing tag"
+        ],
+        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal", "easy flow"],
+                "lines": [
+                    "Connect your team's accounts, do it once, that's all,",
+                    "the bills come to you, and you own it all.",
+                    "A booking app for pups, it's got a few parts,",
+                    "the bookings, the photos, the reminder alerts."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal", "easy flow", "a little more bounce"],
+                "lines": [
+                    "Hit Publish, that's it, no checklist, no stress,",
+                    "every part finds a home, it sorts out the rest.",
+                    "The database, the photos, the reminders too,",
+                    "all hooked up together, and waiting on you."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook", "whistle answers"],
+                "lines": [
+                    "Your app, your accounts, live in one click,",
+                    "every part in its place, and it's up real quick."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
     }

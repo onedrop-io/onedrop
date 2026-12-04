@@ -38,6 +38,7 @@ abstract class Scenario
             new Cookbook,
             new ShiftPlanner,
             new DeskBooking,
+            new DogGroomer,
         ];
     }
 

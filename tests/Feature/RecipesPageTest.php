@@ -83,6 +83,16 @@ test('the fourth recipe moves a project to your computer with the desktop app', 
             ->where('recipe.needs.1', 'Docker on your computer: Docker Desktop, OrbStack, Colima or Docker Engine'));
 })->group('RECIPE-005');
 
+test('the fifth recipe publishes an app to the team\'s own hosting accounts', function () {
+    $this->get(route('recipes.show', 'your-apps-on-your-own-accounts'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'Your apps, on your own accounts')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.0.title', 'Connect your accounts, once')
+            ->where('recipe.steps.2.title', 'Click Publish'));
+})->group('RECIPE-006');
+
 test('logged-in users see a recipe with their account', function () {
     $user = User::factory()->create();
 
@@ -189,6 +199,23 @@ test('every recipe\'s video has its own track', function () {
     foreach (app(Recipes::class)->all() as $recipe) {
         expect($tracks)->toHaveKey($recipe->slug)
             ->and(resource_path("videos/music/{$recipe->slug}.mp3"))->toBeFile();
+    }
+})->group('VIDEO-001');
+
+test('every track opens and ends on the same sung One Drop', function () {
+    $tracks = json_decode(File::get(resource_path('videos/music/tracks.json')), true);
+
+    foreach ($tracks as $track) {
+        $intro = $track['sections'][0];
+        $tag = end($track['sections']);
+
+        expect($intro['name'])->toBe('Intro')
+            ->and($intro['lines'])->toBe(['One Drop!'])
+            ->and($intro['styles'])->toContain('female singer');
+        expect($tag['name'])->toBe('Tag')
+            ->and($tag['lines'])->toBe(['One Drop, One Drop,', 'ooh, One Drop.'])
+            ->and($tag['styles'])->toContain('female singer')
+            ->and($tag['ms'])->toBeGreaterThanOrEqual(7000);
     }
 })->group('VIDEO-001');
 

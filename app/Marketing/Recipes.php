@@ -141,6 +141,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-006, recorded by tests/Browser/Videos/OwnAccountsTest.php.
+            new Recipe(
+                slug: 'your-apps-on-your-own-accounts',
+                title: 'Your apps, on your own accounts',
+                summary: 'Connect your team’s hosting accounts once. Then one click puts each part of an app where it fits, hooked up and billed to you.',
+                level: 'Intermediate',
+                time: 'About 10 minutes',
+                description: 'Most apps are more than one thing: the app itself, somewhere to keep its data, somewhere for photos and files, something to send reminders. Your team connects its own hosting accounts once. After that, anyone can click Publish, and OneDrop puts each part of the app in the account that suits it and hooks them all up. The apps run on your accounts, and the bills come to you.',
+                needs: [
+                    'An app in OneDrop you’d like to put online',
+                    'Your team’s accounts with the hosting providers you use: Fly.io, Cloudflare, Neon, Upstash or Vercel',
+                    'To be an owner or admin of your organization in OneDrop, to connect them',
+                ],
+                steps: [
+                    [
+                        'title' => 'Connect your accounts, once',
+                        'body' => 'In Settings, open Hosting accounts, click Connect beside each provider your team uses, and paste its key. Connect one or all of them; anything you don’t connect uses OneDrop’s.',
+                    ],
+                    [
+                        'title' => 'Build your app as usual',
+                        'body' => 'Ask for what you need in plain words: “customers book a slot, upload a photo of their dog, and get a reminder the day before.” You don’t have to say where anything goes.',
+                    ],
+                    [
+                        'title' => 'Click Publish',
+                        'body' => 'Choose Hosting and click Publish. OneDrop works out what your app is made of and puts each part where it fits: the app on Fly.io, its data on Neon, reminders on Upstash, photos on Cloudflare. It hooks them together and checks the app starts before it goes live.',
+                    ],
+                    [
+                        'title' => 'See what went where',
+                        'body' => 'Click Manage hosting to see each part, the provider it’s on, and that it’s in your account. Change the app later and click Update: everything stays where it is, data included.',
+                    ],
+                ],
+            ),
         ];
     }
 
