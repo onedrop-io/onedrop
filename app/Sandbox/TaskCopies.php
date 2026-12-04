@@ -96,6 +96,15 @@ class TaskCopies
     /** How long Main may take to upload its files to storage, or the copy to download and unpack them, in seconds. */
     public const TRANSFER_TIMEOUT = 900;
 
+    /**
+     * The size of each part Main sends its files to storage in: the most of them on Main's disk at once. With
+     * MAX_PARTS, a path can be up to 32 GB compressed.
+     */
+    public const PART_BYTES = 512 * 1024 * 1024;
+
+    /** How many parts each path may take: each gets a signed link up front, since the size isn't known until it's packed. */
+    public const MAX_PARTS = 64;
+
     /** How long to wait for one Docker image to be saved or loaded, in seconds. */
     public const IMAGE_TIMEOUT = 600;
 
@@ -201,7 +210,7 @@ class TaskCopies
                 File::deleteDirectory($local);
 
                 if ($stored !== []) {
-                    $this->snapshots->disk()->delete(array_values($stored));
+                    $this->snapshots->disk()->delete(array_merge(...array_values($stored)));
                 }
             }
         });
@@ -428,45 +437,65 @@ class TaskCopies
     }
 
     /**
-     * Main's kept paths at one instant (fork snapshot, as root), uploaded by Main itself to the snapshot disk through
-     * signed links. Returns where each path's archive is, by index.
+     * Main's kept paths at one instant, sent by Main itself straight to the snapshot disk through signed links, in parts
+     * (fork send, as root), with no copy of them on Main's own disk: an uncompressed copy there filled a 30 GB sandbox
+     * holding a 9 GB app. Returns where each path's parts are, in order, by index.
      *
-     * @return array<int, string>
+     * @return array<int, list<string>>
      *
      * @throws SandboxException
      */
     protected function uploadSnapshot(Task $task, Sandbox $main): array
     {
         $dir = '/tmp/onedrop-fork-'.Str::lower(Str::random(8));
-        $status = "{$dir}-put";
         $folder = $this->snapshots->path($task->project_id).'/tasks/'.$task->id.'/copy-'.Str::lower(Str::random(8));
-        $stored = [];
-        $env = [];
+        $signed = [];
+        $env = ['ONEDROP_FORK_PART_BYTES' => (string) self::PART_BYTES];
+        $expires = now()->addSeconds(self::SNAPSHOT_TIMEOUT + self::TRANSFER_TIMEOUT);
 
         foreach (array_keys(SandboxUpdater::KEPT_PATHS) as $index) {
-            $stored[$index] = "{$folder}/{$index}.tar.zst";
-            ['url' => $url, 'headers' => $headers] = $this->snapshots->disk()->temporaryUploadUrl($stored[$index], now()->addSeconds(self::SNAPSHOT_TIMEOUT + self::TRANSFER_TIMEOUT));
-            $env["ONEDROP_FORK_URL_{$index}"] = $url;
-            $env["ONEDROP_FORK_HEADERS_{$index}"] = $this->snapshots->headerLines($headers);
+            for ($part = 0; $part < self::MAX_PARTS; $part++) {
+                $signed[$index][$part] = "{$folder}/{$index}.{$part}.tar.zst";
+                ['url' => $url, 'headers' => $headers] = $this->snapshots->disk()->temporaryUploadUrl($signed[$index][$part], $expires);
+                $env["ONEDROP_FORK_URL_{$index}_{$part}"] = $url;
+                $env["ONEDROP_FORK_HEADERS_{$index}"] = $this->snapshots->headerLines($headers);
+            }
         }
 
-        $this->provider->exec($main->external_id, ['/opt/onedrop/fork', 'snapshot', $dir, ...SandboxUpdater::KEPT_PATHS], detach: true, root: true);
+        $this->provider->exec($main->external_id, [...$this->forkTool($main), 'send', $dir, ...SandboxUpdater::KEPT_PATHS], $env, detach: true, root: true);
 
         try {
-            $this->waitForSnapshot($main, $dir);
-            $this->provider->exec($main->external_id, [...$this->forkTool($main), 'put', $status, $dir], $env, detach: true, root: true);
-            $this->waitFor($main, $status, self::TRANSFER_TIMEOUT, "Couldn't store the copy of the app", 'Storing the copy of the app took too long.');
+            $this->waitFor($main, $dir, self::SNAPSHOT_TIMEOUT + self::TRANSFER_TIMEOUT, "Couldn't copy the app", 'Copying the app took too long.');
+        } catch (Throwable $e) {
+            // The parts that went up before it failed carry nothing now.
+            $this->snapshots->disk()->deleteDirectory($folder);
+
+            throw $e;
         } finally {
-            $this->provider->exec($main->external_id, ['rm', '-rf', $dir, $status], root: true);
+            $this->provider->exec($main->external_id, ['rm', '-rf', $dir], root: true);
         }
 
-        return $stored;
+        // The parts that went up: each path's run, in order, up to the first that didn't.
+        return array_map(function (array $parts): array {
+            $sent = [];
+
+            foreach ($parts as $path) {
+                if (! $this->snapshots->disk()->exists($path)) {
+                    break;
+                }
+
+                $sent[] = $path;
+            }
+
+            return $sent;
+        }, $signed);
     }
 
     /**
-     * The copy downloads and unpacks Main's paths from the snapshot disk itself, as root, keeping their owners.
+     * The copy downloads Main's paths from the snapshot disk itself, part by part, and unpacks them as root, keeping
+     * their owners.
      *
-     * @param  array<int, string>  $stored
+     * @param  array<int, list<string>>  $stored
      *
      * @throws SandboxException
      */
@@ -475,8 +504,10 @@ class TaskCopies
         $status = '/tmp/onedrop-fork-get-'.Str::lower(Str::random(8));
         $env = [];
 
-        foreach ($stored as $index => $path) {
-            $env["ONEDROP_FORK_URL_{$index}"] = $this->snapshots->disk()->temporaryUrl($path, now()->addSeconds(self::TRANSFER_TIMEOUT));
+        foreach ($stored as $index => $parts) {
+            foreach ($parts as $part => $path) {
+                $env["ONEDROP_FORK_URL_{$index}_{$part}"] = $this->snapshots->disk()->temporaryUrl($path, now()->addSeconds(self::TRANSFER_TIMEOUT));
+            }
         }
 
         $this->provider->exec($copy->external_id, [...$this->forkTool($copy), 'get', $status, ...SandboxUpdater::KEPT_PATHS], $env, detach: true, root: true);
@@ -751,7 +782,7 @@ class TaskCopies
     }
 
     /**
-     * The command for a fork tool that knows the current subcommands (put, get, save-image, load-image), which a sandbox
+     * The command for a fork tool that knows the current subcommands (send, get, save-image, load-image), which a sandbox
      * made from an older image lacks: run there, an unknown one exits at once without marking its status, and the wait
      * for it runs out ("Storing the copy of the app took too long"). The sandbox's own is brought up to date when the
      * provider can write there; otherwise the current script goes to /tmp and runs from there.
@@ -809,6 +840,10 @@ class TaskCopies
             $check = $this->provider->exec($sandbox->external_id, ['bash', '-c', 'if [ -f "$1/.done" ]; then echo done; elif [ -f "$1/.failed" ]; then cat "$1/.failed"; exit 3; fi', 'check', $dir]);
 
             if ($check->exitCode === 3) {
+                if (str_contains($check->output, 'No space left on device')) {
+                    throw new SandboxException(__(':failure: its sandbox is out of disk space. Free some in its Shell (`du -sh * | sort -h` shows what takes it), then try again.', ['failure' => $failure]));
+                }
+
                 // One line: a copy that fails on every file says so for each of them.
                 throw new SandboxException("{$failure}: ".(strtok(trim($check->output), "\n") ?: 'unknown error'));
             }

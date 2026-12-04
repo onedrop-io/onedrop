@@ -9,6 +9,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\TaskCopies;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
 /*
@@ -125,4 +126,36 @@ test("a task's copy gets the images Main's own Docker built, without building th
 
         File::deleteDirectory($storage);
     }
+})->group('TASK-003');
+
+test('fork send streams the paths to storage in parts, with no copy on the disk, and fork get rebuilds them as they were frozen', function () {
+    $script = <<<'SH'
+        set -e
+        mkdir -p /w/sub /h /store && cd /w
+        head -c 20000000 /dev/urandom > big && echo hi > sub/a && echo gone > sub/gone
+        mkdir db && echo wired > db/WiredTiger && chown -R 999:999 db && chmod -R go-rwx db && echo home > /h/.bashrc
+        for i in 0 1 2; do for n in $(seq 0 49); do export ONEDROP_FORK_URL_${i}_${n}=file:///store/$i.$n; done; done
+        # A file deleted once the live pass has sent it (its first part is up) is gone from the copy too.
+        (until [ -e /store/0.0 ]; do sleep 0.005; done; rm /w/sub/gone) &
+        ONEDROP_FORK_PART_BYTES=1000000 bash /opt/fork send /tmp/s /w /missing /h
+        wait
+        test -f /tmp/s/.done || { cat /tmp/s/.failed; exit 1; }
+        echo "parts $(cat /tmp/s/0.parts) $(ls /store | wc -l)"
+        for i in 0 1 2; do for n in $(seq 0 49); do [ -e /store/$i.$n ] || unset ONEDROP_FORK_URL_${i}_${n}; done; done
+        bash /opt/fork get /tmp/g /c /cm /ch
+        test -f /tmp/g/.done || { cat /tmp/g/.failed; exit 1; }
+        cmp /w/big /c/big && echo same
+        ls /c/sub && stat -c "owner %u %a" /c/db/WiredTiger && cat /ch/.bashrc
+        # Too big for the parts it was given: it says so.
+        ONEDROP_FORK_PART_BYTES=100000 bash /opt/fork send /tmp/t /w || true
+        cat /tmp/t/.failed
+        SH;
+
+    $result = Process::timeout(120)->run(['docker', 'run', '--rm', '-u', 'root', '-v', base_path('docker/sandbox/fork').':/opt/fork:ro', '--entrypoint', 'bash', config('sandbox.providers.docker.image'), '-c', $script]);
+
+    expect($result->exitCode())->toBe(0, $result->errorOutput().$result->output())
+        // The 20 MB workspace in 1 MB parts (more if the frozen pass sends a file again), nothing for a path that isn't there.
+        ->and($result->output())->toMatch('/^parts \d\d \d\d$/m')
+        ->and($result->output())->toContain("same\na\nowner 999 600\nhome\n")
+        ->and($result->output())->toContain('The app is too big to copy');
 })->group('TASK-003');

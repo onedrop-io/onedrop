@@ -135,6 +135,7 @@ With **Docker inside sandboxes** on, in a project whose compose stack has a data
 - [ ] With a service Main built itself (a `build:` section), the copy's preview comes up without building it again: `docker images` in the copy's Shell lists it, and its Console shows no build steps for it.
 - [ ] A second task loads the same image without Main saving it again (no new file under the project's `images` folder on the snapshot disk).
 - [ ] On a cloud provider with an S3 snapshot disk (Laravel Cloud), a task copy of a large app (a few GB in `/workspace`, e.g. Pixwel/platform) is made without the queue worker crashing: the files go through the bucket (a `tasks/<id>/copy-…` folder appears under the project's snapshot folder while it's made, and is gone after), and the copy's database files keep their container user's owner (`ls -ln tmp/mongo` matches Main).
+- [ ] A task copy of an app bigger than Main's free disk space is made: in Main's Shell, `df -h /` shows less free than `sudo du -sh /workspace`, yet the copy is made, `df -h /` never drops by more than about a part (512 MB) plus what changed during the copy, and the folder under `tasks/<id>/copy-…` holds numbered parts (`0.0.tar.zst`, `0.1.tar.zst`…) while it's made. A file deleted in Main right after the copy starts is missing from the copy too.
 - [ ] A copy that fails (stop Main mid-copy) says why on the task's bar and in its chat; **Try again** makes it again without running the agent.
 
 ## Where a task starts (TASK-005)

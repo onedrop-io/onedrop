@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     config(['sandbox.task_copies' => true]);
@@ -165,11 +166,12 @@ test('with signed links, Main uploads its files to storage and the copy download
     Storage::disk('local')->buildTemporaryUploadUrlsUsing(fn (string $path) => ['url' => "https://bucket.test/{$path}?upload", 'headers' => ['Content-Type' => 'application/zstd']]);
     $task = Task::factory()->for($this->project)->create();
     $task->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating]);
-    $this->provider->execUsing = function (array $command) {
-        // Main's upload lands in storage, as a real one would.
-        if ($command[0] === '/opt/onedrop/fork' && $command[1] === 'put') {
-            foreach ([0, 1, 2] as $index) {
-                Storage::disk('local')->put("project-snapshots/{$this->project->id}/tasks/stored-{$index}", 'files');
+    $this->provider->execUsing = function (array $command, array $env = []) {
+        // Main's parts land in storage, as a real upload's would: two for the workspace, one for the home folder, none
+        // for an empty /data/storage.
+        if ($command[0] === '/opt/onedrop/fork' && $command[1] === 'send') {
+            foreach (['0_0', '0_1', '2_0'] as $part) {
+                Storage::disk('local')->put(Str::between($env["ONEDROP_FORK_URL_{$part}"], 'https://bucket.test/', '?upload'), 'files');
             }
         }
 
@@ -183,7 +185,7 @@ test('with signed links, Main uploads its files to storage and the copy download
     (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
     $copy = $task->sandbox()->first();
-    $put = collect($this->provider->executed)->first(fn (array $exec) => ($exec['command'][1] ?? null) === 'put');
+    $put = collect($this->provider->executed)->first(fn (array $exec) => ($exec['command'][1] ?? null) === 'send');
     $get = collect($this->provider->executed)->first(fn (array $exec) => ($exec['command'][1] ?? null) === 'get');
     $folder = "project-snapshots/{$this->project->id}/tasks/{$task->id}/copy-";
 
@@ -193,19 +195,44 @@ test('with signed links, Main uploads its files to storage and the copy download
         ->and($put['id'])->toBe('main-1')
         ->and($put['root'])->toBeTrue()
         ->and($put['detach'])->toBeTrue()
-        ->and($put['env']['ONEDROP_FORK_URL_0'])->toStartWith("https://bucket.test/{$folder}")->toEndWith('/0.tar.zst?upload')
+        ->and(array_slice($put['command'], 3))->toBe(['/workspace', '/data/storage', '/home/sandbox'])
+        ->and($put['env']['ONEDROP_FORK_URL_0_0'])->toStartWith("https://bucket.test/{$folder}")->toEndWith('/0.0.tar.zst?upload')
+        ->and($put['env']['ONEDROP_FORK_URL_2_63'])->toEndWith('/2.63.tar.zst?upload')
+        ->and($put['env']['ONEDROP_FORK_PART_BYTES'])->toBe((string) TaskCopies::PART_BYTES)
         ->and($put['env']['ONEDROP_FORK_HEADERS_2'])->toBe('Content-Type: application/zstd')
         ->and($get['id'])->toBe($copy->external_id)
         ->and($get['root'])->toBeTrue()
         ->and(array_slice($get['command'], 3))->toBe(['/workspace', '/data/storage', '/home/sandbox'])
-        ->and($get['env'])->toHaveKeys(['ONEDROP_FORK_URL_0', 'ONEDROP_FORK_URL_1', 'ONEDROP_FORK_URL_2'])
+        // Only the parts that went up, in order.
+        ->and(array_keys($get['env']))->toBe(['ONEDROP_FORK_URL_0_0', 'ONEDROP_FORK_URL_0_1', 'ONEDROP_FORK_URL_2_0'])
         // Unpacked before the copy goes to its branch and its app starts.
         ->and(commandsIn($this->provider, $copy->external_id))->toContain(['/opt/onedrop/fork', 'branch', "task-{$task->id}"], ['/opt/onedrop/restart'])
         // The stored files only carried the copy.
         ->and(Storage::disk('local')->allFiles("project-snapshots/{$this->project->id}/tasks/{$task->id}"))->toBeEmpty();
 })->group('TASK-003');
 
-test("Main on an older image gets the fork tool that knows put before uploading, so the upload can't vanish into a 15-minute wait", function () {
+test('parts Main sent before its copy failed are deleted from storage', function () {
+    config(['filesystems.disks.local.driver' => 's3', 'sandbox.snapshot_disk' => 'local']);
+    Storage::fake('local', ['serve' => true]);
+    Storage::disk('local')->buildTemporaryUploadUrlsUsing(fn (string $path) => ['url' => "https://bucket.test/{$path}?upload", 'headers' => []]);
+    $task = Task::factory()->for($this->project)->create();
+    $task->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating]);
+    $this->provider->execUsing = function (array $command, array $env = []) {
+        if ($command[0] === '/opt/onedrop/fork' && $command[1] === 'send') {
+            Storage::disk('local')->put(Str::between($env['ONEDROP_FORK_URL_0_0'], 'https://bucket.test/', '?upload'), 'files');
+        }
+
+        return ($command[3] ?? null) === 'check' ? new ExecResult(3, 'curl: (56) Recv failure') : new ExecResult(0, '');
+    };
+
+    $job = (new ForkTaskSandbox($task))->withFakeQueueInteractions();
+    $job->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    $job->assertFailed();
+    expect(Storage::disk('local')->allFiles("project-snapshots/{$this->project->id}/tasks/{$task->id}"))->toBeEmpty();
+})->group('TASK-003');
+
+test("Main on an older image gets the fork tool that knows send before uploading, so the upload can't vanish into a 15-minute wait", function () {
     config(['filesystems.disks.local.driver' => 's3', 'sandbox.snapshot_disk' => 'local']);
     Storage::fake('local', ['serve' => true]);
     Storage::disk('local')->buildTemporaryUploadUrlsUsing(fn (string $path) => ['url' => "https://bucket.test/{$path}?upload", 'headers' => []]);
@@ -215,7 +242,7 @@ test("Main on an older image gets the fork tool that knows put before uploading,
     (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
     $executed = collect($this->provider->executed);
-    $put = $executed->search(fn (array $exec) => ($exec['command'][1] ?? null) === 'put');
+    $put = $executed->search(fn (array $exec) => ($exec['command'][1] ?? null) === 'send');
     $installed = collect($this->provider->installed)->where('id', 'main-1')->filter(fn (array $install) => in_array('fork', $install['files'], true));
 
     expect($task->sandbox()->first()->status)->toBe(SandboxStatus::Running)
@@ -234,7 +261,7 @@ test("where the provider can't install tools, the sandboxes run the current fork
     (new ForkTaskSandbox($task))->handle(app(TaskCopies::class), app(AgentQueue::class));
 
     $copy = $task->sandbox()->first();
-    $put = collect($this->provider->executed)->first(fn (array $exec) => ($exec['command'][2] ?? null) === 'put');
+    $put = collect($this->provider->executed)->first(fn (array $exec) => ($exec['command'][2] ?? null) === 'send');
     $get = collect($this->provider->executed)->first(fn (array $exec) => ($exec['command'][2] ?? null) === 'get');
     $tools = collect($this->provider->copied)->filter(fn (array $copied) => str_starts_with($copied[2], '/tmp/onedrop-tools-'));
 
@@ -313,7 +340,8 @@ test("a copy that can't be made says why and stops the run", function () {
     $job->handle(app(TaskCopies::class), app(AgentQueue::class));
 
     $job->assertFailed();
-    expect($task->messages()->pluck('content')->last())->toBe("I couldn't make this task's copy of the app: Couldn't copy the app: No space left on device")
+    // Out of disk space, it says so and how to free some, not rsync's words.
+    expect($task->messages()->pluck('content')->last())->toBe("I couldn't make this task's copy of the app: Couldn't copy the app: its sandbox is out of disk space. Free some in its Shell (`du -sh * | sort -h` shows what takes it), then try again.")
         ->and($task->fresh()->status)->toBe(ProjectStatus::Idle)
         ->and($task->sandbox()->first()->status)->toBe(SandboxStatus::Failed);
 })->group('TASK-003');

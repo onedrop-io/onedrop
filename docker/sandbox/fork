@@ -25,11 +25,13 @@
 #                               (headers in $ONEDROP_IMAGE_HEADERS) when set. Writes DIR/.done or DIR/.failed. Run detached.
 #   fork load-image DIR SOURCE  Load an image saved that way from SOURCE: a file, or "url" ($ONEDROP_IMAGE_URL), once the
 #                               sandbox's Docker is up. Writes DIR/.done or DIR/.failed. Run detached.
-#   fork put DIR SNAPSHOT       Upload each SNAPSHOT/<index> (from fork snapshot) to $ONEDROP_FORK_URL_<index> (headers in
-#                               $ONEDROP_FORK_HEADERS_<index>), compressed, so the files go straight to storage rather than
-#                               through the platform. Writes DIR/.done or DIR/.failed. Run as root, detached.
-#   fork get DIR PATH...        In a new copy: download $ONEDROP_FORK_URL_<index> into the index-th PATH and unpack it, as
-#                               root, keeping the files' owners. Writes DIR/.done or DIR/.failed. Run detached.
+#   fork send DIR PATH...       Like snapshot, but each PATH goes straight to storage, compressed, in parts uploaded to
+#                               $ONEDROP_FORK_URL_<index>_<n> (headers in $ONEDROP_FORK_HEADERS_<index>), with no copy
+#                               of it on this disk. Writes DIR/<index>.parts (how many went up), and DIR/.done or
+#                               DIR/.failed. Run as root, detached.
+#   fork get DIR PATH...        In a new copy: download each $ONEDROP_FORK_URL_<index>_<n> in order into the index-th PATH
+#                               and unpack it, as root, keeping the files' owners. Writes DIR/.done or DIR/.failed. Run
+#                               detached.
 #   fork services               List data services the app's settings point at outside the sandbox (host per line):
 #                               a forked copy still shares those.
 set -uo pipefail
@@ -60,27 +62,17 @@ descends_from() {
     return 1
 }
 
-snapshot() {
-    local dir="$1"
-    shift
-    rm -rf "$dir" && mkdir -p "$dir" || return 1
-
-    local index=0
-
-    for path in "$@"; do
-        mkdir -p "$dir/$index"
-        [ -d "$path" ] && { copy "$path" "$dir/$index" || return 1; }
-        index=$((index + 1))
-    done
-
-    # Freeze the app: its Docker containers first (their own users, so only Docker can), then the processes (the dev
-    # server, databases, workers, agents, dockerd): everything of the sandbox user and everything start.sh started,
-    # except this script, its children, and what started it (the sandbox's own API). A watchdog thaws them if we don't.
-    local me=$$ uid frozen="$dir/.frozen" paused="$dir/.paused"
+# Freeze the app: its Docker containers first (their own users, so only Docker can), then the processes (the dev
+# server, databases, workers, agents, dockerd): everything of the sandbox user and everything start.sh started,
+# except this script, its children, and what started it (the sandbox's own API). A watchdog thaws them if thaw
+# isn't called. Remembers what it froze in DIR.
+freeze() {
+    local dir="$1" me=$$ uid frozen="$1/.frozen" paused="$1/.paused"
     uid="$(id -u sandbox 2>/dev/null || id -u)"
     : > "$frozen"
     : > "$paused"
     ( sleep 60; xargs -r kill -CONT < "$frozen"; xargs -r timeout 20 docker unpause < "$paused" ) >/dev/null 2>&1 &
+    echo $! > "$dir/.watchdog"
     local watchdog=$!
 
     if command -v docker >/dev/null 2>&1; then
@@ -103,7 +95,37 @@ snapshot() {
         descends_from "$pid" "$watchdog" && continue
         kill -STOP "$pid" 2>/dev/null && echo "$pid" >> "$frozen"
     done
+}
 
+thaw() {
+    local dir="$1" watchdog
+    watchdog="$(cat "$dir/.watchdog" 2>/dev/null)"
+    # Processes first: dockerd may be one of them, and it unpauses the containers.
+    xargs -r kill -CONT < "$dir/.frozen" 2>/dev/null
+    xargs -r timeout 20 docker unpause < "$dir/.paused" >/dev/null 2>&1
+
+    if [ -n "$watchdog" ]; then
+        pkill -P "$watchdog" 2>/dev/null
+        kill "$watchdog" 2>/dev/null
+    fi
+
+    rm -f "$dir/.frozen" "$dir/.paused" "$dir/.watchdog"
+}
+
+snapshot() {
+    local dir="$1"
+    shift
+    rm -rf "$dir" && mkdir -p "$dir" || return 1
+
+    local index=0
+
+    for path in "$@"; do
+        mkdir -p "$dir/$index"
+        [ -d "$path" ] && { copy "$path" "$dir/$index" || return 1; }
+        index=$((index + 1))
+    done
+
+    freeze "$dir"
     local status=0
     index=0
 
@@ -112,14 +134,88 @@ snapshot() {
         index=$((index + 1))
     done
 
-    # Processes first: dockerd may be one of them, and it unpauses the containers.
-    xargs -r kill -CONT < "$frozen" 2>/dev/null
-    xargs -r timeout 20 docker unpause < "$paused" >/dev/null 2>&1
-    pkill -P "$watchdog" 2>/dev/null
-    kill "$watchdog" 2>/dev/null
-    rm -f "$frozen" "$paused"
+    thaw "$dir"
 
     return $status
+}
+
+# Pack PATH as a GNU tar incremental archive against the state file SNAR, compressed: the first call has everything,
+# the next only what changed since (and which files are gone). tar's 1 means a file changed as it was read, which the
+# next pass picks up.
+pack() {
+    tar -c --listed-incremental="$2" --no-check-device --numeric-owner -C "$1" . 2>/dev/null
+    [ $? -le 1 ]
+}
+
+# Upload stdin to $ONEDROP_FORK_URL_<index>_<n> (headers in $ONEDROP_FORK_HEADERS_<index>), in parts of
+# $ONEDROP_FORK_PART_BYTES, numbered on from DIR/<index>.parts. A signed upload needs its size, so each part goes to a
+# file first; only one part is ever on disk.
+send_parts() {
+    local dir="$1" index="$2" size="${ONEDROP_FORK_PART_BYTES:-536870912}" part url header headers=()
+    local headers_var="ONEDROP_FORK_HEADERS_$index" file="$dir/$index.part"
+    part="$(cat "$dir/$index.parts" 2>/dev/null || echo 0)"
+    while IFS= read -r header; do [ -n "$header" ] && headers+=(-H "$header"); done <<<"${!headers_var:-}"
+
+    while :; do
+        head -c "$size" > "$file" || return 1
+        [ -s "$file" ] || break
+        url="ONEDROP_FORK_URL_${index}_${part}"
+
+        if [ -z "${!url:-}" ]; then
+            rm -f "$file"
+            echo "The app is too big to copy: one of its folders is more than $((part * size / 1048576)) MB compressed." >&2
+
+            return 1
+        fi
+
+        curl -fsS --retry 3 -X PUT ${headers[@]+"${headers[@]}"} -T "$file" "${!url}" >/dev/null || return 1
+        part=$((part + 1))
+        echo "$part" > "$dir/$index.parts"
+    done
+
+    rm -f "$file"
+}
+
+# Each PATH straight to storage as it was at one instant, without a copy of it on this disk (a 9 GB app didn't fit
+# twice on a 30 GB one): a live pass streams everything, compressed, a part at a time, then a second pass with the app
+# frozen packs what changed meanwhile (usually a second or so), which goes up once it's thawed. Unpacked in order, the
+# parts are the paths as they were frozen (fork get).
+send() {
+    local dir="$1"
+    shift
+    mkdir -p "$dir" || return 1
+
+    local index=0
+
+    for path in "$@"; do
+        if [ -d "$path" ]; then
+            { pack "$path" "$dir/$index.snar" | zstd -q -T0 -3 | send_parts "$dir" "$index"; } || return 1
+        fi
+        index=$((index + 1))
+    done
+
+    freeze "$dir"
+    local status=0
+    index=0
+
+    for path in "$@"; do
+        if [ -d "$path" ]; then
+            { pack "$path" "$dir/$index.snar" | zstd -q -T0 -1 > "$dir/$index.changed"; } || status=1
+        fi
+        index=$((index + 1))
+    done
+
+    thaw "$dir"
+    [ "$status" = 0 ] || return 1
+    index=0
+
+    for path in "$@"; do
+        if [ -f "$dir/$index.changed" ]; then
+            send_parts "$dir" "$index" < "$dir/$index.changed" || return 1
+            rm -f "$dir/$index.changed"
+        fi
+        index=$((index + 1))
+    done
 }
 
 # Run a command, then mark DIR done, or failed with what it said.
@@ -180,34 +276,21 @@ load_image() {
     [ "$source" = url ] || rm -f "$source" 2>/dev/null || true
 }
 
-# Each folder of a fork snapshot to its own signed link: packed to a file first, since a signed upload needs its size.
-put_folders() {
-    local snapshot="$1" folder index url headers_var header headers file
-    for folder in "$snapshot"/[0-9]*; do
-        [ -d "$folder" ] || continue
-        index="$(basename "$folder")"
-        url="ONEDROP_FORK_URL_$index"
-        headers_var="ONEDROP_FORK_HEADERS_$index"
-        [ -n "${!url:-}" ] || continue
-        headers=()
-        while IFS= read -r header; do [ -n "$header" ] && headers+=(-H "$header"); done <<<"${!headers_var:-}"
-        file="$snapshot/$index.tar.zst"
-        tar -c -C "$folder" . | zstd -q -T0 -3 > "$file" || return 1
-        # The folder isn't needed once it's packed: room for the next one.
-        rm -rf "$folder"
-        curl -fsS --retry 3 -X PUT ${headers[@]+"${headers[@]}"} -T "$file" "${!url}" >/dev/null || return 1
-        rm -f "$file"
-    done
-}
-
-# The other end: each link unpacked into its path, as it was (owners included: a database's own user).
+# The other end: each path's parts, in order, unpacked into it as it was (owners included: a database's own user;
+# files gone by the frozen pass go here too).
 get_folders() {
-    local index=0 path url
+    local index=0 path part url
     for path in "$@"; do
-        url="ONEDROP_FORK_URL_$index"
+        url="ONEDROP_FORK_URL_${index}_0"
         if [ -n "${!url:-}" ]; then
             mkdir -p "$path"
-            curl -fsS --retry 3 "${!url}" | zstd -q -d | tar -x -C "$path" || return 1
+            {
+                part=0
+                while url="ONEDROP_FORK_URL_${index}_${part}" && [ -n "${!url:-}" ]; do
+                    curl -fsS --retry 3 "${!url}" || exit 1
+                    part=$((part + 1))
+                done
+            } | zstd -q -d | tar -x -i --listed-incremental=/dev/null --numeric-owner -C "$path" || return 1
         fi
         index=$((index + 1))
     done
@@ -351,8 +434,10 @@ case "${1:-}" in
     load-image)
         finish "$2" load_image "$3"
         ;;
-    put)
-        finish "$2" put_folders "$3"
+    send)
+        dir="$2"
+        shift 2
+        finish "$dir" send "$dir" "$@"
         ;;
     get)
         dir="$2"
@@ -371,7 +456,7 @@ case "${1:-}" in
         exit 0
         ;;
     *)
-        echo "usage: fork snapshot|branch|checkout|bundle|merge|images|save-image|load-image|put|get|services ..." >&2
+        echo "usage: fork snapshot|branch|checkout|bundle|merge|images|save-image|load-image|send|get|services ..." >&2
         exit 2
         ;;
 esac
