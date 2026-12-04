@@ -235,3 +235,13 @@ test('the sixth recipe shares a project from your computer through Tailscale, wi
             ->where('recipe.steps.2.title', 'Approve it in Tailscale, once')
             ->where('recipe.needs.1', 'A Tailscale account; the free plan is enough'));
 })->group('RECIPE-007');
+
+test('the seventh recipe tours the tools every app already has', function () {
+    $this->get(route('recipes.show', 'everything-your-app-needs'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'Everything your app needs, already built in')
+            ->has('recipe.steps', 5)
+            ->where('recipe.steps.1.title', 'Give it your own domain')
+            ->where('recipe.steps.4.title', 'Turn features on, and keep your files'));
+})->group('RECIPE-008');

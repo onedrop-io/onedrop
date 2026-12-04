@@ -1090,6 +1090,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told it needs the desktop app, a Tailscale account (the free plan is enough), Funnel for links anyone can open, and the computer on and awake while people use it.
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), with the real publishing against a sandbox that answers as Tailscale would.
 
+## RECIPE-008: Recipe: everything your app needs, already built in
+
+- Visitor should see, in plain words, that every app already has what a real app needs around it, in the Tools tab: its own domain with HTTPS (DOM-001), visitor numbers (MON-001), its data like a spreadsheet (DB-001), its customers' accounts (APPAUTH-001), switches for features (FLAG-001) and a place for photos and files (STORE-001), with nothing more to sign up for.
+- Visitor should be told it needs an app in OneDrop, plus a domain and its DNS settings for the domain part.
+- Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), each tool running for real against a sandbox the test fakes.
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.

@@ -205,6 +205,41 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-008, recorded by tests/Browser/Videos/BuiltInToolsTest.php.
+            new Recipe(
+                slug: 'everything-your-app-needs',
+                title: 'Everything your app needs, already built in',
+                summary: 'Your own domain, visitor numbers, your data, your customers’ accounts, switches for new features and a place for photos. Every app has them, in Tools.',
+                level: 'Beginner',
+                time: 'About 5 minutes',
+                description: 'A real app needs more than its pages: an address of its own, a way to see who visits, its data, its customers’ accounts, a way to try new features, and somewhere to keep photos and files. In OneDrop every app already has them, in the Tools tab beside the chat. There’s nothing more to sign up for and no keys to copy around.',
+                needs: [
+                    'An app in OneDrop',
+                    'For your own domain: a domain name, and access to its DNS settings',
+                ],
+                steps: [
+                    [
+                        'title' => 'Open Tools',
+                        'body' => 'Open your app and click the Tools tab beside the chat. Everything below is in its list.',
+                    ],
+                    [
+                        'title' => 'Give it your own domain',
+                        'body' => 'In Domains, type your domain and click Add, then add the record it shows at your domain’s provider. It turns Active by itself, with HTTPS.',
+                    ],
+                    [
+                        'title' => 'See who visits, and look at your data',
+                        'body' => 'Monitoring shows visits, errors and how busy the app is. Database shows each table like a spreadsheet: look, edit, add rows or ask for a query.',
+                    ],
+                    [
+                        'title' => 'Look after your customers',
+                        'body' => 'Users & Auth lists who signed up and when they last signed in. Reset a password, turn an account off or sign in as someone to see what they see.',
+                    ],
+                    [
+                        'title' => 'Turn features on, and keep your files',
+                        'body' => 'Feature Flags switches a feature on or off without changing the app. App Storage holds its photos and files in folders you can upload to and browse.',
+                    ],
+                ],
+            ),
         ];
     }
 

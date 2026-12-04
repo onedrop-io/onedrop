@@ -408,5 +408,72 @@
                 "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
+    },
+    "everything-your-app-needs": {
+        "styles": [
+            "upbeat sunny hip hop",
+            "punchy bouncy bass",
+            "plucky synth riff",
+            "finger snaps",
+            "playful clean male rap vocal on the verses",
+            "confident and fun",
+            "96 bpm",
+            "a sweet female singer for the opening call and the closing tag"
+        ],
+        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 12000,
+                "styles": ["rap vocal", "easy flow"],
+                "lines": [
+                    "Got a shop on its own name, with the lock on the door,",
+                    "see who's coming through, and then see some more.",
+                    "All the orders in a table, you can read it at a glance,",
+                    "every customer account, you don't leave it to chance."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 12000,
+                "styles": ["rap vocal", "easy flow", "a little more bounce"],
+                "lines": [
+                    "Flip a feature on, now the quiz is live,",
+                    "all the photos in a folder, watch the business thrive.",
+                    "No extra sign-ups and no keys to keep,",
+                    "it's all right there, and it's all in one sweep."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 9000,
+                "styles": ["catchy rap hook", "synth answers"],
+                "lines": [
+                    "Everything your app needs, it's already in,",
+                    "open up the Tools, let the good times begin."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
     }
 }

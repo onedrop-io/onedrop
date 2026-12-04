@@ -2,6 +2,7 @@
 
 namespace Database\Seeders\Scenarios;
 
+use App\Enums\DomainStatus;
 use App\Enums\MessageRole;
 use App\Enums\PublishStatus;
 use App\Enums\PublishVisibility;
@@ -10,9 +11,10 @@ use App\Models\Project;
 use App\Models\User;
 
 /**
- * A published shop whose sandbox has its preview and SSH addresses, for the Tools panel's pages: Users & Auth,
- * Secrets, Feature Flags, App Storage and Developer (APPAUTH-001, SECRET-001, FLAG-001, STORE-001, DEVTOOLS-001), and
- * the Services tab (SVC-001). What's inside the sandbox (its database, .env, flags and buckets) comes from the
+ * A shop published at its own domain, whose sandbox has its preview and SSH addresses, for the Tools panel's pages:
+ * Domains, Monitoring, Database, Users & Auth, Secrets, Feature Flags, App Storage and Developer (DOM-001, MON-001,
+ * DB-001, APPAUTH-001, SECRET-001, FLAG-001, STORE-001, DEVTOOLS-001), the Services tab (SVC-001), and the tools
+ * recipe's video (RECIPE-008). What's inside the sandbox (its database, .env, flags and buckets) comes from the
  * sandbox itself: a real one locally, the tests' fakes in the docs' screenshots.
  */
 class PlantShop extends Scenario
@@ -24,7 +26,7 @@ class PlantShop extends Scenario
 
     public function description(): string
     {
-        return 'A published houseplant shop, to open its Tools panel and Services tab.';
+        return 'A houseplant shop published at its own domain, to open its Tools panel and Services tab.';
     }
 
     public function projectName(): string
@@ -39,8 +41,12 @@ class PlantShop extends Scenario
             'prompt' => 'An online shop for houseplants: a catalog with care tips, a cart and checkout with Stripe, and customer accounts.',
             'read_at' => now(),
             'publish_status' => PublishStatus::Live,
-            'publish_visibility' => PublishVisibility::Private,
-            'published_url' => 'https://plant-shop.tail4c2e.ts.net',
+            'publish_target' => 'domain',
+            'publish_visibility' => PublishVisibility::Public,
+            'published_url' => 'https://plantshop.example.com',
+            'published_default_url' => "https://plant-shop-{$dev->id}.onedrop.example.com",
+            'published_at' => now()->subDays(6),
+            'published_by' => $dev->id,
         ]);
         $this->sandbox($project, ['preview_url' => 'http://127.0.0.1:49152', 'ssh_address' => '127.0.0.1:49222']);
 
@@ -52,6 +58,18 @@ class PlantShop extends Scenario
         foreach ($messages as $index => [$role, $content]) {
             $message = $project->messages()->create(['role' => $role, 'content' => $content]);
             $this->at($message, now()->subMinutes(20 - $index * 8));
+        }
+
+        foreach (['plantshop.example.com', 'www.plantshop.example.com'] as $index => $hostname) {
+            $project->domains()->create([
+                'hostname' => $hostname,
+                'primary' => $index === 0,
+                'status' => DomainStatus::Active,
+                'via' => 'caddy',
+                'records' => [['type' => 'CNAME', 'name' => $hostname, 'value' => 'onedrop.example.com']],
+                'checked_at' => now()->subDays(6),
+                'verified_at' => now()->subDays(6),
+            ]);
         }
 
         return $project;

@@ -75,7 +75,7 @@ test('secrets lists the shop\'s keys with their values hidden', function () {
     $workspace = databaseWorkspace();
     file_put_contents($workspace.'/.env', implode("\n", [
         'APP_NAME="Plant Shop"',
-        'APP_URL=https://plant-shop.tail4c2e.ts.net',
+        'APP_URL=https://plantshop.example.com',
         'DB_CONNECTION=sqlite',
         'STRIPE_KEY=pk_test_51PlantShopPublishable',
         'STRIPE_SECRET_KEY=sk_test_51PlantShopSecret',
@@ -165,7 +165,7 @@ test('developer tools shows the shop\'s addresses and ports', function () {
             ->click('@tab-tools')
             ->click('@tool-developer')
             ->click('@developer-networking')
-            ->assertSeeIn('@developer-published-url', 'https://plant-shop.tail4c2e.ts.net')
+            ->assertSeeIn('@developer-published-url', 'https://plantshop.example.com')
             ->assertCount('@developer-qr', 1)
             ->assertSeeIn('@developer-ports', '0.0.0.0:8000')
             ->assertSeeIn('@developer-ports', 'Your app')
