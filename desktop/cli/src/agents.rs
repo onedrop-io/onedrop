@@ -200,7 +200,7 @@ pub fn install(loud: bool) -> Result<(), String> {
             Err(error) => failed.push(format!("Claude Code: {error}")),
         }
     } else if loud {
-        eprintln!("Claude Code isn't installed; skipped.");
+        crate::ui::note("Claude Code isn't installed; skipped.");
     }
 
     if found("codex") {
@@ -209,7 +209,7 @@ pub fn install(loud: bool) -> Result<(), String> {
             Err(error) => failed.push(format!("Codex: {error}")),
         }
     } else if loud {
-        eprintln!("Codex isn't installed; skipped.");
+        crate::ui::note("Codex isn't installed; skipped.");
     }
 
     if home.join(".cursor").is_dir() {
@@ -218,22 +218,22 @@ pub fn install(loud: bool) -> Result<(), String> {
             Err(error) => failed.push(format!("Cursor: {error}")),
         }
     } else if loud {
-        eprintln!("Cursor isn't installed; skipped.");
+        crate::ui::note("Cursor isn't installed; skipped.");
     }
 
     let _ = std::fs::create_dir_all(settings::dir());
     let _ = std::fs::write(record_path(), json!({ "version": VERSION }).to_string());
 
     for agent in &done {
-        eprintln!("Set up {agent}.");
+        crate::ui::ok(format!("Set up {agent}."));
     }
 
     for failure in &failed {
-        eprintln!("{failure}");
+        crate::ui::error(failure);
     }
 
     if done.is_empty() && failed.is_empty() {
-        eprintln!("No agents found. For others, add `onedrop mcp` as an MCP server (stdio).");
+        crate::ui::warn("No agents found. For others, add `onedrop mcp` as an MCP server (stdio).");
     }
 
     if failed.is_empty() {

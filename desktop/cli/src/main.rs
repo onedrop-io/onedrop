@@ -6,7 +6,9 @@ mod agents;
 mod commands;
 mod daemon;
 mod prompt;
+mod ui;
 
+use clap::builder::styling::{AnsiColor, Effects, Styles};
 use clap::{Args, Parser, Subcommand};
 use std::process::ExitCode;
 
@@ -16,9 +18,20 @@ pub const VERSION: &str = match option_env!("ONEDROP_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
+/// `--help`'s colors, matching the rest of the command (clap leaves them out off a terminal and with `NO_COLOR`).
+const STYLES: Styles = Styles::styled()
+    .header(AnsiColor::Blue.on_default().effects(Effects::BOLD))
+    .usage(AnsiColor::Blue.on_default().effects(Effects::BOLD))
+    .literal(AnsiColor::Cyan.on_default().effects(Effects::BOLD))
+    .placeholder(AnsiColor::Cyan.on_default())
+    .valid(AnsiColor::Green.on_default())
+    .invalid(AnsiColor::Yellow.on_default().effects(Effects::BOLD))
+    .error(AnsiColor::Red.on_default().effects(Effects::BOLD));
+
 #[derive(Parser)]
 #[command(
     name = "onedrop",
+    styles = STYLES,
     version = VERSION,
     about = "A running copy of your app for every git worktree, on OneDrop.",
     long_about = "Link a git repository with `onedrop link`, and every worktree of it gets its own task on OneDrop: \
@@ -165,7 +178,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("onedrop: {error}");
+            ui::error(error);
             ExitCode::FAILURE
         }
     }
@@ -176,7 +189,7 @@ fn exit(result: Result<i32, String>) -> ExitCode {
     match result {
         Ok(code) => ExitCode::from(code.clamp(0, 255) as u8),
         Err(error) => {
-            eprintln!("onedrop: {error}");
+            ui::error(error);
             ExitCode::FAILURE
         }
     }

@@ -9,7 +9,7 @@ fn main() {
 fn sidecar_placeholder() {
     let target = std::env::var("TARGET").unwrap_or_default();
     let exe = if target.contains("windows") { ".exe" } else { "" };
-    let path = std::path::Path::new("binaries").join(format!("onedrop-{target}{exe}"));
+    let path = std::path::Path::new("binaries").join(format!("onedrop-cli-{target}{exe}"));
 
     if std::env::var("PROFILE").as_deref() == Ok("debug") && !path.exists() {
         let _ = std::fs::create_dir_all("binaries");

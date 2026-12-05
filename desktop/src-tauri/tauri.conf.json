@@ -51,7 +51,7 @@
         "macOS": {
             "signingIdentity": "-"
         },
-        "externalBin": ["binaries/onedrop"]
+        "externalBin": ["binaries/onedrop-cli"]
     },
     "plugins": {
         "updater": {

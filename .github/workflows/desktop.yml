@@ -219,8 +219,8 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           cd desktop/src-tauri/binaries
-          for binary in onedrop-*; do
-            target="${binary#onedrop-}"
+          for binary in onedrop-cli-*; do
+            target="${binary#onedrop-cli-}"
             target="${target%.exe}"
             mkdir -p "pack-$target"
             if [[ "$binary" == *.exe ]]; then

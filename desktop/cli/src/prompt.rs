@@ -1,5 +1,6 @@
 //! Asking in the terminal, with a default when there's no terminal to ask in (an agent, a script).
 
+use crate::ui;
 use onedrop_core::api::{Named, Project};
 use onedrop_core::linking::Chooser;
 use onedrop_core::settings::RunsOn;
@@ -25,9 +26,7 @@ fn ask(question: &str) -> Option<String> {
 
 /// Yes or no, `default` when there's nobody to ask or no answer.
 pub fn confirm(question: &str, default: bool) -> bool {
-    let hint = if default { "[Y/n]" } else { "[y/N]" };
-
-    match ask(&format!("{question} {hint}"))
+    match ask(&ui::confirm_prompt(question, default))
         .as_deref()
         .map(str::to_ascii_lowercase)
     {
@@ -37,23 +36,32 @@ pub fn confirm(question: &str, default: bool) -> bool {
     }
 }
 
-/// Pick one of `options` by number (1-based on screen); `default` when there's nobody to ask.
+/// Pick one of `options` with the arrow keys, or by number where the terminal can't; `default` when there's nobody
+/// to ask.
 pub fn choose(question: &str, options: &[String], default: usize) -> usize {
     if !interactive() || options.len() < 2 {
         return default;
     }
 
-    eprintln!("{question}");
+    if let Some(chosen) = ui::select(question, options, default) {
+        return chosen;
+    }
+
+    eprintln!("{}", ui::ask_prompt(question));
     for (index, option) in options.iter().enumerate() {
-        eprintln!("  {}. {option}", index + 1);
+        eprintln!("  {} {option}", ui::dim(format!("{}.", index + 1)));
     }
 
     loop {
-        match ask(&format!("Choose 1-{} [{}]:", options.len(), default + 1)) {
+        match ask(&ui::dim(format!(
+            "Choose 1-{} [{}]:",
+            options.len(),
+            default + 1
+        ))) {
             Some(answer) if answer.is_empty() => return default,
             Some(answer) => match answer.parse::<usize>() {
                 Ok(number) if (1..=options.len()).contains(&number) => return number - 1,
-                _ => eprintln!("That isn't one of the numbers."),
+                _ => ui::warn("That isn't one of the numbers."),
             },
             None => return default,
         }

@@ -258,6 +258,33 @@ test('an unknown preview is not found, not passed on', async () => {
     assert.equal(response.status, 404);
 });
 
+test("a worktree task's address goes to the app, whatever its branch is called", async () => {
+    const { response, sent } = await run(
+        'https://wt-34-new-shadcn.onedrop.io/',
+        () =>
+            new Response(null, {
+                status: 200,
+                headers: { 'X-OneDrop-Upstream': 'https://abc.runtime.dev' },
+            }),
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(sent[1].url, 'https://abc.runtime.dev/');
+    assert.match(
+        sent[0].url,
+        /^https:\/\/onedrop\.io\/sandbox-gateway\/authorize/,
+    );
+});
+
+test('an unknown worktree address is not found, not passed on', async () => {
+    const { response } = await run(
+        'https://wt-99-gone.onedrop.io/',
+        () => new Response('Not found', { status: 404 }),
+    );
+
+    assert.equal(response.status, 404);
+});
+
 test("the app's other names are never sent to the gateway", async () => {
     const { response, sent } = await run(
         'https://docs.onedrop.io/install',

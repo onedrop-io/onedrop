@@ -183,7 +183,7 @@ pub fn install() -> Result<(), String> {
         )?;
     }
 
-    eprintln!("`onedrop daemon` now runs in the background and starts when you log in.");
+    crate::ui::ok("`onedrop daemon` now runs in the background and starts when you log in.");
 
     Ok(())
 }
@@ -216,7 +216,7 @@ pub fn uninstall() -> Result<(), String> {
         }
     }
 
-    eprintln!("`onedrop daemon` no longer runs in the background.");
+    crate::ui::ok("`onedrop daemon` no longer runs in the background.");
 
     Ok(())
 }

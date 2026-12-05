@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the `onedrop` command for the desktop app to bundle (WT-010): Tauri's `externalBin` wants it at
-// src-tauri/binaries/onedrop-<target triple>. Run by tauri.conf.json's beforeDevCommand (`--debug`) and
+// src-tauri/binaries/onedrop-cli-<target triple> (not
+// `onedrop`, which Tauri would copy over the command's own build in target/). Run by tauri.conf.json's beforeDevCommand (`--debug`) and
 // beforeBuildCommand, from desktop/. The target is Tauri's (TAURI_ENV_TARGET_TRIPLE), else this machine's.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -44,5 +45,5 @@ copyFileSync(
         debug ? 'debug' : 'release',
         `onedrop${exe}`,
     ),
-    join(desktop, 'src-tauri/binaries', `onedrop-${target}${exe}`),
+    join(desktop, 'src-tauri/binaries', `onedrop-cli-${target}${exe}`),
 );

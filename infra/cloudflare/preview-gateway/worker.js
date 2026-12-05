@@ -24,7 +24,11 @@ import { DeviceRelay } from './device-relay.js';
 
 export { DeviceRelay };
 
-const GATEWAY_HOST = /^(preview|shell)-\d+\./;
+/**
+ * Previews and shells (preview-<id>, shell-<id>) and worktree tasks' addresses (wt-<task id>-<branch>, WT-002), which
+ * are always the app's to answer: an unknown one is not found, never passed on to an origin.
+ */
+const GATEWAY_HOST = /^(?:(?:preview|shell)-\d+|wt-\d+(?:-[a-z0-9-]*)?)\./;
 
 /** A project published to the domain. Names like this that the app doesn't know go on to their own origin. */
 const APP_HOST = /^[a-z0-9-]+-\d+\./;

@@ -1,5 +1,6 @@
 //! The `onedrop` commands (WT-001, WT-005, WT-007, WT-008).
 
+use crate::ui::{self, Spinner};
 use crate::{agents, daemon, prompt};
 use onedrop_core::api::{Api, Target, WorktreeTask};
 use onedrop_core::engine::{self, Here};
@@ -33,23 +34,41 @@ pub async fn login(device: bool, server: Option<String>) -> Result<(), String> {
 
     let token = if device {
         let code = sign_in::device_code(&server).await?;
-        eprintln!(
-            "To sign in, open {} in any browser and enter this code:\n\n    {}\n",
-            code.verification_uri, code.user_code
-        );
-        eprintln!("Waiting…");
+        eprintln!("{}\n", ui::brand());
+        ui::note(format!(
+            "Open {} in any browser and enter this code:",
+            ui::link(&code.verification_uri)
+        ));
+        eprintln!("\n    {}\n", ui::bold(ui::blue(&code.user_code)));
 
-        sign_in::device_token(&server, &code).await?
+        let waiting = Spinner::start("Waiting for you to allow this computer…");
+        let token = sign_in::device_token(&server, &code).await;
+        waiting.clear();
+
+        token?
     } else {
-        let grant = sign_in::browser(&server, |page| {
-            eprintln!("Opening your browser to sign in. If it doesn't open, go to:\n{page}\n");
+        eprintln!("{}\n", ui::brand());
+        let spinner: std::sync::Arc<std::sync::Mutex<Option<Spinner>>> = Default::default();
+        let started = spinner.clone();
+        let grant = sign_in::browser(&server, move |page| {
+            ui::note(format!(
+                "Opening your browser to sign in. If it doesn't open, go to {}",
+                ui::link(page)
+            ));
             let _ = open_in_browser(page);
+            if let Ok(mut slot) = started.lock() {
+                *slot = Some(Spinner::start("Waiting for you to click Allow…"));
+            }
 
             Ok(())
         })
-        .await?;
+        .await;
 
-        sign_in::exchange(&server, &grant).await?
+        if let Some(waiting) = spinner.lock().ok().and_then(|mut slot| slot.take()) {
+            waiting.clear();
+        }
+
+        sign_in::exchange(&server, &grant?).await?
     };
 
     session::save(&session::Session {
@@ -58,17 +77,18 @@ pub async fn login(device: bool, server: Option<String>) -> Result<(), String> {
     })?;
 
     let name = match api()?.me().await {
-        Ok(me) => format!(" as {}", me.user.name),
+        Ok(me) => format!(" as {}", ui::bold(me.user.name)),
         Err(_) => String::new(),
     };
-    eprintln!("Signed in to {server}{name}. Run `onedrop link` in a repository to give its worktrees their own copies.");
+    ui::ok(format!("Signed in to {}{name}.", ui::link(&server)));
+    ui::note("Run `onedrop link` in a repository to give its worktrees their own copies.");
 
     Ok(())
 }
 
 pub fn logout() -> Result<(), String> {
     session::clear()?;
-    eprintln!("Signed out on this computer.");
+    ui::ok("Signed out on this computer.");
 
     Ok(())
 }
@@ -98,6 +118,7 @@ pub async fn link(options: LinkOptions) -> Result<(), String> {
         main_checkout: options.main,
         name: options.name,
     };
+    eprintln!("{}\n", ui::brand());
     let link = linking::link(&api, &request, &prompt::Terminal).await?;
 
     let place = match (link.runs_on, link.local_only) {
@@ -105,18 +126,20 @@ pub async fn link(options: LinkOptions) -> Result<(), String> {
         (RunsOn::Computer, false) => "on this computer",
         (RunsOn::Cloud, false) => "in OneDrop's cloud",
     };
-    eprintln!(
-        "Linked {} to \"{}\" ({place}). Each of its worktrees gets its own copy of the app.",
-        link.root.display(),
-        link.project_name
-    );
+    ui::ok(format!(
+        "Linked {} to {} {}",
+        ui::dim(link.root.display()),
+        ui::bold(&link.project_name),
+        ui::dim(format!("({place})"))
+    ));
+    ui::note("Each of its worktrees gets its own copy of the app.");
 
     // Something has to keep the worktrees in sync: the desktop app, or the daemon.
     match runner::holder() {
         Some((who, _)) if who == "app" => {
-            eprintln!("The OneDrop app keeps them in sync while it's open.")
+            ui::note("The OneDrop app keeps them in sync while it's open.")
         }
-        Some(_) => eprintln!("`onedrop daemon` keeps them in sync."),
+        Some(_) => ui::note("`onedrop daemon` keeps them in sync."),
         None => {
             if prompt::confirm(
                 "Keep worktrees in sync in the background (starts when you log in)?",
@@ -124,7 +147,7 @@ pub async fn link(options: LinkOptions) -> Result<(), String> {
             ) {
                 daemon::install()?;
             } else {
-                eprintln!("Run `onedrop daemon` (or open the OneDrop app) to sync them.");
+                ui::warn("Run `onedrop daemon` (or open the OneDrop app) to sync them.");
             }
         }
     }
@@ -137,7 +160,7 @@ pub async fn link(options: LinkOptions) -> Result<(), String> {
             agents::install(false)?;
         }
     } else if !agents::installed() {
-        eprintln!("Run `onedrop agents` to tell your coding agents about OneDrop.");
+        ui::note("Run `onedrop agents` to tell your coding agents about OneDrop.");
     }
 
     Ok(())
@@ -145,7 +168,7 @@ pub async fn link(options: LinkOptions) -> Result<(), String> {
 
 pub async fn unlink(delete_tasks: bool) -> Result<(), String> {
     let link = linking::unlink(&api()?, &cwd()?, delete_tasks).await?;
-    eprintln!(
+    ui::ok(format!(
         "{} is no longer linked{}.",
         link.root.display(),
         if delete_tasks {
@@ -153,7 +176,7 @@ pub async fn unlink(delete_tasks: bool) -> Result<(), String> {
         } else {
             ""
         }
-    );
+    ));
 
     Ok(())
 }
@@ -267,21 +290,24 @@ const MAIN_WAKES: usize = 6;
 
 /// Wake Main (making it if it has none), saying so while it starts. Returns its address and keeps it in the link.
 async fn ready_main(current: &Current, project: u64) -> Result<Option<String>, String> {
-    let mut said = false;
+    let mut starting: Option<Spinner> = None;
 
     for _ in 0..MAIN_WAKES {
         let (running, found) = current.api.wake_main(project).await.map_err(String::from)?;
         remember_main_url(current.link(), found.main_url.clone());
 
         if running {
+            if let Some(spinner) = starting {
+                spinner.done("Main is awake.");
+            }
+
             return Ok(found.main_url);
         }
 
-        if !said {
-            eprintln!("Starting Main…");
-            said = true;
-        }
+        starting.get_or_insert_with(|| Spinner::start("Starting Main…"));
     }
+
+    drop(starting);
 
     Err(match &current.link().project_url {
         Some(page) => format!("Main didn't start. See the project for why: {page}"),
@@ -310,12 +336,16 @@ async fn ready(current: &Current) -> Result<(), String> {
         Target::Task(task) => task,
         Target::Main(project) => return ready_main(current, project).await.map(|_| ()),
     };
-    let mut said = false;
+    let mut starting: Option<Spinner> = None;
 
     loop {
         let (running, task) = current.api.wake(task_id).await.map_err(String::from)?;
 
         if running {
+            if let Some(spinner) = starting {
+                spinner.done("This worktree's copy is awake.");
+            }
+
             return Ok(());
         }
 
@@ -329,10 +359,7 @@ async fn ready(current: &Current) -> Result<(), String> {
             return Err("The project already runs as many task copies as it may. This worktree gets one when one frees up.".into());
         }
 
-        if !said {
-            eprintln!("Starting this worktree's copy…");
-            said = true;
-        }
+        starting.get_or_insert_with(|| Spinner::start("Starting this worktree's copy…"));
     }
 }
 
@@ -375,7 +402,8 @@ pub async fn status(as_json: bool) -> Result<(), String> {
         return Err("No repository is linked on this computer. Run `onedrop link` in one.".into());
     }
 
-    let syncing = match runner::holder() {
+    let holder = runner::holder();
+    let syncing = match &holder {
         Some((who, pid)) if who == "app" => format!("The OneDrop app (pid {pid}) keeps worktrees in sync."),
         Some((_, pid)) => format!("`onedrop daemon` (pid {pid}) keeps worktrees in sync."),
         None => "Nothing keeps worktrees in sync right now: run `onedrop daemon` or open the OneDrop app.".into(),
@@ -398,49 +426,92 @@ pub async fn status(as_json: bool) -> Result<(), String> {
             continue;
         }
 
-        println!(
-            "{} — {} ({})",
-            link.root.display(),
-            link.project_name,
-            link.organization
-        );
-
-        if tasks.is_empty() {
-            println!("  No worktrees yet. Make one with `git worktree add`.");
-        }
-
-        for task in &tasks {
-            let sync = match task.sync.state.as_deref() {
-                Some("synced") => "synced".to_string(),
-                Some("sending") => "sending".into(),
-                Some("waiting") => "changes wait while it sleeps".into(),
-                Some("offline") => "computer offline".into(),
-                Some("failed") => format!(
-                    "sync failed: {}",
-                    task.sync.error.clone().unwrap_or_default()
-                ),
-                _ => "not synced yet".into(),
-            };
-            let state = match task.state.as_str() {
-                "no_copy" => "no copy yet (made when opened)",
-                "waiting" => "waiting for a free copy",
-                other => other,
-            };
-
-            println!("  {:<28} {:<30} {}", task.title, state, sync);
-            if let Some(address) = address(link, task) {
-                println!("  {:<28} {address}", "");
-            }
-        }
+        ui::output(|| status_table(link, &tasks));
     }
 
     if as_json {
         println!("{}", json!({ "syncing": syncing, "repositories": all }));
     } else {
-        println!("\n{syncing}");
+        ui::output(|| match holder {
+            Some(_) => println!("{} {}", ui::green("✓"), ui::rich(&syncing)),
+            None => println!("{} {}", ui::yellow("!"), ui::rich(&syncing)),
+        });
     }
 
     Ok(())
+}
+
+/// One repository's worktrees, a line each: a dot for how its copy is doing, its name, that and its sync, and its
+/// address under it.
+fn status_table(link: &Link, tasks: &[WorktreeTask]) {
+    println!(
+        "{} {}  {}",
+        ui::brand(),
+        ui::bold(&link.project_name),
+        ui::dim(format!("{} · {}", link.organization, link.root.display()))
+    );
+    println!();
+
+    if tasks.is_empty() {
+        println!(
+            "  {}",
+            ui::rich("No worktrees yet. Make one with `git worktree add`.")
+        );
+        println!();
+        return;
+    }
+
+    let width = tasks
+        .iter()
+        .map(|task| task.title.chars().count())
+        .max()
+        .unwrap_or(0)
+        .clamp(12, 32);
+
+    for task in tasks {
+        let (state, state_text) = match task.state.as_str() {
+            "no_copy" => ("asleep", ui::dim("no copy yet · made when opened")),
+            "waiting" => ("waiting", ui::yellow("waiting for a free copy")),
+            "starting" => ("starting", ui::yellow("starting")),
+            "awake" => ("awake", ui::green("awake")),
+            "asleep" => ("asleep", ui::dim("asleep")),
+            "failed" => (
+                "failed",
+                ui::red(format!(
+                    "failed{}",
+                    task.error
+                        .as_deref()
+                        .map(|error| format!(": {error}"))
+                        .unwrap_or_default()
+                )),
+            ),
+            other => ("asleep", ui::dim(other)),
+        };
+        let sync = match task.sync.state.as_deref() {
+            Some("synced") => ui::green("✓ synced"),
+            Some("sending") => ui::blue("↑ sending"),
+            Some("waiting") => ui::dim("… changes wait while it sleeps"),
+            Some("offline") => ui::red("computer offline"),
+            Some("failed") => ui::red(format!(
+                "sync failed: {}",
+                task.sync.error.clone().unwrap_or_default()
+            )),
+            _ => ui::dim("not synced yet"),
+        };
+
+        println!(
+            "  {} {}  {}",
+            ui::dot(state),
+            ui::bold(ui::pad(&task.title, width)),
+            state_text,
+        );
+        println!("    {}  {sync}", " ".repeat(width));
+        if let Some(address) = address(link, task) {
+            println!("    {}  {}", " ".repeat(width), ui::link_out(&address));
+        }
+    }
+
+    println!();
 }
 
 pub async fn url() -> Result<(), String> {
@@ -454,7 +525,7 @@ pub async fn url() -> Result<(), String> {
         },
         (None, _) => current.address_or_why()?,
     };
-    println!("{address}");
+    println!("{}", ui::link_out(&address));
 
     Ok(())
 }

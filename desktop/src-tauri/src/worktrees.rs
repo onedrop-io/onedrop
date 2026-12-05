@@ -207,14 +207,15 @@ fn tempfile_in(dir: &std::path::Path) -> bool {
     ok
 }
 
-/// The `onedrop` binary bundled with the app, next to its own executable.
+/// The `onedrop` binary bundled with the app, next to its own executable. It's bundled as `onedrop-cli`: Tauri copies
+/// a sidecar into `target/<profile>/` under its own name, where `onedrop` would overwrite the command's own build.
 fn bundled_cli() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
     let name = if cfg!(windows) {
-        "onedrop.exe"
+        "onedrop-cli.exe"
     } else {
-        "onedrop"
+        "onedrop-cli"
     };
 
     [dir.join(name), dir.join("../Resources").join(name)]
