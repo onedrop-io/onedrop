@@ -46,7 +46,7 @@
             "chill synth hip hop",
             "late-night drive",
             "soft analog synths",
-            "laid-back clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "laid-back clean male Spanish rap vocal on the verses, rapped in Spanish, rhythmic spoken rap flow, not sung",
             "nerdy and fun",
             "90 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -57,7 +57,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -75,7 +77,11 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in Spanish", "laid-back flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "laid-back flow"
+                ],
                 "lines": [
                     "OneDrop en mi escritorio, en mi máquina está,",
                     "lo corro en mi compu, con Docker por detrás.",
@@ -86,7 +92,11 @@
             {
                 "name": "Verse 2",
                 "ms": 12000,
-                "styles": ["rap vocal, in Spanish", "laid-back flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "laid-back flow"
+                ],
                 "lines": [
                     "Postgres en localhost, cinco cuatro tres dos,",
                     "psql, TablePlus, tú decides, ¡qué veloz!",
@@ -97,7 +107,7 @@
             {
                 "name": "Hook",
                 "ms": 5000,
-                "styles": ["catchy rap hook, in Spanish"],
+                "styles": ["rapped, not sung", "catchy rap hook, in Spanish"],
                 "lines": ["Córrelo en tu compu, sí, todo es tuyo."]
             },
             {

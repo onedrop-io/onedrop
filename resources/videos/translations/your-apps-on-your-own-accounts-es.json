@@ -53,7 +53,7 @@
             "bright summery hip hop",
             "bouncy bass",
             "whistled melody",
-            "playful clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "playful clean male Spanish rap vocal on the verses, rapped in Spanish, rhythmic spoken rap flow, not sung",
             "sunny and easygoing",
             "94 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -64,7 +64,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -82,7 +84,11 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in Spanish", "easy flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "easy flow"
+                ],
                 "lines": [
                     "Conecta las cuentas del equipo, una vez y ya,",
                     "las facturas te llegan a ti, y todo tuyo será.",
@@ -94,6 +100,7 @@
                 "name": "Verse 2",
                 "ms": 12000,
                 "styles": [
+                    "rapped, not sung",
                     "rap vocal, in Spanish",
                     "easy flow",
                     "a little more bounce"
@@ -108,7 +115,11 @@
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in Spanish", "whistle answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in Spanish",
+                    "whistle answers"
+                ],
                 "lines": [
                     "Tu app, tus cuentas, en vivo con un clic,",
                     "cada parte en su sitio, rapidito y chic."

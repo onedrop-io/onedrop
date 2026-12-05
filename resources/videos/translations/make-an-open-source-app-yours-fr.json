@@ -49,7 +49,7 @@
             "laid-back lo-fi hip hop",
             "warm mellow keys",
             "vinyl crackle",
-            "smooth clean male French rap vocal on the verses, rapped in French",
+            "smooth clean male French rap vocal on the verses, rapped in French, rhythmic spoken rap flow, not sung",
             "cozy",
             "86 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -61,7 +61,9 @@
             "dark",
             "heavy bass",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -79,7 +81,11 @@
             {
                 "name": "Verse 1",
                 "ms": 13000,
-                "styles": ["rap vocal, in French", "smooth flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "smooth flow"
+                ],
                 "lines": [
                     "Une appli sur GitHub, ouverte et gratuite,",
                     "tape le nom du proprio, choisis-la tout de suite.",
@@ -90,7 +96,11 @@
             {
                 "name": "Verse 2",
                 "ms": 14000,
-                "styles": ["rap vocal, in French", "smooth flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "smooth flow"
+                ],
                 "lines": [
                     "Appelle-la Nana's Kitchen, des couleurs bien chaudes,",
                     "un bouton pour imprimer chaque recette, à la mode.",
@@ -101,7 +111,11 @@
             {
                 "name": "Hook",
                 "ms": 13000,
-                "styles": ["catchy rap hook, in French", "warm"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in French",
+                    "warm"
+                ],
                 "lines": [
                     "Héberge-la où tu veux, Vercel est sur la liste,",
                     "appuie sur Publish, c'est en ligne, sur la piste.",

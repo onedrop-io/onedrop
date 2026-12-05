@@ -51,7 +51,7 @@
             "sunny bouncy beat",
             "acoustic guitar riff",
             "hand claps",
-            "friendly clean male French rap vocal on the verses, rapped in French",
+            "friendly clean male French rap vocal on the verses, rapped in French, rhythmic spoken rap flow, not sung",
             "feel-good",
             "92 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -63,7 +63,9 @@
             "dark",
             "heavy bass",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -81,7 +83,11 @@
             {
                 "name": "Verse 1",
                 "ms": 14000,
-                "styles": ["rap vocal, in French", "relaxed flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "relaxed flow"
+                ],
                 "lines": [
                     "Tu paies déjà l'IA, alors fais-la bosser,",
                     "branche ton abonnement, c'est vite réglé.",
@@ -92,7 +98,11 @@
             {
                 "name": "Verse 2",
                 "ms": 14000,
-                "styles": ["rap vocal, in French", "a little more energy"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "a little more energy"
+                ],
                 "lines": [
                     "Elle planifie, elle construit, elle vérifie son taf,",
                     "regarde l'appli se monter, pas de code, pas de gaffe.",
@@ -103,7 +113,11 @@
             {
                 "name": "Hook",
                 "ms": 13000,
-                "styles": ["catchy rap hook, in French", "claps up front"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in French",
+                    "claps up front"
+                ],
                 "lines": [
                     "Clique sur Publish, prends le lien, envoie-le à la bande,",
                     "chacun ramène un plat, plus personne ne demande.",

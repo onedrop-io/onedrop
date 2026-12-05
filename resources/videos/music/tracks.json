@@ -282,12 +282,19 @@
             "bright summery hip hop",
             "bouncy bass",
             "whistled melody",
-            "playful clean male rap vocal on the verses",
+            "playful clean male rap vocal on the verses, rhythmic spoken rap flow, not sung",
             "sunny and easygoing",
             "94 bpm",
             "a sweet female singer for the opening call and the closing tag"
         ],
-        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses"
+        ],
         "sections": [
             {
                 "name": "Intro",
@@ -302,7 +309,7 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal", "easy flow"],
+                "styles": ["rapped, not sung", "rap vocal", "easy flow"],
                 "lines": [
                     "Connect your team's accounts, do it once, that's all,",
                     "the bills come to you, and you own it all.",
@@ -313,7 +320,12 @@
             {
                 "name": "Verse 2",
                 "ms": 12000,
-                "styles": ["rap vocal", "easy flow", "a little more bounce"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal",
+                    "easy flow",
+                    "a little more bounce"
+                ],
                 "lines": [
                     "Hit Publish, that's it, no checklist, no stress,",
                     "every part finds a home, it sorts out the rest.",
@@ -324,7 +336,11 @@
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook", "whistle answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook",
+                    "whistle answers"
+                ],
                 "lines": [
                     "Your app, your accounts, live in one click,",
                     "every part in its place, and it's up real quick."
@@ -518,10 +534,10 @@
                     "relaxed flow"
                 ],
                 "lines": [
-                    "Out on the field when the idea hits,",
-                    "no laptop around? Your phone is it.",
-                    "Type what you want with your thumbs on the glass,",
-                    "Saturday soccer, sign up fast."
+                    "Idea hits and you're nowhere near a desk,",
+                    "pull out your phone, OneDrop does the rest.",
+                    "Type it out plain, or just talk to the mic,",
+                    "hit send, and it builds what you like."
                 ]
             },
             {
@@ -533,10 +549,10 @@
                     "a little more energy"
                 ],
                 "lines": [
-                    "It thinks, it builds, it tests what it made,",
-                    "right there in the chat while you sit in the shade.",
-                    "Tap on Preview, the app's in your hand,",
-                    "teams split even, just like you planned."
+                    "It plans, it builds, it checks what it made,",
+                    "live in the Chat tab, every step played.",
+                    "Tap on Preview, your app's in your hand,",
+                    "want a change? Just ask, it's all on demand."
                 ]
             },
             {
@@ -548,10 +564,10 @@
                     "snaps up front"
                 ],
                 "lines": [
-                    "Tap publish, get a link, send it to the team,",
-                    "everybody's in, it's as easy as it seems.",
-                    "One phone, one app, no desk in sight,",
-                    "got another idea? Do it tonight."
+                    "Tap Publish, get a link, send it to the crew,",
+                    "it opens on any phone, they can use it too.",
+                    "No laptop, no setup, nothing to install,",
+                    "build it from your phone, that's all."
                 ]
             },
             {

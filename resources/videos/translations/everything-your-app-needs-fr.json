@@ -56,7 +56,7 @@
             "punchy bouncy bass",
             "plucky synth riff",
             "finger snaps",
-            "playful clean male French rap vocal on the verses, rapped in French",
+            "playful clean male French rap vocal on the verses, rapped in French, rhythmic spoken rap flow, not sung",
             "confident and fun",
             "96 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -67,7 +67,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -85,7 +87,11 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in French", "easy flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "easy flow"
+                ],
                 "lines": [
                     "Ta boutique à son nom, le cadenas sur la porte,",
                     "vois qui passe chez toi, et le monde qu'il t'apporte.",
@@ -97,6 +103,7 @@
                 "name": "Verse 2",
                 "ms": 12000,
                 "styles": [
+                    "rapped, not sung",
                     "rap vocal, in French",
                     "easy flow",
                     "a little more bounce"
@@ -111,7 +118,11 @@
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in French", "synth answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in French",
+                    "synth answers"
+                ],
                 "lines": [
                     "Tout ce qu'il faut à ton appli, c'est déjà dedans,",
                     "ouvre les Tools, que la fête commence, c'est le moment."

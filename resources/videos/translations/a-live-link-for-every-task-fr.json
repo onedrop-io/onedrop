@@ -49,7 +49,7 @@
             "upbeat modern boom bap",
             "crisp drums",
             "funky bass line",
-            "confident clean male French rap vocal on the verses, rapped in French",
+            "confident clean male French rap vocal on the verses, rapped in French, rhythmic spoken rap flow, not sung",
             "teamwork energy",
             "96 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -60,7 +60,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -78,7 +80,11 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in French", "quick confident flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "quick confident flow"
+                ],
                 "lines": [
                     "Trois trucs à faire ? Lance les trois d'un coup,",
                     "le mode sombre, les couleurs, un bug qui se dénoue.",
@@ -89,7 +95,11 @@
             {
                 "name": "Verse 2",
                 "ms": 12000,
-                "styles": ["rap vocal, in French", "quick confident flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "quick confident flow"
+                ],
                 "lines": [
                     "Côte à côte, personne ne se marche dessus,",
                     "envoie le lien à l'équipe, tout est vu, tout est su.",
@@ -100,7 +110,7 @@
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in French"],
+                "styles": ["rapped, not sung", "catchy rap hook, in French"],
                 "lines": [
                     "Un lien en direct pour chaque tâche, chaque fix,",
                     "ça tourne même l'ordi fermé, c'est ça le kif."

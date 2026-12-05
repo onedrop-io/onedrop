@@ -5,6 +5,20 @@ description: 'How the recipe videos are recorded from the real app and put toget
 
 The videos on the [Recipes page](https://onedrop.io/recipes) are recordings of the real app, never mockups. When the app changes, record them again; nothing is redrawn by hand.
 
+## Rules for every video
+
+The general method, and the script that checks a track, are in the `phishy-marketing-videos` skill (`.ai/skills/phishy-marketing-videos`). These are OneDrop's own rules on top of it:
+
+- **The real app, never mockups.** Every scene is recorded from a scenario. When the app changes, record it again.
+- **One idea per video**, told in 3–6 scenes. Captions name a benefit.
+- **The song is light rap.** A female voice sings "One Drop!" under the title card and the "One Drop, One Drop, ooh, One Drop" tag under the end card, both in English, the same in every video and language. A male voice raps the verses.
+- **The lyrics sing OneDrop's features, not the demo app.** Sing what you click and what you get: the Chat tab, Preview, Publish, the link. Leave out the stand-in app's name and data ("a potluck sign-up", "Saturday soccer").
+- **A track is kept only when it passes the check.** The intro's separated vocals say "drop". The verses' vocals hold steady notes less than 20% of the time: rap, not singing. Make up to five takes. If none pass, keep the published track and say so.
+- **OneDrop on a phone is recorded at a phone's size** (`scene(..., 'mobile')`), with taps instead of a cursor.
+- **Each poster is designed** in `Thumbnail.tsx`: a headline and crops of the recording, with the middle clear for the play button.
+- **Every recipe's video is also in French and Spanish.** Only its words and verses change, and each language's track is checked on its own.
+- **Never commit a video.** Publish it, and commit `resources/videos/published.json`.
+
 ## How a video is made
 
 1. **A browser test walks through the app**, loaded from a [scenario](/development/scenarios). It lives in `tests/Browser/Videos`, one file per video, and its comment holds the storyboard: who it's for, the one idea, and each scene's caption.
@@ -20,7 +34,7 @@ The videos on the [Recipes page](https://onedrop.io/recipes) are recordings of t
 
 ## Music
 
-Every video has its own track, `resources/videos/music/<video name>.mp3`: light rap made with ElevenLabs Music from the styles and lyrics in `resources/videos/music/tracks.json`, timed in sections to the video (a sung "One Drop!" under the title card, verses under the scenes, and the sung "One Drop" tag under the end card: copy the `Intro` and `Tag` sections from another track so every video opens and ends the same). For a new video, add its entry there with the sections' lengths adding up to the video's (render it once to see), then run `composer videos:music <name>` (it needs `ELEVENLABS_API_KEY`, on a paid plan: the Music API isn't on the free one) and render again. The tracks need no credit. `$film->music = '<file>.mp3'` picks another file from that folder.
+Every video has its own track, `resources/videos/music/<video name>.mp3`: light rap made with ElevenLabs Music from the styles and lyrics in `resources/videos/music/tracks.json`, timed in sections to the video (a sung "One Drop!" under the title card, verses under the scenes, and the sung "One Drop" tag under the end card: copy the `Intro` and `Tag` sections from another track so every video opens and ends the same). For a new video, add its entry there with the sections' lengths adding up to the video's (render it once to see), then run `composer videos:music <name>` (it needs `ELEVENLABS_API_KEY`, on a paid plan: the Music API isn't on the free one), check the take (`python .ai/skills/phishy-marketing-videos/scripts/check-track.py resources/videos/music/<name>.mp3 --intro-words drop --max-held 0.2`, in a venv with `demucs librosa openai-whisper`), and render again. The tracks need no credit. `$film->music = '<file>.mp3'` picks another file from that folder.
 
 ## In another language
 
