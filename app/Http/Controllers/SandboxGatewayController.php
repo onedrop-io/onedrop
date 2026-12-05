@@ -384,8 +384,12 @@ class SandboxGatewayController extends Controller
         $pass = $request->cookie(Gateway::COOKIE);
         $user = ($userId = $gateway->userFromPass(is_string($pass) ? $pass : null, $target)) ? User::find($userId) : null;
 
+        // Someone opening the address the onedrop command gave them, or whose pass ran out: through OneDrop (signing in
+        // if need be) and back to the page they asked for, never a page saying to open it from the app.
         if (! $user) {
-            return $this->loginRequired($target, $pass ? 'expired' : 'no-cookie', $task->project);
+            return redirect()->away(self::appUrl(route('projects.gateway.open', [
+                $task->project, Gateway::WORKTREE, 'task' => $task->id, 'path' => self::safePath((string) $request->header('X-Forwarded-Uri', '/')),
+            ], false)));
         }
 
         if ($user->needsTwoFactorSetup()) {

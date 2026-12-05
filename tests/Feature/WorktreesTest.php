@@ -419,7 +419,10 @@ describe('a worktree\'s address', function () {
         expect($host)->toBe("wt-{$task->id}-fix-shares.onedrop.example.com")
             ->and($this->gateway->parse($host))->toBe(['kind' => 'wt', 'sandbox_id' => 0, 'task_id' => $task->id]);
 
-        ($this->authorize)($host)->assertUnauthorized();
+        // Opened from the address the onedrop command gave, without a pass: through OneDrop (signing in if need be),
+        // back to the same page.
+        $this->withHeaders(['X-Forwarded-Host' => $host, 'X-Forwarded-Uri' => '/reports?week=2'])->get(route('sandbox-gateway.authorize'))
+            ->assertRedirect(rtrim(config('app.url'), '/').route('projects.gateway.open', [$this->project, 'wt', 'task' => $task->id, 'path' => '/reports?week=2'], false));
 
         // Opened from OneDrop: a hand-off for the task, which the address trades for its own cookie.
         $this->actingAs($this->owner)->get(route('projects.gateway.open', [$this->project, 'wt', 'task' => $task->id]))
