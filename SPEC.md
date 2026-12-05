@@ -1054,6 +1054,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be able to open Recipes from the marketing pages' top bar and footer (`/recipes`).
 - Visitor should see each recipe as a card with its picture, its name, who it's for (Beginner and up), about how long it takes, and one sentence on what they'll end up with.
 - Visitor should be able to open a recipe (`/recipes/<name>`) and see its video (with playback controls, its picture shown until it plays), a short description, what they need, and its steps, each with what they'll see.
+- Visitor on a phone or tablet should see the recipe's video fill the screen when they play it (sideways where the browser allows), and keep playing in the page when they leave full screen.
 - Logged-out visitor should be able to start the recipe from its page by signing up; logged-in user should go to their dashboard instead.
 - Visitor should get a not-found page for a recipe that doesn't exist.
 - A recipe's link preview (Slack, iMessage…) should show its picture, name and sentence.

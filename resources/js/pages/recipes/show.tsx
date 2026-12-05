@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
+import type { SyntheticEvent } from 'react';
 import {
     RecipeChips,
     RecipePicture,
@@ -11,6 +12,46 @@ import { SiteFooter } from '@/components/home/site-footer';
 import { SiteHeader } from '@/components/home/site-header';
 import { dashboard, register } from '@/routes';
 import { index as recipes, show } from '@/routes/recipes';
+
+/**
+ * On a phone or tablet, a recipe video fills the screen when it starts playing,
+ * turned sideways where the browser allows it (RECIPE-001). Leaving full screen
+ * keeps it playing in the page; computers play it in the page.
+ */
+function fillPhoneScreen(event: SyntheticEvent<HTMLVideoElement>): void {
+    const video = event.currentTarget as HTMLVideoElement & {
+        webkitEnterFullscreen?: () => void;
+        webkitDisplayingFullscreen?: boolean;
+    };
+
+    if (
+        !window.matchMedia('(pointer: coarse)').matches ||
+        document.fullscreenElement ||
+        video.webkitDisplayingFullscreen
+    ) {
+        return;
+    }
+
+    if (typeof video.requestFullscreen === 'function') {
+        video
+            .requestFullscreen()
+            .then(() =>
+                (
+                    screen.orientation as ScreenOrientation & {
+                        lock?: (orientation: string) => Promise<void>;
+                    }
+                )
+                    .lock?.('landscape')
+                    .catch(() => {}),
+            )
+            .catch(() => {});
+
+        return;
+    }
+
+    // iPhone Safari has no full screen for elements, only its own video player.
+    video.webkitEnterFullscreen?.();
+}
 
 /** One recipe (RECIPE-001): its video, what you need, its steps, and a button to start. */
 export default function RecipePage({
@@ -78,6 +119,7 @@ export default function RecipePage({
                                         controls
                                         playsInline
                                         preload="metadata"
+                                        onPlay={fillPhoneScreen}
                                         className="aspect-video w-full rounded-2xl bg-black shadow-[0_40px_120px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
                                         data-test="recipe-video"
                                     />
