@@ -21,6 +21,7 @@ use App\Sandbox\Providers\RoutingSandboxProvider;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use App\Sandbox\SandboxTools;
 use App\Sandbox\SandboxUpdater;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Bus;
@@ -39,6 +40,16 @@ beforeEach(function () {
         'preview_url' => 'http://127.0.0.1:32800',
     ]);
 });
+
+/**
+ * The commands that started the sandbox's tunnel (not the check of its tool files).
+ *
+ * @return list<array{command: list<string>, env: array<string, string>}>
+ */
+function tunnelRuns(): array
+{
+    return array_values(array_filter(test()->provider->executed, fn (array $run) => $run['command'][0] === SandboxTools::PATH.'/tunnel'));
+}
 
 /**
  * A call to the desktop app's API, with this computer's token.
@@ -62,9 +73,9 @@ test('the desktop app gets a ticket to forward a sandbox port, signed with the s
     expect(DesktopTunnel::verify(DesktopTunnel::key($this->sandbox), $ticket))
         ->toMatchArray(['p' => 'forward', 'port' => 5432, 'u' => $this->owner->id])
         ->and($response->json('url'))->toBe('ws://127.0.0.1:32800/__onedrop/tunnel?ticket='.$ticket)
-        ->and($this->provider->executed)->toHaveCount(1)
-        ->and($this->provider->executed[0]['command'])->toBe(['/opt/onedrop/tunnel', 'ensure'])
-        ->and($this->provider->executed[0]['env'])->toBe(['ONEDROP_TUNNEL_KEY' => DesktopTunnel::key($this->sandbox)]);
+        ->and(tunnelRuns())->toHaveCount(1)
+        ->and(tunnelRuns()[0]['command'])->toBe(['/opt/onedrop/tunnel', 'ensure'])
+        ->and(tunnelRuns()[0]['env'])->toBe(['ONEDROP_TUNNEL_KEY' => DesktopTunnel::key($this->sandbox)]);
 })->group('DESK-007');
 
 test('the tunnel goes through the preview gateway address when there is one', function () {
@@ -94,8 +105,27 @@ test('the tunnel is started once, then trusted for a while', function () {
     desktopApi('POST', route('api.desktop.tunnel.store', $this->project), ['purpose' => 'forward', 'port' => 5432])->assertOk();
     desktopApi('POST', route('api.desktop.tunnel.store', $this->project), ['purpose' => 'forward', 'port' => 3306])->assertOk();
 
-    expect($this->provider->executed)->toHaveCount(1);
+    expect(tunnelRuns())->toHaveCount(1);
 })->group('DESK-007');
+
+test('a sandbox from an older image gets the tunnel\'s files before the tunnel starts', function () {
+    desktopApi('POST', route('api.desktop.tunnel.store', $this->project), ['purpose' => 'forward', 'port' => 5432])->assertOk();
+
+    expect($this->provider->installed)->toHaveCount(1)
+        ->and($this->provider->installed[0]['files'])->toEqualCanonicalizing(DesktopTunnel::FILES)
+        ->and(collect($this->provider->executed)->pluck('command')->last())->toBe(['/opt/onedrop/tunnel', 'ensure']);
+})->group('DESK-007', 'WT-003');
+
+test('a sandbox with current tools gets nothing copied in', function () {
+    $this->provider->execUsing = fn (array $command, array $env) => isset($env['ONEDROP_TOOL_PATHS'])
+        ? new ExecResult(0, collect(app(SandboxTools::class)->expected())->map(fn ($hash, $path) => "{$hash}  {$path}")->implode("\n"))
+        : new ExecResult(0, '');
+
+    desktopApi('POST', route('api.desktop.tunnel.store', $this->project), ['purpose' => 'forward', 'port' => 5432])->assertOk();
+
+    expect($this->provider->installed)->toBe([])
+        ->and(tunnelRuns())->toHaveCount(1);
+})->group('DESK-007', 'WT-003');
 
 test('only people who can change the project get tickets, and not for the tunnel itself or a stopped sandbox', function () {
     $stranger = User::factory()->has(AgentConnection::factory())->create();
@@ -114,7 +144,9 @@ test('only people who can change the project get tickets, and not for the tunnel
 })->group('DESK-007');
 
 test('a tunnel that will not start says so', function () {
-    $this->provider->execUsing = fn () => new ExecResult(127, '', 'not found');
+    $this->provider->execUsing = fn (array $command) => $command[0] === SandboxTools::PATH.'/tunnel'
+        ? new ExecResult(127, '', 'not found')
+        : new ExecResult(0, '');
 
     desktopApi('POST', route('api.desktop.tunnel.store', $this->project), ['purpose' => 'forward', 'port' => 5432])
         ->assertServiceUnavailable()

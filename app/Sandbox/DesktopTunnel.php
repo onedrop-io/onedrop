@@ -24,7 +24,14 @@ class DesktopTunnel
 
     protected const SCRIPT = SandboxTools::PATH.'/tunnel';
 
-    public function __construct(protected SandboxProvider $provider, protected Gateway $gateway) {}
+    /**
+     * The tunnel and what its channels run (WT-003): copied into a sandbox made from an older image before the tunnel
+     * starts, so a worktree's copy can be synced and run commands in without waiting for a new image. The `tunnel`
+     * script replaces a tunnel started from older files.
+     */
+    public const FILES = ['tunnel', 'tunnel.mjs', 'sync.mjs', 'exec.mjs', 'pty-exec.py', 'app-logs'];
+
+    public function __construct(protected SandboxProvider $provider, protected Gateway $gateway, protected SandboxTools $tools) {}
 
     /**
      * The sandbox's tunnel key: derived from the app key, so it's never stored, and new for each sandbox it moves to.
@@ -126,6 +133,10 @@ class DesktopTunnel
 
         if (Cache::has($cacheKey)) {
             return;
+        }
+
+        if ($this->tools->available() && ! $this->tools->ensure($this->provider, $sandbox->external_id, self::FILES)) {
+            throw new SandboxException(__("Couldn't start the sandbox's tunnel. Its image may be too old; it updates once the project sits unused."));
         }
 
         $result = $this->provider->exec($sandbox->external_id, [self::SCRIPT, 'ensure'], ['ONEDROP_TUNNEL_KEY' => self::key($sandbox)]);
