@@ -53,7 +53,7 @@
             "bright summery hip hop",
             "bouncy bass",
             "whistled melody",
-            "playful clean male French rap vocal on the verses, rapped in French",
+            "playful clean male French rap vocal on the verses, rapped in French, rhythmic spoken rap flow, not sung",
             "sunny and easygoing",
             "94 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -64,7 +64,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -82,18 +84,23 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in French", "easy flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "easy flow"
+                ],
                 "lines": [
                     "Connecte les comptes de l'équipe, une fois, c'est réglé,",
                     "les factures arrivent chez toi, tout est à toi, c'est carré.",
-                    "Une appli pour les toutous, elle a plusieurs morceaux,",
-                    "les réservations, les photos, les rappels, tout est beau."
+                    "Une appli en plusieurs morceaux, une base ou deux,",
+                    "des fichiers, des tâches de fond, OneDrop gère tout ça au mieux."
                 ]
             },
             {
                 "name": "Verse 2",
                 "ms": 12000,
                 "styles": [
+                    "rapped, not sung",
                     "rap vocal, in French",
                     "easy flow",
                     "a little more bounce"
@@ -101,14 +108,18 @@
                 "lines": [
                     "Clique sur Publish, c'est tout, pas de liste, pas de stress,",
                     "chaque pièce trouve sa maison, le reste suit, quelle adresse.",
-                    "La base de données, les photos, les rappels aussi,",
+                    "La base de données, le stockage, les tâches aussi,",
                     "tout est branché ensemble, ça n'attend plus que toi, ici."
                 ]
             },
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in French", "whistle answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in French",
+                    "whistle answers"
+                ],
                 "lines": [
                     "Ton appli, tes comptes, en ligne en un clic,",
                     "chaque pièce à sa place, et ça part, c'est magique."

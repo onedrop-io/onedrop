@@ -5,7 +5,7 @@
             "sunny bouncy beat",
             "acoustic guitar riff",
             "hand claps",
-            "friendly clean male rap vocal on the verses",
+            "friendly clean male rap vocal on the verses, rhythmic spoken rap flow, not sung",
             "feel-good",
             "92 bpm",
             "a sweet female singer for the opening call and the closing tag"
@@ -15,7 +15,9 @@
             "aggressive",
             "dark",
             "heavy bass",
-            "autotune"
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -31,18 +33,22 @@
             {
                 "name": "Verse 1",
                 "ms": 14000,
-                "styles": ["rap vocal", "relaxed flow"],
+                "styles": ["rapped, not sung", "rap vocal", "relaxed flow"],
                 "lines": [
                     "You pay for the AI, so put it to work,",
                     "plug in your plan, now that's a nice perk.",
                     "Say what you want in a sentence or two,",
-                    "a potluck sign-up? Yeah, that'll do."
+                    "plain words in the chat, that's all you do."
                 ]
             },
             {
                 "name": "Verse 2",
                 "ms": 14000,
-                "styles": ["rap vocal", "a little more energy"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal",
+                    "a little more energy"
+                ],
                 "lines": [
                     "It plans it, it builds it, it checks what it made,",
                     "watch it come together, no code to trade.",
@@ -53,10 +59,14 @@
             {
                 "name": "Hook",
                 "ms": 13000,
-                "styles": ["catchy rap hook", "claps up front"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook",
+                    "claps up front"
+                ],
                 "lines": [
                     "Hit publish, get a link, send it to the crew,",
-                    "everybody's bringing something, now they all know who.",
+                    "it opens on their phones, and it works for them too.",
                     "One idea, one app, done in ten,",
                     "got another idea? Do it again."
                 ]
@@ -79,7 +89,7 @@
             "laid-back lo-fi hip hop",
             "warm mellow keys",
             "vinyl crackle",
-            "smooth clean male rap vocal on the verses",
+            "smooth clean male rap vocal on the verses, rhythmic spoken rap flow, not sung",
             "cozy",
             "86 bpm",
             "a sweet female singer for the opening call and the closing tag"
@@ -89,7 +99,9 @@
             "aggressive",
             "dark",
             "heavy bass",
-            "autotune"
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -105,7 +117,7 @@
             {
                 "name": "Verse 1",
                 "ms": 13000,
-                "styles": ["rap vocal", "smooth flow"],
+                "styles": ["rapped, not sung", "rap vocal", "smooth flow"],
                 "lines": [
                     "Found an app on GitHub, open and free,",
                     "type the owner's name, pick it, that's the key.",
@@ -116,10 +128,10 @@
             {
                 "name": "Verse 2",
                 "ms": 14000,
-                "styles": ["rap vocal", "smooth flow"],
+                "styles": ["rapped, not sung", "rap vocal", "smooth flow"],
                 "lines": [
-                    "Call it Nana's Kitchen, warm colors on the page,",
-                    "a print button on each recipe, put it on the stage.",
+                    "Tell it what to change, in your own words,",
+                    "a new name, new colors, new buttons, new features.",
                     "The AI reads it, edits, builds it right,",
                     "check it in the preview, yeah, it looks tight."
                 ]
@@ -127,7 +139,7 @@
             {
                 "name": "Hook",
                 "ms": 13000,
-                "styles": ["catchy rap hook", "warm"],
+                "styles": ["rapped, not sung", "catchy rap hook", "warm"],
                 "lines": [
                     "Host it where you like, Vercel's on the list,",
                     "hit publish and it's live, that's the gist.",
@@ -313,8 +325,8 @@
                 "lines": [
                     "Connect your team's accounts, do it once, that's all,",
                     "the bills come to you, and you own it all.",
-                    "A booking app for pups, it's got a few parts,",
-                    "the bookings, the photos, the reminder alerts."
+                    "Got an app with some parts, a database or two,",
+                    "files and background jobs, OneDrop sees them through."
                 ]
             },
             {
@@ -329,7 +341,7 @@
                 "lines": [
                     "Hit Publish, that's it, no checklist, no stress,",
                     "every part finds a home, it sorts out the rest.",
-                    "The database, the photos, the reminders too,",
+                    "The database, the storage, the scheduled jobs too,",
                     "all hooked up together, and waiting on you."
                 ]
             },
@@ -364,12 +376,19 @@
             "laid-back sunny hip hop",
             "warm bass",
             "bright guitar licks",
-            "playful clean male rap vocal on the verses",
+            "playful clean male rap vocal on the verses, rhythmic spoken rap flow, not sung",
             "relaxed and confident",
             "92 bpm",
             "a sweet female singer for the opening call and the closing tag"
         ],
-        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses"
+        ],
         "sections": [
             {
                 "name": "Intro",
@@ -384,10 +403,10 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal", "easy flow"],
+                "styles": ["rapped, not sung", "rap vocal", "easy flow"],
                 "lines": [
                     "My app's on my laptop, it's running right here,",
-                    "the desk booking's ready, the floor plan is clear.",
+                    "OneDrop Desktop's got it, the preview is clear.",
                     "No server to rent and no bill in the mail,",
                     "just a click on Publish, and we're setting sail."
                 ]
@@ -395,18 +414,27 @@
             {
                 "name": "Verse 2",
                 "ms": 12000,
-                "styles": ["rap vocal", "easy flow", "a little more bounce"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal",
+                    "easy flow",
+                    "a little more bounce"
+                ],
                 "lines": [
                     "Pick private for the team, or public for the town,",
                     "approve it in Tailscale, once, then settle down.",
                     "A link of its own, with the lock up top,",
-                    "my teammate's on her phone, and she's booking her spot."
+                    "my teammate's on her phone, and it opens on the spot."
                 ]
             },
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook", "guitar answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook",
+                    "guitar answers"
+                ],
                 "lines": [
                     "No hosting needed, baby, it runs from my place,",
                     "share it from your computer, at your own pace."
@@ -431,12 +459,19 @@
             "punchy bouncy bass",
             "plucky synth riff",
             "finger snaps",
-            "playful clean male rap vocal on the verses",
+            "playful clean male rap vocal on the verses, rhythmic spoken rap flow, not sung",
             "confident and fun",
             "96 bpm",
             "a sweet female singer for the opening call and the closing tag"
         ],
-        "avoid": ["explicit lyrics", "aggressive", "dark", "autotune"],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses"
+        ],
         "sections": [
             {
                 "name": "Intro",
@@ -451,21 +486,26 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal", "easy flow"],
+                "styles": ["rapped, not sung", "rap vocal", "easy flow"],
                 "lines": [
-                    "Got a shop on its own name, with the lock on the door,",
+                    "Your app on its own name, with the lock on the door,",
                     "see who's coming through, and then see some more.",
-                    "All the orders in a table, you can read it at a glance,",
+                    "All your data in a table, you can read it at a glance,",
                     "every customer account, you don't leave it to chance."
                 ]
             },
             {
                 "name": "Verse 2",
                 "ms": 12000,
-                "styles": ["rap vocal", "easy flow", "a little more bounce"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal",
+                    "easy flow",
+                    "a little more bounce"
+                ],
                 "lines": [
-                    "Flip a feature on, now the quiz is live,",
-                    "all the photos in a folder, watch the business thrive.",
+                    "Flip a feature on, and it's live right away,",
+                    "all your files in a folder, uploaded to stay.",
                     "No extra sign-ups and no keys to keep,",
                     "it's all right there, and it's all in one sweep."
                 ]
@@ -473,7 +513,11 @@
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook", "synth answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook",
+                    "synth answers"
+                ],
                 "lines": [
                     "Everything your app needs, it's already in,",
                     "open up the Tools, let the good times begin."

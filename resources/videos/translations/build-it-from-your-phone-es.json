@@ -1,0 +1,144 @@
+{
+    "from": "build-it-from-your-phone",
+    "title": "Créala desde tu teléfono",
+    "tagline": "sin portátil",
+    "audience": "para principiantes",
+    "texts": {
+        "sent": "¡Fútbol el sábado! Toca «Me apunto» para armar los equipos:",
+        "reply": "¡Dentro! Ponme en el Azul 💙"
+    },
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "¿Una idea? Tu teléfono basta.",
+            "step": "Describir"
+        },
+        {
+            "caption": "Mira cómo se construye, ahí mismo",
+            "step": "Construir"
+        },
+        {
+            "caption": "Pruébala con un toque",
+            "step": "Probar"
+        },
+        {
+            "caption": "Publícala desde el bolsillo",
+            "step": "Publicar"
+        },
+        {
+            "caption": "Manda el enlace al grupo",
+            "step": "Compartir"
+        }
+    ],
+    "poster": {
+        "lines": ["Tu teléfono.", "Tu app."],
+        "split": 1,
+        "sub": "Descríbela, mira cómo se crea y publícala, todo en tu teléfono.",
+        "words": {
+            "live": "En línea con un toque",
+            "publish": "Publish"
+        }
+    },
+    "track": {
+        "styles": [
+            "light playful hip hop",
+            "boom bap drums",
+            "sunny bouncy beat",
+            "plucky synth riff",
+            "finger snaps",
+            "friendly clean male Spanish rapper on the verses and hook, rapped in Spanish, rhythmic spoken rap flow, not sung",
+            "feel-good",
+            "94 bpm",
+            "a sweet female singer only for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses",
+            "pop ballad",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 14000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow, in Spanish",
+                    "relaxed flow"
+                ],
+                "lines": [
+                    "Te llega la idea y no hay escritorio,",
+                    "saca el teléfono, OneDrop hace el resto, notorio.",
+                    "Escríbelo simple o díselo al micro,",
+                    "dale a enviar y lo construye, qué rico."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 14000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow, in Spanish",
+                    "a little more energy"
+                ],
+                "lines": [
+                    "Lo planea, lo construye, revisa lo que hizo,",
+                    "todo en el chat, paso a paso, preciso.",
+                    "Toca Preview, tu app está en tu mano,",
+                    "¿quieres un cambio? Pídelo, hermano."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": [
+                    "rapped hook, not sung",
+                    "catchy rap hook, in Spanish",
+                    "snaps up front"
+                ],
+                "lines": [
+                    "Toca Publish, sale un link, mándalo al grupo,",
+                    "se abre en cualquier teléfono, ¡qué lujo!",
+                    "Sin portátil, sin nada que instalar,",
+                    "créala desde tu teléfono, y a disfrutar."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

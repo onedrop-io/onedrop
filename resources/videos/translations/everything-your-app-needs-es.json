@@ -56,7 +56,7 @@
             "punchy bouncy bass",
             "plucky synth riff",
             "finger snaps",
-            "playful clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "playful clean male Spanish rap vocal on the verses, rapped in Spanish, rhythmic spoken rap flow, not sung",
             "confident and fun",
             "96 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -67,7 +67,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -85,11 +87,15 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in Spanish", "easy flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "easy flow"
+                ],
                 "lines": [
-                    "Tu tienda con su nombre, candado en la puerta,",
+                    "Tu app con su nombre, candado en la puerta,",
                     "mira quién te visita, la lista siempre abierta.",
-                    "Los pedidos en una tabla, se leen al instante,",
+                    "Tus datos en una tabla, se leen al instante,",
                     "cada cuenta de cliente, todo por delante."
                 ]
             },
@@ -97,13 +103,14 @@
                 "name": "Verse 2",
                 "ms": 12000,
                 "styles": [
+                    "rapped, not sung",
                     "rap vocal, in Spanish",
                     "easy flow",
                     "a little more bounce"
                 ],
                 "lines": [
-                    "Activa una función, el quiz ya está en vivo,",
-                    "las fotos en su carpeta, el negocio está activo.",
+                    "Activa una función, y ya está en vivo,",
+                    "tus archivos en su carpeta, todo en su archivo.",
                     "Sin registros de más, sin claves que guardar,",
                     "todo está aquí mismo, todo en un lugar."
                 ]
@@ -111,7 +118,11 @@
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in Spanish", "synth answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in Spanish",
+                    "synth answers"
+                ],
                 "lines": [
                     "Todo lo que tu app necesita ya está dentro,",
                     "abre las Tools y disfruta el momento."

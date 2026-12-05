@@ -24,40 +24,50 @@
         "poster": "recipes/build-it-from-your-phone-b16447b833.jpg",
         "card": "recipes/build-it-from-your-phone-card-a8a95ccdc9.jpg"
     },
+    "build-it-from-your-phone-es": {
+        "video": "recipes/build-it-from-your-phone-es-f1041a4d79.mp4",
+        "poster": "recipes/build-it-from-your-phone-es-bbc036c68c.jpg",
+        "card": "recipes/build-it-from-your-phone-es-card-c405a56698.jpg"
+    },
+    "build-it-from-your-phone-fr": {
+        "video": "recipes/build-it-from-your-phone-fr-12384aea45.mp4",
+        "poster": "recipes/build-it-from-your-phone-fr-60e9600d8b.jpg",
+        "card": "recipes/build-it-from-your-phone-fr-card-18b5367e85.jpg"
+    },
     "everything-your-app-needs": {
-        "video": "recipes/everything-your-app-needs-e3eb406ef4.mp4",
-        "poster": "recipes/everything-your-app-needs-d558322b82.jpg",
-        "card": "recipes/everything-your-app-needs-card-ec7a1d9461.jpg"
+        "video": "recipes/everything-your-app-needs-ec1c74ff95.mp4",
+        "poster": "recipes/everything-your-app-needs-3201973d88.jpg",
+        "card": "recipes/everything-your-app-needs-card-7c92965cb9.jpg"
     },
     "everything-your-app-needs-es": {
-        "video": "recipes/everything-your-app-needs-es-2609a6621c.mp4",
-        "poster": "recipes/everything-your-app-needs-es-08eec96788.jpg",
-        "card": "recipes/everything-your-app-needs-es-card-291b89f99c.jpg"
+        "video": "recipes/everything-your-app-needs-es-495f0b6a79.mp4",
+        "poster": "recipes/everything-your-app-needs-es-0787c3a23e.jpg",
+        "card": "recipes/everything-your-app-needs-es-card-6495bde00e.jpg"
     },
     "everything-your-app-needs-fr": {
-        "video": "recipes/everything-your-app-needs-fr-097f18ab06.mp4",
-        "poster": "recipes/everything-your-app-needs-fr-60136fbd2c.jpg",
-        "card": "recipes/everything-your-app-needs-fr-card-790e3acaea.jpg"
+        "video": "recipes/everything-your-app-needs-fr-c7434eef10.mp4",
+        "poster": "recipes/everything-your-app-needs-fr-4a8a175b19.jpg",
+        "card": "recipes/everything-your-app-needs-fr-card-cd1f79a442.jpg"
     },
     "first-app-with-your-ai": {
-        "video": "recipes/first-app-with-your-ai-965af4e36d.mp4",
-        "poster": "recipes/first-app-with-your-ai-aca33eaf46.jpg",
-        "card": "recipes/first-app-with-your-ai-card-1ca8eb28e6.jpg"
+        "video": "recipes/first-app-with-your-ai-aa8f0b319e.mp4",
+        "poster": "recipes/first-app-with-your-ai-121e6e81e3.jpg",
+        "card": "recipes/first-app-with-your-ai-card-48eb23bc01.jpg"
     },
     "first-app-with-your-ai-es": {
-        "video": "recipes/first-app-with-your-ai-es-cfa8d9a11a.mp4",
+        "video": "recipes/first-app-with-your-ai-es-db5e7b040e.mp4",
         "poster": "recipes/first-app-with-your-ai-es-73580ed9b9.jpg",
-        "card": "recipes/first-app-with-your-ai-es-card-d33c40cbd0.jpg"
+        "card": "recipes/first-app-with-your-ai-es-card-b7cdee4412.jpg"
     },
     "first-app-with-your-ai-fr": {
-        "video": "recipes/first-app-with-your-ai-fr-32d17fd8b3.mp4",
+        "video": "recipes/first-app-with-your-ai-fr-708c2ec290.mp4",
         "poster": "recipes/first-app-with-your-ai-fr-7dcb74db3d.jpg",
-        "card": "recipes/first-app-with-your-ai-fr-card-3892c4205e.jpg"
+        "card": "recipes/first-app-with-your-ai-fr-card-266aceb7c5.jpg"
     },
     "make-an-open-source-app-yours": {
-        "video": "recipes/make-an-open-source-app-yours-55d49c1e5e.mp4",
+        "video": "recipes/make-an-open-source-app-yours-4e41676999.mp4",
         "poster": "recipes/make-an-open-source-app-yours-5c3822f880.jpg",
-        "card": "recipes/make-an-open-source-app-yours-card-79353ba51a.jpg"
+        "card": "recipes/make-an-open-source-app-yours-card-b13ba5b66f.jpg"
     },
     "make-an-open-source-app-yours-es": {
         "video": "recipes/make-an-open-source-app-yours-es-5d16d813dd.mp4",
@@ -65,7 +75,7 @@
         "card": "recipes/make-an-open-source-app-yours-es-card-1fe471af32.jpg"
     },
     "make-an-open-source-app-yours-fr": {
-        "video": "recipes/make-an-open-source-app-yours-fr-db0e9581f4.mp4",
+        "video": "recipes/make-an-open-source-app-yours-fr-1dd238aaa3.mp4",
         "poster": "recipes/make-an-open-source-app-yours-fr-18ccf20c08.jpg",
         "card": "recipes/make-an-open-source-app-yours-fr-card-a2586630f3.jpg"
     },
@@ -85,22 +95,22 @@
         "card": "recipes/run-it-on-your-computer-fr-card-f7174cf789.jpg"
     },
     "share-it-from-your-computer": {
-        "video": "recipes/share-it-from-your-computer-5e2373b4ef.mp4",
-        "poster": "recipes/share-it-from-your-computer-1f23c46735.jpg",
-        "card": "recipes/share-it-from-your-computer-card-24b095c8b4.jpg"
+        "video": "recipes/share-it-from-your-computer-67971ef4d1.mp4",
+        "poster": "recipes/share-it-from-your-computer-4e1fbaab0f.jpg",
+        "card": "recipes/share-it-from-your-computer-card-b2d316b9de.jpg"
     },
     "share-it-from-your-computer-es": {
-        "video": "recipes/share-it-from-your-computer-es-61abfb650c.mp4",
+        "video": "recipes/share-it-from-your-computer-es-edcae11d7e.mp4",
         "poster": "recipes/share-it-from-your-computer-es-975e2a421e.jpg",
-        "card": "recipes/share-it-from-your-computer-es-card-0d85e0df68.jpg"
+        "card": "recipes/share-it-from-your-computer-es-card-6670f29705.jpg"
     },
     "share-it-from-your-computer-fr": {
-        "video": "recipes/share-it-from-your-computer-fr-e8e206ab52.mp4",
+        "video": "recipes/share-it-from-your-computer-fr-b5005ca273.mp4",
         "poster": "recipes/share-it-from-your-computer-fr-1c27996142.jpg",
-        "card": "recipes/share-it-from-your-computer-fr-card-051f3be3bf.jpg"
+        "card": "recipes/share-it-from-your-computer-fr-card-a23d2be7c0.jpg"
     },
     "your-apps-on-your-own-accounts": {
-        "video": "recipes/your-apps-on-your-own-accounts-a64fa1a563.mp4",
+        "video": "recipes/your-apps-on-your-own-accounts-e79b92eb58.mp4",
         "poster": "recipes/your-apps-on-your-own-accounts-42bedcc748.jpg",
         "card": "recipes/your-apps-on-your-own-accounts-card-9c7ffb6f28.jpg"
     },
@@ -110,8 +120,8 @@
         "card": "recipes/your-apps-on-your-own-accounts-es-card-52fe4ebb4a.jpg"
     },
     "your-apps-on-your-own-accounts-fr": {
-        "video": "recipes/your-apps-on-your-own-accounts-fr-c620c79c72.mp4",
+        "video": "recipes/your-apps-on-your-own-accounts-fr-4d4f85ce81.mp4",
         "poster": "recipes/your-apps-on-your-own-accounts-fr-50d10dc8db.jpg",
-        "card": "recipes/your-apps-on-your-own-accounts-fr-card-14caed5ec9.jpg"
+        "card": "recipes/your-apps-on-your-own-accounts-fr-card-ae0494fd04.jpg"
     }
 }

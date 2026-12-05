@@ -51,7 +51,7 @@
             "sunny bouncy beat",
             "acoustic guitar riff",
             "hand claps",
-            "friendly clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "friendly clean male Spanish rap vocal on the verses, rapped in Spanish, rhythmic spoken rap flow, not sung",
             "feel-good",
             "92 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -63,7 +63,9 @@
             "dark",
             "heavy bass",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -81,18 +83,26 @@
             {
                 "name": "Verse 1",
                 "ms": 14000,
-                "styles": ["rap vocal, in Spanish", "relaxed flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "relaxed flow"
+                ],
                 "lines": [
                     "Ya pagas la IA, pues ponla a trabajar,",
                     "conecta tu plan, ¡qué fácil de usar!",
                     "Di lo que quieres en una frase, sin más,",
-                    "¿una lista pa' la comida? Pídela y verás."
+                    "palabras sencillas en el chat, y verás."
                 ]
             },
             {
                 "name": "Verse 2",
                 "ms": 14000,
-                "styles": ["rap vocal, in Spanish", "a little more energy"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "a little more energy"
+                ],
                 "lines": [
                     "Lo planea, lo construye, revisa lo que hizo,",
                     "lo ves armarse solo, sin código, sin hechizo.",
@@ -103,10 +113,14 @@
             {
                 "name": "Hook",
                 "ms": 13000,
-                "styles": ["catchy rap hook, in Spanish", "claps up front"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in Spanish",
+                    "claps up front"
+                ],
                 "lines": [
                     "Dale a Publish, sale un link, mándalo al grupo,",
-                    "todos traen algo y saben quién trae qué, ¡qué lujo!",
+                    "se abre en su teléfono y funciona, ¡qué lujo!",
                     "Una idea, una app, lista en diez,",
                     "¿tienes otra idea? ¡Hazlo otra vez!"
                 ]

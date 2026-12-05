@@ -45,7 +45,7 @@
             "laid-back sunny hip hop",
             "warm bass",
             "bright guitar licks",
-            "playful clean male French rap vocal on the verses, rapped in French",
+            "playful clean male French rap vocal on the verses, rapped in French, rhythmic spoken rap flow, not sung",
             "relaxed and confident",
             "92 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -56,7 +56,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -74,10 +76,14 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in French", "easy flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in French",
+                    "easy flow"
+                ],
                 "lines": [
                     "Mon appli tourne déjà, là, sur mon portable,",
-                    "la résa des bureaux est prête, le plan est stable.",
+                    "OneDrop Desktop la fait tourner, l'aperçu est stable.",
                     "Pas de serveur à louer, pas de facture à payer,",
                     "un clic sur Publish, et c'est parti, on est lancés."
                 ]
@@ -86,6 +92,7 @@
                 "name": "Verse 2",
                 "ms": 12000,
                 "styles": [
+                    "rapped, not sung",
                     "rap vocal, in French",
                     "easy flow",
                     "a little more bounce"
@@ -94,13 +101,17 @@
                     "Privé pour l'équipe, ou public pour la ville,",
                     "j'approuve dans Tailscale, une fois, c'est facile.",
                     "Un lien rien qu'à elle, le cadenas tout en haut,",
-                    "ma collègue sur son tel réserve son bureau."
+                    "ma collègue sur son tel l'ouvre aussitôt."
                 ]
             },
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in French", "guitar answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in French",
+                    "guitar answers"
+                ],
                 "lines": [
                     "Pas besoin d'hébergeur, ça tourne de chez moi,",
                     "partage-la depuis ton ordi, à ton rythme, comme ça."

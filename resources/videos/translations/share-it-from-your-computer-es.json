@@ -45,7 +45,7 @@
             "laid-back sunny hip hop",
             "warm bass",
             "bright guitar licks",
-            "playful clean male Spanish rap vocal on the verses, rapped in Spanish",
+            "playful clean male Spanish rap vocal on the verses, rapped in Spanish, rhythmic spoken rap flow, not sung",
             "relaxed and confident",
             "92 bpm",
             "a sweet female singer for the opening call and the closing tag",
@@ -56,7 +56,9 @@
             "aggressive",
             "dark",
             "autotune",
-            "English verses"
+            "English verses",
+            "sung verses",
+            "melodic singing on the verses"
         ],
         "sections": [
             {
@@ -74,10 +76,14 @@
             {
                 "name": "Verse 1",
                 "ms": 12000,
-                "styles": ["rap vocal, in Spanish", "easy flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rap vocal, in Spanish",
+                    "easy flow"
+                ],
                 "lines": [
                     "Mi app está en mi laptop, funcionando ya,",
-                    "las reservas listas, el plano claro está.",
+                    "OneDrop Desktop la corre, la vista previa está.",
                     "Ni servidor ni factura que tenga que pagar,",
                     "un clic en Publish y empiezo a navegar."
                 ]
@@ -86,6 +92,7 @@
                 "name": "Verse 2",
                 "ms": 12000,
                 "styles": [
+                    "rapped, not sung",
                     "rap vocal, in Spanish",
                     "easy flow",
                     "a little more bounce"
@@ -94,13 +101,17 @@
                     "Privado pa'l equipo o público pa' la ciudad,",
                     "lo apruebo en Tailscale una vez, y tranquilidad.",
                     "Su propio enlace, con el candado arriba,",
-                    "mi compañera en el teléfono reserva, ¡qué buena vibra!"
+                    "mi compañera en el teléfono la abre, ¡qué buena vibra!"
                 ]
             },
             {
                 "name": "Hook",
                 "ms": 9000,
-                "styles": ["catchy rap hook, in Spanish", "guitar answers"],
+                "styles": [
+                    "rapped, not sung",
+                    "catchy rap hook, in Spanish",
+                    "guitar answers"
+                ],
                 "lines": [
                     "Sin hosting, sin lío, corre desde mi lugar,",
                     "compártelo desde tu compu, a tu ritmo, sin parar."
