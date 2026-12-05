@@ -55,6 +55,7 @@
                         "group": "Recipes",
                         "icon": "chef-hat",
                         "pages": [
+                            "recipes/every-worktree-running",
                             "recipes/first-app-with-your-ai",
                             "recipes/build-it-from-your-phone",
                             "recipes/make-an-open-source-app-yours",

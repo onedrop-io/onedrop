@@ -68,6 +68,6 @@ test('the home page features the first recipes', function () {
     $this->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('welcome')
-            ->where('recipes.0.slug', 'first-app-with-your-ai')
-            ->where('recipes.0.title', 'Your first app, on the AI you already pay for'));
+            ->where('recipes.0.slug', 'every-worktree-running')
+            ->where('recipes.0.title', 'Every worktree, running at its own URL'));
 })->group('HOME-001', 'RECIPE-001');

@@ -1,0 +1,72 @@
+---
+title: 'Every worktree, running at its own URL'
+sidebarTitle: 'Every worktree, running'
+description: 'Your coding agents each work in their own git worktree. One command runs each one’s whole app on your computer, at its own URL, and puts it to sleep when nobody’s using it.'
+---
+
+Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other's code. Running their work is the hard part: every worktree needs its own app, its own database and its own ports, and starting them all by hand clashes and eats your laptop. With `onedrop local`, every worktree gets its own copy of the whole stack, started from your main checkout's data, at its own URL. Opening the URL wakes it, it sleeps when nobody's looking, and your agent can run its tests there. You don't need an account, and nothing leaves your computer.
+
+<video
+    controls
+    preload="metadata"
+    className="aspect-video w-full rounded-xl"
+    poster="/images/recipes/every-worktree-running.jpg"
+    src="https://media.onedrop.io/recipes/every-worktree-running-682485e4e2.mp4"
+></video>
+
+Watch it in another language: [en français](https://onedrop.io/recipes/every-worktree-running/fr) · [en español](https://onedrop.io/recipes/every-worktree-running/es).
+
+**You need:** a git repository, with worktrees your agents work in; Docker (Docker Desktop, OrbStack, Colima or Docker Engine); and a Mac, Linux or Windows computer. No account. It takes about 5 minutes.
+
+<Steps>
+    <Step title="Install the onedrop command">
+        ```bash
+        brew install onedrop-io/tap/onedrop
+        ```
+
+        Without Homebrew, run `curl -fsSL https://onedrop.io/cli | sh`; on
+        Windows, see [Your worktrees, live](/guides/worktrees#install-the-onedrop-command).
+        You don't need to sign in.
+    </Step>
+    <Step title="Tell it how to start your app">
+        Add `.onedrop/dev` to the repository: a script that starts your
+        services and your app on `$PORT`.
+
+        ```bash .onedrop/dev
+        #!/usr/bin/env bash
+        set -e
+        docker compose up -d
+        npm install
+        exec npm run dev -- --port "$PORT" --host 0.0.0.0
+        ```
+
+        Make it executable (`chmod +x .onedrop/dev`) and commit it, so every
+        worktree has it.
+    </Step>
+    <Step title="Run onedrop local up">
+        Run it in any worktree:
+
+        ```bash
+        cd .worktrees/fix-shares-report
+        onedrop local up
+        # ✓ fix-shares-report is at http://fix-shares-report.platform.localhost:7400
+        ```
+
+        Its stack starts as a copy of your main checkout's, with its data. From
+        then on every worktree of the repository has a URL, even those your
+        agents make later: `onedrop local ls` lists them, running or asleep.
+    </Step>
+    <Step title="Let your agent check its own work">
+        Your agent runs its tests in its own stack:
+        `onedrop local exec -- php artisan test`. Opening a sleeping worktree's
+        URL wakes it, and stacks nobody uses go to sleep by themselves.
+    </Step>
+</Steps>
+
+<Tip>
+    Want your team to see a worktree? Run `onedrop link` to put its copy on
+    OneDrop's cloud, at an address anyone on the project can open. See [Your
+    worktrees, live](/guides/worktrees).
+</Tip>
+
+Everything `onedrop local` does, from sleeping stacks to settings, is in [Worktrees on your computer](/guides/local-worktrees).

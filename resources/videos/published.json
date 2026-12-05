@@ -49,6 +49,21 @@
         "poster": "recipes/build-it-from-your-phone-fr-60e9600d8b.jpg",
         "card": "recipes/build-it-from-your-phone-fr-card-18b5367e85.jpg"
     },
+    "every-worktree-running": {
+        "video": "recipes/every-worktree-running-682485e4e2.mp4",
+        "poster": "recipes/every-worktree-running-69d9cac5e4.jpg",
+        "card": "recipes/every-worktree-running-card-5efa5545be.jpg"
+    },
+    "every-worktree-running-es": {
+        "video": "recipes/every-worktree-running-es-2d4d838b23.mp4",
+        "poster": "recipes/every-worktree-running-es-0d3f9722f5.jpg",
+        "card": "recipes/every-worktree-running-es-card-c499911370.jpg"
+    },
+    "every-worktree-running-fr": {
+        "video": "recipes/every-worktree-running-fr-288651f448.mp4",
+        "poster": "recipes/every-worktree-running-fr-b4bff806eb.jpg",
+        "card": "recipes/every-worktree-running-fr-card-029b587240.jpg"
+    },
     "everything-your-app-needs": {
         "video": "recipes/everything-your-app-needs-ec1c74ff95.mp4",
         "poster": "recipes/everything-your-app-needs-3201973d88.jpg",

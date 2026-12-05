@@ -45,6 +45,9 @@ final class Film
     /** @var array{sent: string, reply: string}|null The phone scene's messages: the link is sent with `sent`, and a friend replies. */
     public ?array $texts = null;
 
+    /** @var array{recipe?: string, card?: string, start?: string, promise?: string, watch?: string}|null The cards' words, where the defaults (made for beginners: "No code.") don't fit. */
+    public ?array $words = null;
+
     /** The address to show in the scene's bar instead of the page's own, e.g. a published app's on a phone. */
     private ?string $address = null;
 
@@ -72,6 +75,16 @@ final class Film
         $this->address = $address;
         $this->scenes[] = ['caption' => $caption, 'step' => $step, 'kind' => $kind, 'durationMs' => 0, 'frames' => [], 'mouse' => [], 'urls' => []];
         $this->clock = 0;
+
+        return $this;
+    }
+
+    /**
+     * Show another address in the scene's bar from the next picture on (a second address opened in the same window).
+     */
+    public function showing(string $address): self
+    {
+        $this->address = $address;
 
         return $this;
     }
@@ -152,7 +165,7 @@ final class Film
     {
         $this->finishScene();
         $path = "{$this->dir}/film.json";
-        File::put($path, json_encode(['name' => $this->name, 'title' => $this->title, 'tagline' => $this->tagline, 'music' => $this->music, 'audience' => $this->audience, 'texts' => $this->texts, 'scenes' => $this->scenes], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        File::put($path, json_encode(['name' => $this->name, 'title' => $this->title, 'tagline' => $this->tagline, 'music' => $this->music, 'audience' => $this->audience, 'texts' => $this->texts, 'words' => $this->words, 'scenes' => $this->scenes], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         return $path;
     }

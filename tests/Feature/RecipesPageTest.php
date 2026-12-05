@@ -31,7 +31,8 @@ test('guests see every recipe on the Recipes page', function () {
         ->assertInertia(fn (Assert $page) => $page->component('recipes/index')
             ->where('auth.user', null)
             ->has('recipes', count($slugs))
-            ->where('recipes.0.slug', 'first-app-with-your-ai')
+            ->where('recipes.0.slug', 'every-worktree-running')
+            ->where('recipes.1.slug', 'first-app-with-your-ai')
             ->where('recipes.0.level', 'Beginner'));
 })->group('RECIPE-001');
 
@@ -330,3 +331,13 @@ test('the worktrees recipe gives every coding agent\'s worktree its own address,
             ->has('recipe.steps', 4)
             ->where('recipe.steps.1.title', 'Link the repository'));
 })->group('RECIPE-010');
+
+test('the first recipe runs every worktree on your computer at its own URL, with no account', function () {
+    $this->get(route('recipes.show', 'every-worktree-running'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'Every worktree, running at its own URL')
+            ->where('recipe.level', 'Beginner')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.2.title', 'Run onedrop local up'));
+})->group('RECIPE-011');

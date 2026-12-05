@@ -716,5 +716,95 @@
                 "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
+    },
+    "every-worktree-running": {
+        "styles": [
+            "chill synth hip hop",
+            "boom bap drums",
+            "late-night coding vibe",
+            "soft analog synths",
+            "crisp hi-hats",
+            "friendly clean male rapper on the verses and hook, rhythmic spoken rap flow, not sung",
+            "nerdy and fun",
+            "92 bpm",
+            "a sweet female singer only for the opening call and the closing tag"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses",
+            "pop ballad"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two words \"One Drop!\" alone before any rap",
+                    "no rap in the intro"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "relaxed flow"
+                ],
+                "lines": [
+                    "Claude in one worktree, Codex in the next,",
+                    "every agent on a branch, but you can't run the rest.",
+                    "onedrop local up, one line in the shell,",
+                    "it copies main's whole stack, and the data as well."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "a little more energy"
+                ],
+                "lines": [
+                    "onedrop local ls, every URL in a row,",
+                    "open one that's sleeping and it wakes up on the go.",
+                    "Nobody looking? Then it naps on its own,",
+                    "your laptop stays cool with the stacks left alone."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["rapped hook, not sung", "catchy rap hook"],
+                "lines": [
+                    "onedrop local exec, let the tests run there,",
+                    "the fix right next to main, open both and compare.",
+                    "No account, no setup, it all runs on your machine,",
+                    "and the cloud's one step when the team wants to see."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
     }
 }

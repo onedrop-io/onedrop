@@ -3,7 +3,8 @@
 namespace App\Marketing;
 
 /**
- * The recipes on the Recipes page (RECIPE-001), in the order they're shown: the simplest first.
+ * The recipes on the Recipes page (RECIPE-001), in the order they're shown: `onedrop local` first, as everyone's
+ * introduction, then the simplest first.
  */
 class Recipes
 {
@@ -13,6 +14,38 @@ class Recipes
     public function all(): array
     {
         return [
+            // RECIPE-011, recorded by tests/Browser/Videos/EveryWorktreeRunningTest.php. First: everyone's introduction.
+            new Recipe(
+                slug: 'every-worktree-running',
+                title: 'Every worktree, running at its own URL',
+                summary: 'Your coding agents each work in their own git worktree. One command runs each one’s whole app on your computer, at its own URL, and puts it to sleep when nobody’s using it.',
+                level: 'Beginner',
+                time: 'About 5 minutes',
+                description: 'Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other’s code. Running their work is the hard part: every worktree needs its own app, its own database and its own ports, and starting them all by hand clashes and eats your laptop. With onedrop local, every worktree gets its own copy of the whole stack, started from your main checkout’s data, at its own URL. Opening the URL wakes it, it sleeps when nobody’s looking, and your agent can run its tests there. No account, nothing leaves your computer, and when your team needs to see it, OneDrop’s cloud is one command away.',
+                needs: [
+                    'A git repository, with worktrees your agents work in',
+                    'Docker: Docker Desktop, OrbStack, Colima or Docker Engine',
+                    'A Mac, Linux or Windows computer. No account needed',
+                ],
+                steps: [
+                    [
+                        'title' => 'Install the onedrop command',
+                        'body' => 'Run brew install onedrop-io/tap/onedrop (or curl -fsSL https://onedrop.io/cli | sh). You don’t need to sign in.',
+                    ],
+                    [
+                        'title' => 'Tell it how to start your app',
+                        'body' => 'Add .onedrop/dev to the repository: a script that starts your services (docker compose up -d) and your app on $PORT. Commit it, so every worktree has it.',
+                    ],
+                    [
+                        'title' => 'Run onedrop local up',
+                        'body' => 'Run it in any worktree. Its stack starts as a copy of your main checkout’s, data included, and its URL is printed. From then on every worktree has one, even those your agents make later: onedrop local ls lists them.',
+                    ],
+                    [
+                        'title' => 'Let your agent check its own work',
+                        'body' => 'Your agent runs its tests in its own stack with onedrop local exec. Opening a sleeping worktree’s URL wakes it, and unused stacks go to sleep by themselves. To share one with your team, put it on OneDrop’s cloud with onedrop link.',
+                    ],
+                ],
+            ),
             // RECIPE-002, recorded by tests/Browser/Videos/FirstAppTest.php.
             new Recipe(
                 slug: 'first-app-with-your-ai',

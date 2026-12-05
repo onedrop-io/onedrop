@@ -11,6 +11,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\Scenarios\LinkedWorktrees;
 use Illuminate\Support\Facades\Route;
 use Tests\Browser\Videos\Film;
+use Tests\Browser\Videos\Terminal;
 
 /*
  * The worktrees recipe's video (RECIPE-010, VIDEO-001), for developers: your coding agents already work in git
@@ -47,47 +48,6 @@ beforeEach(function () {
 });
 
 /**
- * A line of terminal text, escaped, in one of the terminal page's colors.
- */
-function filmTerm(string $text, ?string $class = null): string
-{
-    $text = e($text);
-
-    return $class ? "<span class=\"{$class}\">{$text}</span>" : $text;
-}
-
-/**
- * The prompt in a folder, and what's typed after it.
- */
-function filmPrompt(string $folder, string $typed = '', bool $cursor = false): string
-{
-    return filmTerm("{$folder} \$", 'p').' '.filmTerm($typed, 'c').($cursor ? '<span class="cursor"></span>' : '');
-}
-
-/**
- * Type a command after the lines already on the screen, a few letters at a time, then show what it prints.
- *
- * @param  list<string>  $screen
- * @param  list<string>  $output
- * @return list<string> the screen afterwards
- */
-function filmType(Film $film, mixed $terminal, array $screen, string $folder, string $command, array $output, int $hold = 2400): array
-{
-    $letters = mb_str_split($command);
-
-    for ($end = 3; $end < count($letters) + 3; $end += 3) {
-        $terminal->script('window.show('.json_encode([...$screen, filmPrompt($folder, implode('', array_slice($letters, 0, $end)), true)]).')');
-        $film->shot($terminal, 110);
-    }
-
-    $screen = [...$screen, filmPrompt($folder, $command), ...$output];
-    $terminal->script('window.show('.json_encode([...$screen, filmPrompt($folder, '', true)]).')');
-    $film->shot($terminal, $hold);
-
-    return $screen;
-}
-
-/**
  * `onedrop status` for one repository (desktop/cli/src/commands.rs, status_table), from what the server sends.
  *
  * @param  list<array<string, mixed>>  $worktrees
@@ -96,29 +56,29 @@ function filmType(Film $film, mixed $terminal, array $screen, string $folder, st
 function filmStatus(string $project, string $organization, string $root, array $worktrees): array
 {
     $width = max(12, min(32, max(array_map(fn ($worktree) => mb_strlen($worktree['title']), $worktrees))));
-    $lines = [filmTerm('◆ onedrop', 'brand').' '.filmTerm($project, 'b').'  '.filmTerm("{$organization} · {$root}", 'd'), ''];
+    $lines = [Terminal::text('◆ onedrop', 'brand').' '.Terminal::text($project, 'b').'  '.Terminal::text("{$organization} · {$root}", 'd'), ''];
 
     foreach ($worktrees as $worktree) {
         [$dot, $state] = match ($worktree['state']) {
-            'awake' => ['g', filmTerm('awake', 'g')],
-            'asleep' => ['d', filmTerm('asleep', 'd')],
-            'starting' => ['y', filmTerm('starting', 'y')],
-            default => ['d', filmTerm('no copy yet · made when opened', 'd')],
+            'awake' => ['g', Terminal::text('awake', 'g')],
+            'asleep' => ['d', Terminal::text('asleep', 'd')],
+            'starting' => ['y', Terminal::text('starting', 'y')],
+            default => ['d', Terminal::text('no copy yet · made when opened', 'd')],
         };
         $sync = match ($worktree['sync']['state']) {
-            'synced' => filmTerm('✓ synced', 'g'),
-            'sending' => filmTerm('↑ sending', 'a'),
-            'waiting' => filmTerm('… changes wait while it sleeps', 'd'),
-            default => filmTerm('not synced yet', 'd'),
+            'synced' => Terminal::text('✓ synced', 'g'),
+            'sending' => Terminal::text('↑ sending', 'a'),
+            'waiting' => Terminal::text('… changes wait while it sleeps', 'd'),
+            default => Terminal::text('not synced yet', 'd'),
         };
         $indent = '    '.str_repeat(' ', $width).'  ';
 
-        $lines[] = '  '.filmTerm('●', $dot).' '.filmTerm(str_pad($worktree['title'], $width), 'b').'  '.$state;
+        $lines[] = '  '.Terminal::text('●', $dot).' '.Terminal::text(str_pad($worktree['title'], $width), 'b').'  '.$state;
         $lines[] = $indent.$sync;
-        $lines[] = $indent.filmTerm($worktree['address'], 'u');
+        $lines[] = $indent.Terminal::text($worktree['address'], 'u');
     }
 
-    return [...$lines, '', filmTerm('✓', 'g').' '.filmTerm('onedrop daemon', 'brand').filmTerm(' (pid 48213) keeps worktrees in sync.')];
+    return [...$lines, '', Terminal::text('✓', 'g').' '.Terminal::text('onedrop daemon', 'brand').Terminal::text(' (pid 48213) keeps worktrees in sync.')];
 }
 
 test('a live address for every worktree', function () {
@@ -160,35 +120,35 @@ test('a live address for every worktree', function () {
 
     // 1. The agents' worktrees, and linking the repository.
     $terminal = visit('/film-app/terminal')->resize(1440, 810);
-    $terminal->script('window.show('.json_encode([filmPrompt($repository, '', true)]).')');
+    $terminal->script('window.show('.json_encode([Terminal::prompt($repository, '', true)]).')');
     $film->scene('Link the repo your agents work in', 'Link', 'app', 'Terminal — platform')->shot($terminal, 500);
 
     // As git prints it: each path padded to the longest, its commit, its branch.
     $checkouts = [[$root, 'main'], ...array_map(fn ($worktree) => [$worktree['path'], $worktree['branch']], $worktrees)];
     $pathWidth = max(array_map(fn ($checkout) => strlen($checkout[0]), $checkouts));
-    $screen = filmType($film, $terminal, [], $repository, 'git worktree list', array_map(
-        fn ($checkout) => filmTerm(str_pad($checkout[0], $pathWidth).' '.substr(sha1($checkout[1]), 0, 7).' ').filmTerm("[{$checkout[1]}]", 'g'),
+    $screen = Terminal::type($film, $terminal, [], $repository, 'git worktree list', array_map(
+        fn ($checkout) => Terminal::text(str_pad($checkout[0], $pathWidth).' '.substr(sha1($checkout[1]), 0, 7).' ').Terminal::text("[{$checkout[1]}]", 'g'),
         $checkouts,
     ), 2000);
-    filmType($film, $terminal, [...$screen, ''], $repository, 'onedrop link', [
-        filmTerm('◆ onedrop', 'brand'),
+    Terminal::type($film, $terminal, [...$screen, ''], $repository, 'onedrop link', [
+        Terminal::text('◆ onedrop', 'brand'),
         '',
-        filmTerm('?', 'a').' '.filmTerm('Where should it run?', 'b').' '.filmTerm('›', 'd').' '.filmTerm('OneDrop\'s cloud (nothing runs on this computer)', 'a'),
-        filmTerm('✓', 'g').' Linked '.filmTerm($root, 'd').' to '.filmTerm($project->name, 'b').' '.filmTerm('(in OneDrop\'s cloud)', 'd'),
-        filmTerm('›', 'd').' Each of its worktrees gets its own copy of the app.',
-        filmTerm('?', 'a').' '.filmTerm('Keep worktrees in sync in the background (starts when you log in)?', 'b').' '.filmTerm('(Y/n)', 'd').' y',
-        filmTerm('✓', 'g').' '.filmTerm('onedrop daemon', 'brand').' now runs in the background and starts when you log in.',
-        filmTerm('?', 'a').' '.filmTerm('Tell your coding agents (Claude Code, Codex, Cursor) about OneDrop?', 'b').' '.filmTerm('(Y/n)', 'd').' y',
-        filmTerm('✓', 'g').' Set up Claude Code (OneDrop\'s plugin).',
-        filmTerm('✓', 'g').' Set up Codex (onedrop mcp and the skill).',
+        Terminal::text('?', 'a').' '.Terminal::text('Where should it run?', 'b').' '.Terminal::text('›', 'd').' '.Terminal::text('OneDrop\'s cloud (nothing runs on this computer)', 'a'),
+        Terminal::text('✓', 'g').' Linked '.Terminal::text($root, 'd').' to '.Terminal::text($project->name, 'b').' '.Terminal::text('(in OneDrop\'s cloud)', 'd'),
+        Terminal::text('›', 'd').' Each of its worktrees gets its own copy of the app.',
+        Terminal::text('?', 'a').' '.Terminal::text('Keep worktrees in sync in the background (starts when you log in)?', 'b').' '.Terminal::text('(Y/n)', 'd').' y',
+        Terminal::text('✓', 'g').' '.Terminal::text('onedrop daemon', 'brand').' now runs in the background and starts when you log in.',
+        Terminal::text('?', 'a').' '.Terminal::text('Tell your coding agents (Claude Code, Codex, Cursor) about OneDrop?', 'b').' '.Terminal::text('(Y/n)', 'd').' y',
+        Terminal::text('✓', 'g').' Set up Claude Code (OneDrop\'s plugin).',
+        Terminal::text('✓', 'g').' Set up Codex (onedrop mcp and the skill).',
     ], 3600);
 
     // 2. Every worktree, with its address.
     $film->scene('Every worktree gets its own address', 'Address', 'app', 'Terminal — platform')->shot($terminal, 300);
-    $terminal->script('window.show('.json_encode([filmPrompt($repository, '', true)]).')');
-    $screen = filmType($film, $terminal, [], $repository, 'onedrop status', filmStatus($project->name, $project->organization->name, $root, $worktrees), 4200);
+    $terminal->script('window.show('.json_encode([Terminal::prompt($repository, '', true)]).')');
+    $screen = Terminal::type($film, $terminal, [], $repository, 'onedrop status', filmStatus($project->name, $project->organization->name, $root, $worktrees), 4200);
     $fix = "{$repository}/.worktrees/fix-shares-report";
-    filmType($film, $terminal, [...$screen, filmPrompt($repository, 'cd .worktrees/fix-shares-report')], $fix, 'onedrop open', [], 900);
+    Terminal::type($film, $terminal, [...$screen, Terminal::prompt($repository, 'cd .worktrees/fix-shares-report')], $fix, 'onedrop open', [], 900);
 
     // 3. The worktree's address, in a browser: the app running there.
     $browser = visit('/film-app/platform')->resize(1440, 810)->assertSee('Shares report');
@@ -198,18 +158,18 @@ test('a live address for every worktree', function () {
 
     // 4. Its tests, run in a copy that was asleep: `onedrop exec` wakes it first.
     $search = "{$repository}/.worktrees/search-filters";
-    $terminal->script('window.show('.json_encode([filmPrompt($search, '', true)]).')');
+    $terminal->script('window.show('.json_encode([Terminal::prompt($search, '', true)]).')');
     $film->scene('Run its tests in its own copy', 'Run', 'app', 'Terminal — search-filters')->shot($terminal, 400);
-    filmType($film, $terminal, [], $search, 'onedrop exec -- php artisan test --filter=Search', [
-        filmTerm('✓', 'g').' This worktree\'s copy is awake.',
+    Terminal::type($film, $terminal, [], $search, 'onedrop exec -- php artisan test --filter=Search', [
+        Terminal::text('✓', 'g').' This worktree\'s copy is awake.',
         '',
-        '   '.filmTerm(' PASS ', 'g').' Tests\Feature\SearchFiltersTest',
-        '  '.filmTerm('✓', 'g').' it filters campaigns by channel                         '.filmTerm('0.18s', 'd'),
-        '  '.filmTerm('✓', 'g').' it filters by date range                                '.filmTerm('0.07s', 'd'),
-        '  '.filmTerm('✓', 'g').' it keeps the filters in the address                     '.filmTerm('0.05s', 'd'),
+        '   '.Terminal::text(' PASS ', 'g').' Tests\Feature\SearchFiltersTest',
+        '  '.Terminal::text('✓', 'g').' it filters campaigns by channel                         '.Terminal::text('0.18s', 'd'),
+        '  '.Terminal::text('✓', 'g').' it filters by date range                                '.Terminal::text('0.07s', 'd'),
+        '  '.Terminal::text('✓', 'g').' it keeps the filters in the address                     '.Terminal::text('0.05s', 'd'),
         '',
-        '  '.filmTerm('Tests:', 'd').'    '.filmTerm('3 passed', 'g').' (11 assertions)',
-        '  '.filmTerm('Duration:', 'd').' 0.41s',
+        '  '.Terminal::text('Tests:', 'd').'    '.Terminal::text('3 passed', 'g').' (11 assertions)',
+        '  '.Terminal::text('Duration:', 'd').' 0.41s',
     ], 4000);
 
     // 5. The project's board in OneDrop: each worktree a task, then the fix's own page.

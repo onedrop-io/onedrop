@@ -466,6 +466,43 @@ const POSTERS: Record<string, Design> = {
         art: liveLinksArt,
     },
     // RECIPE-010: every coding agent's worktree gets its own running copy, at its own address.
+    // RECIPE-011: `onedrop local`, every worktree's stack running on your computer at its own URL.
+    'every-worktree-running': {
+        accent: '#3B8BFF',
+        lines: ['Every worktree.', 'Running.'],
+        split: 1,
+        sub: 'Each at its own URL, on your computer.',
+        art: (accent, say) => (
+            <>
+                <Place left={960} top={150} rotate={-3}>
+                    <Window>
+                        <Shot
+                            frame="0031"
+                            crop={[0, 168, 900, 220]}
+                            width={860}
+                        />
+                    </Window>
+                </Place>
+                <Place left={1230} top={560} rotate={3} z={2}>
+                    <Window
+                        address="fix-shares-report.platform.localhost:7400"
+                        light
+                    >
+                        <Shot
+                            frame="0036"
+                            crop={[0, 0, 1440, 560]}
+                            width={640}
+                        />
+                    </Window>
+                </Place>
+                <Place left={1540} top={70} rotate={5} z={3}>
+                    <Pill dot={accent} size={30}>
+                        {say('url', 'Its own URL')}
+                    </Pill>
+                </Place>
+            </>
+        ),
+    },
     'a-live-address-for-every-worktree': {
         accent: '#3B8BFF',
         lines: ['Every worktree.', 'Live.'],

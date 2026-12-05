@@ -1113,6 +1113,14 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told it needs a git repository, a Mac, Linux or Windows computer (a remote dev box included), and a coding agent or plain `git worktree add`.
 - Visitor should see it in a video of under a minute and a picture: the terminal scenes show what `onedrop` prints for the `worktrees` scenario's data, and the rest is recorded from the real app (VIDEO-001).
 
+## RECIPE-011: Recipe: every worktree, running at its own URL
+
+- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop local`, with no account: install the `onedrop` command, add `.onedrop/dev`, run `onedrop local up` in a worktree (its stack a copy of the main checkout's, data included), see every worktree's URL with `onedrop local ls`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop local exec` (LOCAL-001..006).
+- Visitor should see, briefly at the end, that OneDrop's cloud shares a worktree with their team (WT-002).
+- Visitor should be told it needs a git repository, Docker, and a Mac, Linux or Windows computer, and no account.
+- Visitor should find it first on the Recipes page and on the home page.
+- Visitor should see it in a video of under a minute and a picture: the terminal scenes show what `onedrop local` prints and the browser shows its own starting page; the last scene's address is the `worktrees` scenario's (VIDEO-001).
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.
@@ -1941,6 +1949,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Published to the domain, the project should get https://<name>-<id>.<domain>, with its own certificate. A project whose name reads like a preview address (e.g. "Preview") gets an `app-` prefix so it never takes over a preview.
 - Public should let anyone open it without signing in; Private should let anyone in the project's organization open it (not only the project's people, and without having set up an AI). Someone who isn't signed in should be sent to sign in and then back to the page they asked for.
 - User should see where it's published and who can open it (in the Publish panel, Tools → Publishing, and Developer tools).
+
 ## TASK-008: A task's copy is a fork where the provider can
 
 - Where Main's sandbox provider can copy a whole sandbox (E2B, local Docker), a task's copy of Main (or of another task) should be a fork of that sandbox instead of TASK-003's copy through storage: on E2B a running copy with its memory, the app's containers and databases still running, in under a minute however large the app; on Docker a copy of its files and its own Docker's data, taken while Main is frozen, that starts afresh.

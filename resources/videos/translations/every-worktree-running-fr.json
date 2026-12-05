@@ -1,0 +1,153 @@
+{
+    "from": "every-worktree-running",
+    "title": "Chaque worktree, en marche",
+    "tagline": "sa propre URL, sur votre ordinateur",
+    "audience": "pour développeurs",
+    "texts": {
+        "sent": "Le correctif du rapport des partages tourne, essaie-le :",
+        "reply": "Les totaux tombent enfin juste. On publie !"
+    },
+    "words": {
+        "recipe": "Recette OneDrop",
+        "card": "Recette",
+        "start": "Disponible sur onedrop.io",
+        "promise": "Chaque worktree, en marche à sa propre URL.",
+        "watch": "À voir en une minute."
+    },
+    "scenes": [
+        {
+            "caption": "Vos agents travaillent chacun dans un worktree",
+            "step": "Worktrees"
+        },
+        {
+            "caption": "Une commande copie toute la stack",
+            "step": "Lancer"
+        },
+        {
+            "caption": "Chaque worktree a sa propre URL",
+            "step": "Lister"
+        },
+        {
+            "caption": "Ouvrez-en un, il se réveille",
+            "step": "Ouvrir"
+        },
+        {
+            "caption": "Comparez-les côte à côte",
+            "step": "Comparer"
+        },
+        {
+            "caption": "Votre agent vérifie son propre travail",
+            "step": "Tester"
+        },
+        {
+            "caption": "Partagez-le avec le cloud de OneDrop",
+            "step": "Partager"
+        }
+    ],
+    "poster": {
+        "lines": ["Chaque worktree.", "En marche."],
+        "split": 1,
+        "sub": "Chacun à sa propre URL, sur votre ordinateur.",
+        "words": {
+            "url": "Sa propre URL"
+        }
+    },
+    "track": {
+        "styles": [
+            "chill synth hip hop",
+            "boom bap drums",
+            "late-night coding vibe",
+            "soft analog synths",
+            "crisp hi-hats",
+            "friendly clean male French rapper on the verses and hook, rapped in French, rhythmic spoken rap flow, not sung",
+            "nerdy and fun",
+            "92 bpm",
+            "a sweet female singer only for the opening call and the closing tag",
+            "French rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses",
+            "pop ballad",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "rap vocal, in French",
+                    "relaxed flow"
+                ],
+                "lines": [
+                    "Claude dans un worktree, Codex dans le suivant,",
+                    "chaque agent sur sa branche, mais rien ne tourne vraiment.",
+                    "onedrop local up, une ligne et c'est parti,",
+                    "toute la stack de main copiée, les données aussi."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "rap vocal, in French",
+                    "a little more energy"
+                ],
+                "lines": [
+                    "onedrop local ls, chaque URL alignée,",
+                    "ouvre celle qui dort et la voilà réveillée.",
+                    "Personne ne regarde ? Elle fait la sieste toute seule,",
+                    "ton portable reste au frais, pas besoin qu'on le surveille."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": [
+                    "rapped hook, not sung",
+                    "catchy rap hook",
+                    "rap vocal, in French"
+                ],
+                "lines": [
+                    "onedrop local exec, les tests tournent là-bas,",
+                    "le correctif à côté de main, compare-les comme ça.",
+                    "Sans compte, sans réglage, tout tourne chez toi,",
+                    "et le cloud, c'est un pas quand l'équipe veut voir ça."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}
