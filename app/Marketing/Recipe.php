@@ -19,7 +19,8 @@ final readonly class Recipe
 
     /**
      * @param  list<string>  $needs  What they need before starting.
-     * @param  list<array{title: string, body: string}>  $steps
+     * @param  list<array{title: string, body: string, code?: string}>  $steps  `code`: what to type, shown under the step.
+     * @param  string|null  $guide  The docs page with everything about it; its page then sends people there, not to sign up (a recipe that needs no account).
      */
     public function __construct(
         public string $slug,
@@ -30,6 +31,7 @@ final readonly class Recipe
         public string $description,
         public array $needs,
         public array $steps,
+        public ?string $guide = null,
     ) {}
 
     /**
@@ -92,7 +94,7 @@ final readonly class Recipe
     }
 
     /**
-     * @return array{slug: string, title: string, summary: string, level: string, time: string, description: string, needs: list<string>, steps: list<array{title: string, body: string}>, video: string|null, poster: string|null, videos: list<array{code: string, label: string, flag: string, title: string, video: string, poster: string|null, card: string|null}>}
+     * @return array{slug: string, title: string, summary: string, level: string, time: string, description: string, needs: list<string>, steps: list<array{title: string, body: string, code?: string}>, guide: string|null, video: string|null, poster: string|null, videos: list<array{code: string, label: string, flag: string, title: string, video: string, poster: string|null, card: string|null}>}
      */
     public function toArray(): array
     {
@@ -105,6 +107,7 @@ final readonly class Recipe
             'description' => $this->description,
             'needs' => $this->needs,
             'steps' => $this->steps,
+            'guide' => $this->guide,
             'video' => $this->video(),
             'poster' => $this->poster(),
             'videos' => $this->videos(),

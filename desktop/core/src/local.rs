@@ -143,6 +143,7 @@ impl LocalProxy {
             .await;
         };
 
+        docker::check_project_name(&container)?;
         let port = docker::proxy_port(&container).await?;
         let mut upstream = TcpStream::connect(("127.0.0.1", port))
             .await

@@ -1,0 +1,26 @@
+[package]
+name = "onedrop-local"
+description = "A full-stack address for every git worktree on this computer: each in its own sandbox container, started on a visit and asleep when unused, its data copied from the main checkout (LOCAL-001..006). Shared by `onedrop local` and the parts of OneDrop that run sandboxes on this computer."
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+dirs.workspace = true
+sha2.workspace = true
+notify.workspace = true
+tempfile = { version = "3", optional = true }
+
+[features]
+# Git repositories for other crates' tests (git::testing).
+test-support = ["dep:tempfile"]
+
+[dev-dependencies]
+tempfile = "3"
+# The git helpers for tests/docker.rs.
+onedrop-local = { path = ".", features = ["test-support"] }

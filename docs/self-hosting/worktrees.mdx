@@ -22,14 +22,15 @@ What changes without the [Cloudflare preview gateway](/self-hosting/cloudflare-p
 
 ## The command from source
 
-The command is Rust, in the desktop app's Cargo workspace: `desktop/core` (shared with the app: sign-in, the API, the tunnel, the sync engine, running sandboxes on the computer), `desktop/cli` (the `onedrop` binary) and `desktop/src-tauri` (the app). You need [Rust](https://www.rust-lang.org/tools/install).
+The command is Rust, in the desktop app's Cargo workspace: `desktop/local` (running sandboxes on the computer with no OneDrop account: Docker, sleep, git worktrees, and `onedrop local`'s stacks and addresses; see `docs/plans/local-stacks.md`), `desktop/core` (shared with the app: sign-in, the API, the tunnel, the sync engine), `desktop/cli` (the `onedrop` binary) and `desktop/src-tauri` (the app). You need [Rust](https://www.rust-lang.org/tools/install).
 
 ```bash
 cd desktop
 cargo run -p onedrop -- login --server http://localhost:8000
 cargo run -p onedrop -- status
 cargo build -p onedrop --release   # target/release/onedrop
-cargo test -p onedrop-core
+cargo test -p onedrop-core -p onedrop-local
+RUN_DOCKER_TESTS=1 cargo test -p onedrop-local --test docker   # real Docker and the sandbox image
 ```
 
 Point it at a local install with `--server http://localhost:8000`. Sandboxes there must reach the app (see [SBX-015's tunnel](/self-hosting/sandboxes) for cloud providers); with `SANDBOX_PROVIDER=docker` they do.

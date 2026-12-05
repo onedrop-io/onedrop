@@ -78,6 +78,36 @@ pub fn asleep(id: &str, stop_after: u64) {
     );
 }
 
+/// What Docker says the container is doing, as listed at `at`, for a clock that didn't start or stop it itself (LOCAL-005):
+/// one running that this clock thinks asleep or never saw (woken by a command, `docker start`, or running before this
+/// process) gets `seconds` awake; one paused that it never saw, or whose time is up, is asleep from now, so it's stopped
+/// `stop_after` later; a stopped one is forgotten. A listing older than this clock's own freeze changes nothing.
+pub fn observed(id: &str, state: &str, at: Instant, seconds: u64, stop_after: u64) {
+    let deadline = deadlines().lock().unwrap().get(id).cloned();
+
+    match state {
+        "running" => {
+            let asleep = deadline
+                .as_ref()
+                .is_none_or(|deadline| deadline.frozen_at.is_some_and(|frozen| frozen < at));
+
+            if asleep {
+                awake(id, seconds, stop_after);
+            }
+        }
+        "paused" => {
+            let unseen = deadline
+                .as_ref()
+                .is_none_or(|deadline| deadline.frozen_at.is_none() && deadline.until <= at);
+
+            if unseen {
+                asleep(id, stop_after);
+            }
+        }
+        _ => forget(id),
+    }
+}
+
 /// The container is gone.
 pub fn forget(id: &str) {
     deadlines().lock().unwrap().remove(id);
@@ -261,6 +291,38 @@ mod tests {
         map.insert("onedrop-project-1-a".to_string(), busy);
 
         assert!(steps(&map, now).is_empty());
+    }
+
+    #[test]
+    fn what_docker_says_brings_the_clock_in_line() {
+        let id = "onedrop-local-idle-test-main";
+        let before = Instant::now();
+
+        // Running unseen (woken by `up` or a command): awake for its time.
+        observed(id, "running", before, 30, 600);
+        assert!(!due(id));
+
+        // Frozen by the clock after the listing was taken: the stale listing changes nothing.
+        asleep(id, 600);
+        observed(id, "running", before, 30, 600);
+        assert!(due(id));
+
+        // Running after the clock froze it (unfrozen elsewhere): awake again.
+        observed(id, "running", Instant::now(), 30, 600);
+        assert!(!due(id));
+
+        // Paused while its time isn't up (a copy freezes the main checkout's): left to the clock.
+        observed(id, "paused", Instant::now(), 30, 600);
+        assert!(!due(id));
+
+        // Stopped: forgotten.
+        observed(id, "exited", Instant::now(), 30, 600);
+        assert!(!deadlines().lock().unwrap().contains_key(id));
+
+        // Paused and never seen: asleep, so it's stopped later.
+        observed(id, "paused", Instant::now(), 30, 600);
+        assert!(deadlines().lock().unwrap()[id].frozen_at.is_some());
+        forget(id);
     }
 
     #[test]

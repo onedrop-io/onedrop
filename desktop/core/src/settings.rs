@@ -12,13 +12,7 @@ pub const DEFAULT_LOCAL_PORT: u16 = 7300;
 
 /// The settings folder. `ONEDROP_CONFIG_DIR` overrides it (tests, and people who keep settings elsewhere).
 pub fn dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("ONEDROP_CONFIG_DIR").filter(|dir| !dir.is_empty()) {
-        return PathBuf::from(dir);
-    }
-
-    dirs::config_dir()
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".config"))
-        .join("onedrop")
+    onedrop_local::config::dir()
 }
 
 /// Where a project runs (WT-006).
@@ -156,12 +150,7 @@ impl EngineState {
 }
 
 /// Two paths name the same folder (resolving links, so `/tmp` and `/private/tmp` agree on macOS).
-pub fn same_path(a: &Path, b: &Path) -> bool {
-    let canonical =
-        |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-
-    a == b || canonical(a) == canonical(b)
-}
+pub use onedrop_local::config::same_path;
 
 fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()

@@ -787,10 +787,10 @@ mod tests {
     #[test]
     fn here_finds_the_linked_worktree_a_folder_is_in() {
         crate::settings::tests::with_config(|_| {
-            let folder = git::tests::repository();
+            let folder = git::testing::repository();
             let root = folder.path().join("app");
             let worktree_dir = folder.path().join("feature");
-            git::tests::run(
+            git::testing::run(
                 &root,
                 &[
                     "worktree",

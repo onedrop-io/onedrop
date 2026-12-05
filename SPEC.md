@@ -1098,6 +1098,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## RECIPE-008: Recipe: everything your app needs, already built in
 
 - Visitor should see, in plain words, that every app already has what a real app needs around it, in the Tools tab: its own domain with HTTPS (DOM-001), visitor numbers (MON-001), its data like a spreadsheet (DB-001), its customers' accounts (APPAUTH-001), switches for features (FLAG-001) and a place for photos and files (STORE-001), with nothing more to sign up for.
+- Visitor should see the command to type under a step that has one; a recipe that needs no account should send them to its full guide in the docs instead of to sign up.
 - Visitor should be told it needs an app in OneDrop, plus a domain and its DNS settings for the domain part.
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), each tool running for real against a sandbox the test fakes.
 
@@ -1159,6 +1160,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to choose which agent works on a project, OpenCode or Claude Code, next to the model picker when starting a project and in the project's chat.
 - User should only be offered Claude Code once they've connected Claude (an Anthropic API key or their Claude subscription), and only Claude models while it's chosen.
 - User should be able to pick Claude Code right after connecting Claude in Settings → AI, without reloading the page.
+- Visitor should see each step's command (the install, a `.onedrop/dev`, `up` in the main checkout first, `ls`, `exec`), and the page's button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up.
 - User should be able to build on their Claude Pro/Max subscription with Claude Code (AI-005); OpenCode can't use a Claude subscription.
 - New projects should start on the agent and model the user last chose (when starting a project or in a project's chat), while they can still run it.
 - Until the user chooses one, new projects should start on their AI subscription: Claude Code for a Claude subscription, OpenCode with Codex for a ChatGPT sign-in (their default connection first if they have both).
@@ -2733,3 +2735,54 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Spares should only be made or replaced when someone uses the project's worktrees (one added, opened or removed), never on a schedule, so a project nobody uses costs no more than its sleeping spare. A spare is taken however old it is; one that couldn't be made is tried again on the next use a day or more later.
 - While a worktree's copy is being made, its address should show which step it's on (copying Main's files, starting the copy, loading the app's services with how many of how many, starting the app, bringing in the worktree's changes; for a fork, copying Main as it runs, starting the app, bringing in the changes) and how long it has taken so far, instead of only "Starting…".
 - Its address should keep saying "Starting…" until the copy is fully made, never showing the app half copied.
+
+## LOCAL-001: Every worktree gets a full-stack address on this computer
+
+- Developer should be able to run `onedrop local up` in any git repository on a computer with Docker, without a OneDrop account or sign-in, and get the worktree's address: `http://<worktree>.<repository>.localhost:7400` (`main` for the main checkout, which also answers at `http://<repository>.localhost:7400`).
+- Each worktree should run in its own sandbox container (OneDrop's sandbox image) with its folder at `/workspace` and Docker inside, started by the repository's `.onedrop/dev` on `$PORT`, so the app's whole stack (its Compose services, databases, workers) runs per worktree with its usual ports and no clashes between worktrees.
+- Once a repository has run `onedrop local up`, every worktree of it should have an address, including ones made later by any tool.
+- A worktree without `.onedrop/dev` should still get an address, showing a placeholder, and `up` should say the script is missing. Once the script is there, `up` (or the next visit that wakes the stack) should start the app instead of the placeholder.
+- Requests should go through the sandbox's own proxy, as OneDrop's previews do, so `.onedrop/routes.json`'s path prefixes (`/api` → another port) work.
+- The stack should get only what's in the worktree's folder (its `.env` and other ignored files): no OneDrop settings or secrets, and none of this computer's cloud or registry credentials.
+- `onedrop local` should never touch OneDrop's own sandboxes, and OneDrop should never reach a local stack: the server can't name one through the computer's relay.
+- OneDrop's `onedrop` command and desktop app should work exactly as before.
+
+## LOCAL-002: A visit starts a worktree's stack
+
+- The app's start script should only run once Docker inside the stack answers, so a script that checks for its images finds the copied ones instead of rebuilding them.
+- Opening a worktree's address should make its stack when it has none, or start or unfreeze it when it's asleep, showing a page that says which step it's on and reloads itself until the app answers.
+- Requests and WebSockets should pass straight through to the app once it answers; an app that isn't listening yet should show the starting page, not an error.
+- An address for a repository or worktree that doesn't exist should say so and list the repositories there are.
+- A stack that couldn't be made should show why, and be tried again a minute later.
+
+## LOCAL-003: A new worktree starts as a copy of the main checkout
+
+- A worktree's first stack should start with the main checkout's ignored files (dependencies, `.env`, build output, data kept in the folder) cloned in, leaving files the worktree already has alone and never copying other worktrees kept inside the repository.
+- It should also get a copy of the main checkout's Docker data (its Compose services' images, containers and volumes), so the app starts with the main checkout's data.
+- The main checkout's stack should be frozen only for the part of the copy that can change while it runs (its data and the catch-up of its Docker data, seconds), so its databases are copied as they were at one moment; its dependencies and the bulk of its Docker data should be copied while it runs.
+- Files should be cloned where the disk can (APFS, Btrfs, XFS), so a copy takes seconds and no extra space until it changes.
+- The copy should work the same for any app, whatever its language or layout: what changed while the first pass ran is copied again while the main checkout's stack is frozen, decided by the files themselves, never by folder names.
+- Where Docker's disk can snapshot (btrfs: OrbStack, Linux on btrfs), the Docker data should be snapshotted, however big, instead of copied; elsewhere it's copied.
+- Files that couldn't be copied should be listed by `up`; the rest should be copied.
+
+## LOCAL-004: Addresses served in the background
+
+- `onedrop local up` and `onedrop local open` should start the address server in the background when nothing serves the addresses yet.
+- `onedrop daemon` should serve the addresses too, signed in or not, once a repository uses them, so they work after a restart.
+- Only one process on the computer should serve them at a time; `onedrop local serve` should serve them in the foreground, waiting while another does.
+- The port should be 7400 unless set in `stacks.json`, apart from OneDrop's own local addresses (WT-007), so both work at once.
+
+## LOCAL-005: Stacks sleep when unused, and go with their worktree
+
+- A stack should be frozen (memory kept) 30 seconds after it was last used, as OneDrop's sandboxes are, and stopped (memory freed, data kept) 10 minutes after that; a visit should wake it either way, a frozen one at once with no starting page.
+- Every request through its address should count as use, including later requests on a kept-alive connection; a WebSocket left open should not.
+- A change to a file git doesn't ignore in its worktree should count as use, and unfreeze a frozen stack; files git ignores (logs, caches, database files) and `.git` should not.
+- A stack started by `up`, `exec`, or `docker` outside a visit should sleep the same way.
+- A command running in a stack (`exec`, `shell`) should keep it awake meanwhile.
+- A stack whose worktree has been gone for 10 minutes should be removed with its Docker data.
+
+## LOCAL-006: Work with a worktree's stack from the terminal
+
+- Developer should be able to list every worktree's address and whether its stack runs with `onedrop local ls` (`--json` for scripts; `status` also works).
+- Developer should be able to print or open the worktree's address (`url`, `open`), run a command in its stack in `/workspace` (`exec`), open a shell there (`shell`) and read the app's output (`logs`, `-f` to follow).
+- Developer should be able to stop a stack keeping its data (`stop`) or remove it and its Docker data (`down`); removing the main checkout's stack, whose data new worktrees copy, should need `--yes`.

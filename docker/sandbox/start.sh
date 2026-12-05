@@ -109,6 +109,15 @@ while true; do
     [ -f ~/.onedrop-env ] && set -a && . ~/.onedrop-env && set +a
 
     if [ -x /workspace/.onedrop/dev ]; then
+        # With Docker inside, the app's start script gets it ready (onedrop-docker-ready, LOCAL-002): run before
+        # dockerd answers, a script that asks Docker whether it has its images is told no and rebuilds them (minutes).
+        if [ "${ONEDROP_DOCKER:-}" = "1" ] && [ -x /opt/onedrop/dockerd ]; then
+            for _ in $(seq 1 120); do
+                docker info >/dev/null 2>&1 && break
+                sleep 0.5
+            done
+        fi
+
         # The log isn't a terminal, so tools would leave out their colours; the Console tab shows them.
         # The organization's secrets (SECRET-003) are read afresh each start, so a restart picks up a change.
         FORCE_COLOR=1 CLICOLOR_FORCE=1 setsid bash -c '[ -f /opt/onedrop/org-secrets ] && . /opt/onedrop/org-secrets; cd /workspace && exec /workspace/.onedrop/dev' >>/tmp/onedrop-server.log 2>&1 &

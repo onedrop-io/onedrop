@@ -349,7 +349,7 @@ pub fn parse_port_path(path: &str) -> Option<(String, u16, String)> {
         rest.to_string()
     };
 
-    docker::check_name(container).ok()?;
+    docker::check_project_name(container).ok()?;
 
     Some((container.to_string(), port.parse().ok()?, rest))
 }
@@ -436,7 +436,7 @@ fn parse<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, Failure> {
 
 /// The container a request names, if it's one the app may touch.
 fn container(id: &str) -> Result<&str, Failure> {
-    docker::check_name(id).map_err(|message| Failure(403, message))?;
+    docker::check_project_name(id).map_err(|message| Failure(403, message))?;
 
     Ok(id)
 }

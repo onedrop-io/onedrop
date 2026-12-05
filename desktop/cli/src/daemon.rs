@@ -1,6 +1,7 @@
 //! `onedrop daemon` (WT-002, WT-003, WT-006): in the background, keep linked repositories' worktrees in sync and
 //! run this computer's projects (the relay), whenever the desktop app isn't doing it. Installed to start at log-in
-//! with launchd (macOS), a systemd user unit (Linux) or a scheduled task (Windows).
+//! with launchd (macOS), a systemd user unit (Linux) or a scheduled task (Windows). It also serves `onedrop local`'s
+//! addresses (LOCAL-004), signed in or not.
 
 use crate::agents;
 use onedrop_core::engine::Engine;
@@ -17,6 +18,19 @@ const LABEL: &str = "io.onedrop.daemon";
 pub async fn run() -> Result<(), String> {
     agents::update_if_outdated();
     tokio::spawn(idle::run());
+    // `onedrop local`'s addresses (LOCAL-004), signed in or not, once a repository uses them.
+    tokio::spawn(async {
+        while onedrop_local::stacks::Registry::load()
+            .repositories
+            .is_empty()
+        {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        }
+
+        if let Err(error) = onedrop_local::proxy::serve(false).await {
+            eprintln!("onedrop: {error}");
+        }
+    });
 
     loop {
         let Some(session) = session::load() else {

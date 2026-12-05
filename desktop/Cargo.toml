@@ -1,6 +1,6 @@
 # The desktop app, the `onedrop` command and what they share (DESK-001..012, WT-001..010).
 [workspace]
-members = ["core", "cli", "src-tauri"]
+members = ["local", "core", "cli", "src-tauri"]
 resolver = "2"
 
 [workspace.package]
@@ -57,6 +57,7 @@ ssh-key = { version = "0.6", features = ["ed25519", "rand_core", "std"] }
 dirs = "7"
 notify = "8"
 onedrop-core = { path = "core" }
+onedrop-local = { path = "local" }
 
 [profile.release]
 codegen-units = 1

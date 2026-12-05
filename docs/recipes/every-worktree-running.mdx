@@ -40,26 +40,49 @@ Watch it in another language: [en français](https://onedrop.io/recipes/every-wo
         exec npm run dev -- --port "$PORT" --host 0.0.0.0
         ```
 
-        Make it executable (`chmod +x .onedrop/dev`) and commit it, so every
+        Each worktree runs in a container of its own with Docker inside, so
+        `docker compose up` starts that worktree's own database and services on
+        their usual ports, without clashing with any other worktree. Make the
+        script executable (`chmod +x .onedrop/dev`) and commit it, so every
         worktree has it.
     </Step>
-    <Step title="Run onedrop local up">
-        Run it in any worktree:
-
+    <Step title="Start your main checkout first">
         ```bash
-        cd .worktrees/fix-shares-report
+        cd ~/code/shop
         onedrop local up
-        # ✓ fix-shares-report is at http://fix-shares-report.platform.localhost:7400
+        # ✓ main is at http://main.shop.localhost:7400
         ```
 
-        Its stack starts as a copy of your main checkout's, with its data. From
-        then on every worktree of the repository has a URL, even those your
-        agents make later: `onedrop local ls` lists them, running or asleep.
+        Open the URL and get the app the way you want new worktrees to start:
+        seeded, migrated, signed in. Every new worktree starts as a copy of it,
+        its dependencies, `.env` and databases included.
+    </Step>
+    <Step title="Open any worktree's URL">
+        Every worktree of the repository now has a URL, even those your agents
+        make later:
+
+        ```bash
+        onedrop local ls
+        # shop
+        #   ● main       running  http://main.shop.localhost:7400
+        #   ● fix-cart   asleep   http://fix-cart.shop.localhost:7400
+        ```
+
+        Opening a new worktree's URL copies the main checkout's files and data,
+        in seconds on a Mac, and the page says what it's doing until the app
+        answers. A stack sleeps 30 seconds after you stop using it and wakes the
+        moment you're back, so ten worktrees don't eat your laptop.
     </Step>
     <Step title="Let your agent check its own work">
-        Your agent runs its tests in its own stack:
-        `onedrop local exec -- php artisan test`. Opening a sleeping worktree's
-        URL wakes it, and stacks nobody uses go to sleep by themselves.
+        In its worktree, your agent runs tests, migrations and scripts in its
+        own stack:
+
+        ```bash
+        onedrop local exec -- npm test
+        ```
+
+        `onedrop local shell` opens a shell there, and `onedrop local logs -f`
+        follows the app's output.
     </Step>
 </Steps>
 
@@ -68,3 +91,5 @@ Watch it in another language: [en français](https://onedrop.io/recipes/every-wo
     OneDrop's cloud, at an address anyone on the project can open. See [Your
     worktrees, live](/guides/worktrees).
 </Tip>
+
+Everything `onedrop local` does, from what counts as using a stack to its settings, is in [Worktrees on your computer](/guides/local-worktrees).

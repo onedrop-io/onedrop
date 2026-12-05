@@ -202,6 +202,7 @@ pub fn dot(state: &str) -> String {
 /// A spinner on stderr while something takes a while, or the message once without a terminal.
 pub struct Spinner {
     running: Arc<AtomicBool>,
+    message: Arc<Mutex<String>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -217,6 +218,7 @@ impl Spinner {
 
             return Spinner {
                 running,
+                message,
                 thread: None,
             };
         }
@@ -248,7 +250,21 @@ impl Spinner {
 
         Spinner {
             running,
+            message,
             thread: Some(thread),
+        }
+    }
+
+    /// Say what it's doing now (printed on its own line without a terminal).
+    pub fn set(&self, text: impl Into<String>) {
+        let text = text.into();
+
+        if self.thread.is_none() {
+            eprintln!("{text}");
+        }
+
+        if let Ok(mut message) = self.message.lock() {
+            *message = text;
         }
     }
 

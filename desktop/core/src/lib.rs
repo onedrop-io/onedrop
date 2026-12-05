@@ -3,17 +3,14 @@
 //! worktree of a linked repository its own task and keeps its files there.
 
 pub mod api;
-pub mod backoff;
-pub mod docker;
+// This computer's Docker, git, sleep and the one runner per computer, shared with `onedrop local` (LOCAL-001).
+pub use onedrop_local::{backoff, docker, git, idle, runner};
 pub mod engine;
 pub mod exec;
-pub mod git;
-pub mod idle;
 pub mod linking;
 pub mod local;
 pub mod mcp;
 pub mod relay;
-pub mod runner;
 pub mod session;
 pub mod settings;
 pub mod sign_in;

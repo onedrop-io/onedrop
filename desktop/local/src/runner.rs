@@ -3,7 +3,7 @@
 //! app takes over: it leaves a `handoff` file, the daemon lets go within seconds, and takes over again once the app
 //! quits (it keeps trying for the lock).
 
-use crate::settings;
+use crate::config;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
@@ -16,12 +16,12 @@ pub struct RunnerLock {
 }
 
 fn lock_path() -> PathBuf {
-    settings::dir().join("runner.lock")
+    config::dir().join("runner.lock")
 }
 
 /// The desktop app asks the daemon to let go.
 pub fn handoff_path() -> PathBuf {
-    settings::dir().join("handoff")
+    config::dir().join("handoff")
 }
 
 /// Take the lock if nobody holds it. `who` ("app" or "daemon") and the process id go in the file, for `status`.
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn only_one_runner_holds_the_computer() {
-        crate::settings::tests::with_config(|_| {
+        crate::config::tests::with_config(|_| {
             assert!(holder().is_none());
 
             let lock = try_lock("daemon").expect("free");
@@ -104,15 +104,27 @@ mod tests {
             assert_eq!(holder().unwrap().0, "daemon");
 
             drop(lock);
-            assert!(holder().is_none());
+            assert!(let_go());
             assert!(try_lock("app").is_some());
         });
+    }
+
+    /// Whether the lock is free within a second. A child process other tests start (git) shares the lock file's
+    /// open description between its fork and exec, so the lock can outlive `drop` for a moment.
+    fn let_go() -> bool {
+        (0..100).any(|_| {
+            let free = holder().is_none();
+            if !free {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            free
+        })
     }
 
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
     async fn the_app_takes_over_when_the_daemon_lets_go() {
-        let _guard = crate::settings::tests::CONFIG_LOCK
+        let _guard = crate::config::tests::CONFIG_LOCK
             .lock()
             .unwrap_or_else(|p| p.into_inner());
         let folder = tempfile::tempdir().unwrap();

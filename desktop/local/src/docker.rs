@@ -17,8 +17,11 @@ pub const LABEL: &str = "onedrop.sandbox";
 /// The label naming the computer's sign-in a container belongs to.
 pub const DEVICE_LABEL: &str = "onedrop.device";
 
-/// The only containers the app touches.
+/// OneDrop's own project sandboxes (the only ones the server may ask for, through the relay).
 pub const PREFIX: &str = "onedrop-project-";
+
+/// `onedrop local`'s stacks (LOCAL-001): never reachable through the relay.
+pub const LOCAL_PREFIX: &str = "onedrop-local-";
 
 /// Seconds a stopping container gets to exit by itself before it's killed.
 const STOP_SECONDS: &str = "5";
@@ -191,30 +194,45 @@ pub async fn run(
     })
 }
 
-fn strings(args: &[&str]) -> Vec<String> {
+pub(crate) fn strings(args: &[&str]) -> Vec<String> {
     args.iter().map(|arg| arg.to_string()).collect()
 }
 
-async fn quick(args: &[&str]) -> Result<Output, String> {
+pub(crate) async fn quick(args: &[&str]) -> Result<Output, String> {
     run(&strings(args), &BTreeMap::new(), Duration::from_secs(30)).await
 }
 
-/// Only the app's own sandbox containers: names it gave them, nothing that could pass for an option.
+/// Only OneDrop's own containers: a project's sandbox or a local stack, by names given here, nothing that could pass
+/// for an option.
 pub fn check_name(name: &str) -> Result<(), String> {
-    let rest = name.strip_prefix(PREFIX).unwrap_or("");
-    let valid = !rest.is_empty()
-        && name.len() <= 128
-        && rest
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if named(name, PREFIX) || named(name, LOCAL_PREFIX) {
+        Ok(())
+    } else {
+        Err(format!(
+            "Only OneDrop's own containers ({PREFIX}… or {LOCAL_PREFIX}…) can be used."
+        ))
+    }
+}
 
-    if valid {
+/// Only a OneDrop project's sandbox (what the server may name through the relay), never a local stack.
+pub fn check_project_name(name: &str) -> Result<(), String> {
+    if named(name, PREFIX) {
         Ok(())
     } else {
         Err(format!(
             "Only OneDrop's own containers ({PREFIX}…) can be used."
         ))
     }
+}
+
+fn named(name: &str, prefix: &str) -> bool {
+    let rest = name.strip_prefix(prefix).unwrap_or("");
+
+    !rest.is_empty()
+        && name.len() <= 128
+        && rest
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 /// An environment variable's name, as `docker run --env NAME` takes it (the value comes from the environment).
@@ -351,7 +369,7 @@ pub async fn create(
 }
 
 /// sysbox-runc when this computer's Docker lists it, else privileged.
-async fn docker_inside() -> DockerInside {
+pub(crate) async fn docker_inside() -> DockerInside {
     match quick(&["info", "--format", "{{json .Runtimes}}"]).await {
         Ok(output) if output.ok() && has_sysbox(&output.stdout) => DockerInside::Sysbox,
         _ => DockerInside::Privileged,
@@ -683,7 +701,7 @@ pub fn parse_containers(stdout: &str) -> Vec<Container> {
     stdout
         .lines()
         .filter_map(|line| line.split_once('\t'))
-        .filter(|(name, _)| check_name(name.trim()).is_ok())
+        .filter(|(name, _)| check_project_name(name.trim()).is_ok())
         .map(|(name, created)| Container {
             name: name.trim().to_string(),
             created: created.trim().to_string(),
@@ -708,7 +726,7 @@ pub async fn running(device: u64) -> Vec<String> {
         .stdout
         .lines()
         .map(str::trim)
-        .filter(|name| check_name(name).is_ok())
+        .filter(|name| check_project_name(name).is_ok())
         .map(String::from)
         .collect()
 }
@@ -897,6 +915,10 @@ mod tests {
         assert!(check_name("postgres").is_err());
         assert!(check_name("onedrop-project-9 --privileged").is_err());
         assert!(check_name("onedrop-project-9/../x").is_err());
+        assert!(check_name("onedrop-local-zap-main").is_ok());
+        assert!(check_name("onedrop-local-").is_err());
+        assert!(check_project_name("onedrop-local-zap-main").is_err());
+        assert!(check_project_name("onedrop-project-9-ab12cd").is_ok());
     }
 
     #[test]

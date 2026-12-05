@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 onedrop-core.workspace = true
+onedrop-local.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

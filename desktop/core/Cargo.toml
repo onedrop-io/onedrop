@@ -8,6 +8,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+onedrop-local.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 keyring.workspace = true
@@ -28,3 +29,4 @@ notify.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+onedrop-local = { workspace = true, features = ["test-support"] }

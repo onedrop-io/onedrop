@@ -90,6 +90,7 @@
                             "guides/source-control",
                             "guides/pull-requests",
                             "guides/worktrees",
+                            "guides/local-worktrees",
                             "guides/agent-skills",
                             "guides/mcp-servers",
                             "guides/publish",
@@ -191,6 +192,7 @@
                             "testing/desktop",
                             "testing/computers",
                             "testing/worktrees",
+                            "testing/local",
                             "testing/error-reporting",
                             "testing/deploys"
                         ]

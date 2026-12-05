@@ -5,6 +5,7 @@
 mod agents;
 mod commands;
 mod daemon;
+mod local;
 mod prompt;
 mod ui;
 
@@ -99,6 +100,52 @@ enum Command {
     Agents,
     /// Keep linked repositories' worktrees in sync, and run this computer's projects, in the background.
     Daemon(DaemonArgs),
+    /// A full-stack address for every worktree, run in this computer's Docker, without OneDrop.
+    #[command(subcommand)]
+    Local(LocalCommand),
+}
+
+#[derive(Subcommand)]
+enum LocalCommand {
+    /// Start this worktree's stack (a copy of the main checkout's, for a new worktree) and print its address.
+    Up,
+    /// Remove this worktree's stack and its Docker data (the worktree's files stay).
+    Down {
+        /// Also for the main checkout, whose data new worktrees copy.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Stop this worktree's stack, keeping its data (its address starts it again).
+    Stop,
+    /// Every worktree's address and whether its stack runs.
+    #[command(alias = "status")]
+    Ls {
+        #[arg(long)]
+        json: bool,
+    },
+    /// This worktree's address.
+    Url,
+    /// Open this worktree's address in the browser.
+    Open,
+    /// Run a command in this worktree's stack.
+    Exec {
+        /// The command and its arguments.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        command: Vec<String>,
+    },
+    /// A shell in this worktree's stack.
+    Shell,
+    /// The app's output in this worktree's stack.
+    Logs {
+        /// Keep following.
+        #[arg(short, long)]
+        follow: bool,
+        /// How many lines.
+        #[arg(short = 'n', long, default_value_t = 200)]
+        lines: u64,
+    },
+    /// Serve the addresses here, in the foreground (`up` starts this in the background when nothing does).
+    Serve,
 }
 
 #[derive(Args)]
@@ -164,6 +211,7 @@ fn main() -> ExitCode {
         }
         Command::Mcp => onedrop_core::block_on(commands::mcp()),
         Command::Agents => agents::install(true),
+        Command::Local(command) => return local_command(command),
         Command::Daemon(args) => {
             if args.install {
                 daemon::install()
@@ -182,6 +230,27 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn local_command(command: LocalCommand) -> ExitCode {
+    let result = match command {
+        LocalCommand::Up => onedrop_core::block_on(local::up()),
+        LocalCommand::Down { yes } => onedrop_core::block_on(local::down(yes)),
+        LocalCommand::Stop => onedrop_core::block_on(local::stop()),
+        LocalCommand::Ls { json } => onedrop_core::block_on(local::ls(json)),
+        LocalCommand::Url => local::url(),
+        LocalCommand::Open => local::open(),
+        LocalCommand::Exec { command } => {
+            return exit(onedrop_core::block_on(local::exec(command)))
+        }
+        LocalCommand::Shell => return exit(onedrop_core::block_on(local::shell())),
+        LocalCommand::Logs { follow, lines } => {
+            return exit(onedrop_core::block_on(local::logs(follow, lines)))
+        }
+        LocalCommand::Serve => onedrop_core::block_on(local::serve()),
+    };
+
+    exit(result.map(|()| 0))
 }
 
 /// A command's exit code as the process's.
@@ -236,5 +305,18 @@ mod tests {
         ])
         .is_ok());
         assert!(Cli::try_parse_from(["onedrop", "daemon", "--install", "--uninstall"]).is_err());
+
+        let cli = Cli::try_parse_from(["onedrop", "local", "exec", "npm", "test", "-w"]).unwrap();
+        let Command::Local(LocalCommand::Exec { command }) = cli.command else {
+            panic!("local exec")
+        };
+        assert_eq!(command, vec!["npm", "test", "-w"]);
+        assert!(matches!(
+            Cli::try_parse_from(["onedrop", "local", "status", "--json"])
+                .unwrap()
+                .command,
+            Command::Local(LocalCommand::Ls { json: true })
+        ));
+        assert!(Cli::try_parse_from(["onedrop", "local", "down", "--yes"]).is_ok());
     }
 }

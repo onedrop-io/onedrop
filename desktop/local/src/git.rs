@@ -156,6 +156,8 @@ pub fn pushed(dir: &Path, branch: &str) -> bool {
 pub fn worktrees(common: &Path) -> Result<Vec<Worktree>, String> {
     let mut command = Command::new("git");
     command
+        // Never the process's own folder, which may be a worktree removed since (a long-running server's).
+        .current_dir(common)
         .arg("--git-dir")
         .arg(common)
         .args(["worktree", "list", "--porcelain"])
@@ -173,7 +175,7 @@ pub fn worktrees(common: &Path) -> Result<Vec<Worktree>, String> {
                 None
             } else {
                 ids.iter()
-                    .find(|(path, _)| crate::settings::same_path(path, &worktree.path))
+                    .find(|(path, _)| crate::config::same_path(path, &worktree.path))
                     .map(|(_, id)| id.clone())
                     .or_else(|| {
                         worktree
@@ -326,9 +328,11 @@ pub fn is_safe_path(path: &str) -> bool {
         && !path.starts_with(".git/")
 }
 
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
+/// Git repositories for tests, here and in crates that use this one (with the `test-support` feature).
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing {
+    use std::path::Path;
+    use std::process::Command;
 
     pub fn run(dir: &Path, args: &[&str]) {
         let status = Command::new("git")
@@ -361,6 +365,12 @@ pub(crate) mod tests {
 
         folder
     }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::testing::{repository, run};
+    use super::*;
 
     #[test]
     fn the_file_set_is_what_git_would_see() {
@@ -380,6 +390,23 @@ pub(crate) mod tests {
         // A tracked file deleted from the folder isn't in it.
         std::fs::remove_file(root.join("README.md")).unwrap();
         assert_eq!(file_set(&root).unwrap(), vec![".gitignore", "src/new.rs"]);
+    }
+
+    #[test]
+    fn worktrees_are_listed_even_from_a_removed_folder() {
+        let folder = repository();
+        let root = folder.path().join("app");
+        let common = common_dir(&root).unwrap();
+        // A long-running server started in a worktree that's since been removed.
+        let gone = tempfile::tempdir().unwrap();
+        let before = std::env::current_dir().unwrap();
+        std::env::set_current_dir(gone.path()).unwrap();
+        drop(gone);
+
+        let listed = worktrees(&common);
+        std::env::set_current_dir(before).unwrap();
+
+        assert_eq!(listed.unwrap().len(), 1);
     }
 
     #[test]
@@ -431,7 +458,7 @@ pub(crate) mod tests {
     }
 
     fn same(a: &Path, b: &Path) -> bool {
-        crate::settings::same_path(a, b)
+        crate::config::same_path(a, b)
     }
 
     #[test]

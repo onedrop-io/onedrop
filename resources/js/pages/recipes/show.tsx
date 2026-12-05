@@ -225,26 +225,53 @@ export default function RecipePage({
                                             <p className="mt-2 leading-relaxed text-[#B3A69C]">
                                                 {step.body}
                                             </p>
+                                            {step.code && (
+                                                <pre className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#141110] p-4 font-mono text-sm leading-relaxed text-[#F5EDE6]">
+                                                    <code>{step.code}</code>
+                                                </pre>
+                                            )}
                                         </div>
                                     </li>
                                 ))}
                             </ol>
 
                             <div className="mt-12 flex flex-wrap items-center gap-4">
-                                <Link
-                                    href={isLoggedIn ? dashboard() : register()}
-                                    className="inline-flex items-center justify-center rounded-xl bg-[#FF4D1C] px-6 py-3.5 font-semibold text-[#0A0807] hover:bg-[#FF6A3D] focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none"
-                                    data-test="recipe-start"
-                                >
-                                    {isLoggedIn
-                                        ? 'Open your dashboard'
-                                        : 'Start this recipe, free'}
-                                </Link>
-                                {!isLoggedIn && (
-                                    <span className="text-sm text-[#7D7068]">
-                                        Free to start, on the AI plan you
-                                        already have.
-                                    </span>
+                                {recipe.guide ? (
+                                    <>
+                                        <a
+                                            href={recipe.guide}
+                                            className="inline-flex items-center justify-center rounded-xl bg-[#FF4D1C] px-6 py-3.5 font-semibold text-[#0A0807] hover:bg-[#FF6A3D] focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none"
+                                            data-test="recipe-guide"
+                                        >
+                                            Read the full guide
+                                        </a>
+                                        <span className="text-sm text-[#7D7068]">
+                                            No account needed. The guide covers
+                                            the rest.
+                                        </span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Link
+                                            href={
+                                                isLoggedIn
+                                                    ? dashboard()
+                                                    : register()
+                                            }
+                                            className="inline-flex items-center justify-center rounded-xl bg-[#FF4D1C] px-6 py-3.5 font-semibold text-[#0A0807] hover:bg-[#FF6A3D] focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none"
+                                            data-test="recipe-start"
+                                        >
+                                            {isLoggedIn
+                                                ? 'Open your dashboard'
+                                                : 'Start this recipe, free'}
+                                        </Link>
+                                        {!isLoggedIn && (
+                                            <span className="text-sm text-[#7D7068]">
+                                                Free to start, on the AI plan
+                                                you already have.
+                                            </span>
+                                        )}
+                                    </>
                                 )}
                             </div>
                         </div>

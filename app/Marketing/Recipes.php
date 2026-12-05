@@ -30,21 +30,31 @@ class Recipes
                 steps: [
                     [
                         'title' => 'Install the onedrop command',
-                        'body' => 'Run brew install onedrop-io/tap/onedrop (or curl -fsSL https://onedrop.io/cli | sh). You don’t need to sign in.',
+                        'body' => 'On a Mac or Linux, with Homebrew. Without it, run curl -fsSL https://onedrop.io/cli | sh. You don’t need to sign in.',
+                        'code' => 'brew install onedrop-io/tap/onedrop',
                     ],
                     [
                         'title' => 'Tell it how to start your app',
-                        'body' => 'Add .onedrop/dev to the repository: a script that starts your services (docker compose up -d) and your app on $PORT. Commit it, so every worktree has it.',
+                        'body' => 'Add .onedrop/dev to the repository: a script that starts your services and your app on $PORT. Each worktree runs in a container of its own with Docker inside, so docker compose starts that worktree’s own database on its usual ports. Make it executable and commit it, so every worktree has it.',
+                        'code' => "#!/usr/bin/env bash\nset -e\ndocker compose up -d\nnpm install\nexec npm run dev -- --port \"\$PORT\" --host 0.0.0.0",
                     ],
                     [
-                        'title' => 'Run onedrop local up',
-                        'body' => 'Run it in any worktree. Its stack starts as a copy of your main checkout’s, data included, and its URL is printed. From then on every worktree has one, even those your agents make later: onedrop local ls lists them.',
+                        'title' => 'Start your main checkout first',
+                        'body' => 'Run it in your main checkout and get its app the way you want new worktrees to start: seeded, migrated, signed in. Every new worktree starts as a copy of it, its database and dependencies included.',
+                        'code' => "cd ~/code/shop\nonedrop local up\n# ✓ main is at http://main.shop.localhost:7400",
+                    ],
+                    [
+                        'title' => 'Open any worktree’s URL',
+                        'body' => 'Every worktree of the repository now has a URL, even those your agents make later. Opening a new one copies the main checkout’s files and data in seconds and says what it’s doing until the app answers. Stacks sleep 30 seconds after you stop using them and wake the moment you’re back.',
+                        'code' => "onedrop local ls\n# shop\n#   ● main       running  http://main.shop.localhost:7400\n#   ● fix-cart   asleep   http://fix-cart.shop.localhost:7400",
                     ],
                     [
                         'title' => 'Let your agent check its own work',
-                        'body' => 'Your agent runs its tests in its own stack with onedrop local exec. Opening a sleeping worktree’s URL wakes it, and unused stacks go to sleep by themselves. To share one with your team, put it on OneDrop’s cloud with onedrop link.',
+                        'body' => 'In its worktree, your agent runs tests, migrations and scripts in its own stack. To share one with your team, put it on OneDrop’s cloud with onedrop link.',
+                        'code' => 'onedrop local exec -- npm test',
                     ],
                 ],
+                guide: 'https://docs.onedrop.io/guides/local-worktrees',
             ),
             // RECIPE-002, recorded by tests/Browser/Videos/FirstAppTest.php.
             new Recipe(

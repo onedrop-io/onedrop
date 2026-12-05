@@ -12,7 +12,10 @@ export type Recipe = {
     time: string;
     description: string;
     needs: string[];
-    steps: { title: string; body: string }[];
+    /** `code`: what to type for the step. */
+    steps: { title: string; body: string; code?: string }[];
+    /** The docs page with everything about it, for a recipe that needs no account: its page sends people there instead of to sign up. */
+    guide: string | null;
     /** The rendered video and its poster (VIDEO-001), or null until they're rendered. */
     video: string | null;
     poster: string | null;
