@@ -1,120 +1,175 @@
 name: ci fix
 
-# When `tests` fails, opens an issue with the failure and assigns it to Copilot cloud agent, which fixes it
-# in a PR into the branch that failed. Nothing lands until a person merges that PR.
-# Skips fork PRs (their logs could steer the agent), Copilot's own copilot/* branches, runs whose branch has
-# moved on, and branches that already have an open ci-fix issue.
-# Needs the COPILOT_TOKEN secret: a fine-grained token from someone with Copilot cloud agent, with read access
-# to metadata and read/write to actions, contents, issues and pull requests. GITHUB_TOKEN can't assign Copilot.
+# When `tests` fails on main, Claude Code finds the cause and fixes it, and the fix is pushed to main once
+# `composer ci:check` and the Worker tests pass on it. Nobody reviews it first: main heals itself (REQ.md, Install,
+# deploy and admin). Claude never commits or pushes; this workflow checks its work, then commits and pushes it.
+# Skips a run whose commit is no longer main's newest (that newer commit's run fixes it, if it still fails), and stops
+# after 3 fixes in a row that didn't pass, opening a `ci-fix` issue instead of looping on the bill.
+# A push made with GITHUB_TOKEN starts no workflows, so it starts `tests` on the fix itself; that green run is what
+# releases the desktop app.
+# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (`claude setup-token`); without it, it says so and does nothing.
 
 on:
   workflow_run:
     workflows: [tests]
     types: [completed]
+    branches: [main]
 
 permissions:
-  actions: read
+  actions: write
+  contents: write
+  issues: write
 
 concurrency:
-  group: ci-fix-${{ github.event.workflow_run.head_branch }}
+  group: ci-fix-main
   cancel-in-progress: false
 
 jobs:
-  assign:
+  fix:
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      !startsWith(github.event.workflow_run.head_branch, 'copilot/')
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     env:
-      HAS_COPILOT_TOKEN: ${{ secrets.COPILOT_TOKEN != '' }}
+      GH_TOKEN: ${{ github.token }}
+      HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
       FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
       FAILED_RUN_URL: ${{ github.event.workflow_run.html_url }}
       FAILED_SHA: ${{ github.event.workflow_run.head_sha }}
-      BASE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      # Fixes in a row (the newest commits on main, each a fix) before it gives up.
+      MAX_TRIES: 3
     steps:
-      - name: Skip without a Copilot token
-        if: env.HAS_COPILOT_TOKEN != 'true'
-        run: echo "::notice::COPILOT_TOKEN isn't set; not asking Copilot to fix the failed tests."
-
-      - name: Write the issue
-        id: issue
-        if: env.HAS_COPILOT_TOKEN == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Is there something to fix?
+        id: plan
         run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$BASE_BRANCH" --jq .commit.sha || true)
+          if [ "$HAS_CLAUDE_TOKEN" != true ]; then
+            echo "::warning::CLAUDE_CODE_OAUTH_TOKEN isn't set; main's failed tests won't be fixed by themselves."
+            exit 0
+          fi
+
+          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
           if [ "$head" != "$FAILED_SHA" ]; then
-            echo "::notice::$BASE_BRANCH has moved past $FAILED_SHA; its newer run gets its own fix."
+            echo "::notice::main has moved past $FAILED_SHA; its newer run gets its own fix."
             exit 0
           fi
 
-          title="Fix failing tests on $BASE_BRANCH"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label ci-fix --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
-          if [ -n "$open" ]; then
-            echo "::notice::#$open is already fixing $BASE_BRANCH."
+          # The fixes at the top of main, in a row: each carries a CI-Fix trailer.
+          tries=0
+          for message in $(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&per_page=$MAX_TRIES" \
+            --jq '.[] | .commit.message | test("(?m)^CI-Fix: ") | tostring'); do
+            [ "$message" = true ] || break
+            tries=$((tries + 1))
+          done
+
+          if [ "$tries" -ge "$MAX_TRIES" ]; then
+            title="main's tests still fail after $MAX_TRIES fixes"
+            open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label ci-fix --state open --json number --jq '.[0].number')
+            if [ -z "$open" ]; then
+              gh label create ci-fix --repo "$GITHUB_REPOSITORY" --color d73a4a \
+                --description "Failing tests that didn't fix themselves" 2>/dev/null || true
+              gh issue create --repo "$GITHUB_REPOSITORY" --label ci-fix --title "$title" \
+                --body "Claude's last $MAX_TRIES fixes on main didn't pass. The latest failure: $FAILED_RUN_URL. It tries again after the next push that isn't a fix."
+            fi
+            echo "::error::$title; see the ci-fix issue."
             exit 0
           fi
 
-          # An issue body holds 65,536 characters; keep the end of the log, where the failures are.
-          log=$(gh run view "$FAILED_RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed | tail -c 50000)
-          {
-            echo "The \`tests\` workflow failed on \`$BASE_BRANCH\` at $FAILED_SHA: $FAILED_RUN_URL"
-            echo
-            echo "CI runs \`composer ci:check\` (front-end lint and types, Pint, PHPStan, Pest including browser tests) and"
-            echo "\`node --test infra/cloudflare/preview-gateway/worker.test.mjs\`."
-            echo
-            echo "<details><summary>Failed steps' log (end)</summary>"
-            echo
-            echo '```'
-            echo "$log"
-            echo '```'
-            echo
-            echo "</details>"
-          } > body.md
-          echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "fix=true" >> "$GITHUB_OUTPUT"
 
-      - name: Assign it to Copilot
-        if: steps.issue.outputs.title != ''
-        env:
-          GH_TOKEN: ${{ secrets.COPILOT_TOKEN }}
-          TITLE: ${{ steps.issue.outputs.title }}
-          INSTRUCTIONS: >-
-            Find which check failed and rerun just that check to reproduce it. If it passes when rerun, it's flaky:
-            rerun it several times (e.g. Pest's --repeat) to catch it, and fix the cause (timing, ordering, shared state,
-            unseeded randomness, the real clock), not the symptom. Fix the root cause in the app code or the test,
-            whichever is wrong; read REQ.md's section for the feature first so you don't undo a recorded decision.
-            Never skip, delete or loosen a test or an assertion, add sleeps, or raise timeouts just to make it pass.
-            Run vendor/bin/pint --dirty and npx vp check --fix on what you change, then rerun the failed check and
-            composer ci:check until both pass. In the PR, say what failed, the root cause, whether it was flaky, and
-            what you ran to check the fix.
+      - name: Checkout main
+        if: steps.plan.outputs.fix == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 20
+
+      - name: Setup PHP
+        if: steps.plan.outputs.fix == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        if: steps.plan.outputs.fix == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application
+        if: steps.plan.outputs.fix == 'true'
+        run: composer setup
+
+      - name: Install Playwright's Chromium (browser tests)
+        if: steps.plan.outputs.fix == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Save the failed log
+        if: steps.plan.outputs.fix == 'true'
+        run: gh run view "$FAILED_RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed | tail -c 80000 > "$RUNNER_TEMP/failed.log"
+
+      - name: Fix it with Claude Code
+        if: steps.plan.outputs.fix == 'true'
+        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 300
+            --allowedTools Bash,Read,Edit,Write,Glob,Grep,TodoWrite
+          prompt: |
+            The `tests` workflow failed on main at ${{ github.event.workflow_run.head_sha }}: ${{ github.event.workflow_run.html_url }}
+            The end of its failed steps' log is in ${{ runner.temp }}/failed.log. The checkout is that commit, set up the
+            way CI sets it up (`composer setup`, Playwright's Chromium). CI runs `composer ci:check` (vp check, tsc,
+            Pint, then Pest: `php artisan test --parallel --testsuite=Unit,Feature,Integration`, then
+            `php artisan test --testsuite=Browser` on its own, never in parallel) and
+            `node --test infra/cloudflare/preview-gateway/worker.test.mjs infra/cloudflare/preview-gateway/device-relay.test.mjs infra/cloudflare/session-proxy/worker.test.mjs`.
+
+            Make main pass again:
+            1. Find which check failed in the log, and rerun just that check to reproduce it.
+            2. If it passes when rerun, it's flaky: rerun it several times (Pest's --repeat) to catch it, and fix the
+               cause (timing, ordering, shared state, unseeded randomness, the real clock), not the symptom.
+            3. Fix the root cause in the app code or in the test, whichever is wrong. Read the feature's section of
+               REQ.md (and its SPEC.md entry) first, so you don't undo a recorded decision.
+            4. Never skip, delete or loosen a test or an assertion, add sleeps, or raise timeouts just to make it pass.
+               Formatting failures are fixed with `npx vp fmt <files>` and `vendor/bin/pint <files>`.
+            5. Rerun the failed check, then `composer ci:check`, until both pass.
+
+            Don't commit, push, or open issues or pull requests: leave your changes in the working tree; this workflow
+            checks them and commits them. Last, write the commit message to ${{ runner.temp }}/commit-message.txt: one
+            paragraph in plain words saying what failed, its root cause, whether it was flaky, and what you changed.
+
+      - name: Check the fix
+        if: steps.plan.outputs.fix == 'true'
         run: |
-          gh label create ci-fix --repo "$GITHUB_REPOSITORY" --color d73a4a --description "Failing tests for Copilot to fix" 2>/dev/null || true
-          owner=${GITHUB_REPOSITORY%/*}
-          name=${GITHUB_REPOSITORY#*/}
-          # shellcheck disable=SC2016 # $owner and $name are GraphQL variables
-          ids=$(gh api graphql -f owner="$owner" -f name="$name" -f query='
-            query($owner: String!, $name: String!) {
-              repository(owner: $owner, name: $name) {
-                id
-                labels(query: "ci-fix", first: 1) { nodes { id } }
-                suggestedActors(capabilities: [CAN_BE_ASSIGNED], first: 100) { nodes { login ... on Bot { id } } }
-              }
-            }')
-          repo_id=$(jq -r '.data.repository.id' <<< "$ids")
-          label_id=$(jq -r '.data.repository.labels.nodes[0].id' <<< "$ids")
-          bot_id=$(jq -r '.data.repository.suggestedActors.nodes[] | select(.login == "copilot-swe-agent") | .id' <<< "$ids")
-          if [ -z "$bot_id" ]; then
-            echo "::error::Copilot cloud agent isn't enabled for this repository or for COPILOT_TOKEN's owner."
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "::error::Claude changed nothing."
             exit 1
           fi
-          # shellcheck disable=SC2016 # so are $repo, $title and the rest
-          gh api graphql -H 'GraphQL-Features: issues_copilot_assignment_api_support,coding_agent_model_selection' \
-            -f repo="$repo_id" -f label="$label_id" -f bot="$bot_id" -f title="$TITLE" -F body=@body.md \
-            -f base="$BASE_BRANCH" -f instructions="$INSTRUCTIONS" -f query='
-            mutation($repo: ID!, $label: ID!, $bot: ID!, $title: String!, $body: String!, $base: String!, $instructions: String!) {
-              createIssue(input: {
-                repositoryId: $repo, title: $title, body: $body, labelIds: [$label], assigneeIds: [$bot],
-                agentAssignment: { targetRepositoryId: $repo, baseRef: $base, customInstructions: $instructions }
-              }) { issue { url } }
-            }' --jq '.data.createIssue.issue.url'
+          composer ci:check
+          node --test infra/cloudflare/preview-gateway/worker.test.mjs infra/cloudflare/preview-gateway/device-relay.test.mjs infra/cloudflare/session-proxy/worker.test.mjs
+
+      - name: Push it to main
+        if: steps.plan.outputs.fix == 'true'
+        run: |
+          message="$RUNNER_TEMP/commit-message.txt"
+          [ -s "$message" ] || echo "Fix main's failing tests" > "$message"
+          printf '\nCI-Fix: %s\n' "$FAILED_RUN_URL" >> "$message"
+
+          git config user.name "claude[bot]"
+          git config user.email "41898282+claude[bot]@users.noreply.github.com"
+          git add -A
+          git commit -F "$message"
+
+          if ! git push origin HEAD:main; then
+            echo "::notice::main moved while this was fixing; the newer commit's run fixes it if it still fails."
+            exit 0
+          fi
+
+          # Pushed with GITHUB_TOKEN, so nothing starts on its own: run the tests on the fix (a green run releases
+          # the desktop app).
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref main

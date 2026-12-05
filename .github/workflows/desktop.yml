@@ -2,8 +2,8 @@ name: desktop
 
 # Builds the desktop app (DESK-004) for macOS, Windows and Linux and publishes it as a GitHub release, which the
 # installed apps update to: once a day when main changed since the last release, or by hand (any time). What's released
-# is the newest commit on main whose tests passed, or, run by hand, a commit on main given as `sha` (its tests must have
-# passed): GitHub's list of runs can lag behind a run that just finished.
+# is the newest commit on main whose tests passed (pushed, or run by the ci fix workflow), or, run by hand, a commit on
+# main given as `sha` (its tests must have passed): GitHub's list of runs can lag behind a run that just finished.
 #   desktop-v1.0.<n>   the release, with its installers and the updater's signed bundles
 #   desktop-latest     where installed apps look for updates (latest.json) and the home page's download links point
 #                      (the installers, under names that don't change), moved to each new release; also the `onedrop`
@@ -70,8 +70,9 @@ jobs:
               exit 1
             fi
           else
-            sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push \
-              --status success --limit 1 --json headSha -q '.[0].headSha')
+            sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --branch main \
+              --status success --limit 20 --json headSha,event \
+              -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].headSha')
           fi
 
           if [ -z "$sha" ]; then

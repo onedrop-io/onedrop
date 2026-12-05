@@ -1,18 +1,23 @@
 name: tests
 
+# Runs what `composer ci:check` runs, split into jobs that run at the same time: the quick checks (formatting, types,
+# Pint, PHPStan, the Worker tests), the PHP suites in parallel processes, and the browser tests in 4 shards, each with
+# its own browser. `ci` passes only when all of them do; the desktop release and the ci fix workflow read it.
+
 on:
   push:
     branches:
       - main
   pull_request:
+  # The ci fix workflow starts it on its own fixes: a push made with GITHUB_TOKEN starts no workflows.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  ci:
+  checks:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,19 +39,108 @@ jobs:
       - name: Setup Application
         run: composer setup
 
-      - name: Install Playwright's Chromium (browser tests)
-        run: npx playwright install --with-deps chromium
+      - name: Formatting and lint (vp check)
+        run: npm run check
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Types (tsc)
+        run: npm run types:check
+
+      - name: Pint and PHPStan
+        run: |
+          composer lint:check
+          composer types:check
 
       - name: Cloudflare Worker tests (preview gateway, session proxy)
         run: node --test infra/cloudflare/preview-gateway/worker.test.mjs infra/cloudflare/preview-gateway/device-relay.test.mjs infra/cloudflare/session-proxy/worker.test.mjs
+
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application
+        run: composer setup
+
+      - name: Unit, Feature and Integration tests
+        run: |
+          php artisan config:clear --ansi
+          php artisan test --parallel --testsuite=Unit,Feature,Integration
+
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application
+        run: composer setup
+
+      # Chromium is the same download until Playwright changes; its system libraries still come from apt.
+      - name: Cache Playwright's Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests (shard ${{ matrix.shard }} of 4)
+        run: |
+          php artisan config:clear --ansi
+          php artisan test --testsuite=Browser --shard=${{ matrix.shard }}/4
 
       - name: Upload browser test screenshots
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: browser-screenshots
+          name: browser-screenshots-${{ matrix.shard }}
           path: tests/Browser/Screenshots
           if-no-files-found: ignore
+
+  ci:
+    needs: [checks, php, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Everything passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

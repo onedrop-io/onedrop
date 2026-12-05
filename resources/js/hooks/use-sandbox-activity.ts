@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import SandboxActivityController from '@/actions/App/Http/Controllers/SandboxActivityController';
 import { jsonRequest } from '@/lib/json-request';
+import { timerMs } from '@/lib/timer-scale';
 
 // Well within the half minute a person's use keeps the sandbox awake (Sandbox::USE_SECONDS).
-const EVERY_MS = 10_000;
+const EVERY_MS = timerMs(10_000);
 
 // Clicking, typing or scrolling pings at most this often.
-const ACTIVITY_MS = 5_000;
+const ACTIVITY_MS = timerMs(5_000);
 
 // A visible page nobody has touched for this long (a window left open, focused or not) stops keeping the sandbox
 // awake. Waking takes about a second, so only real input (or an agent run, held awake by the server) counts.
-const UNUSED_MS = 30_000;
+const UNUSED_MS = timerMs(30_000);
 
 // Using the page. Input inside the preview or Shell frame never reaches it: those frames post `activity` instead.
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
@@ -45,6 +46,8 @@ export function useSandboxActivity(
         let lastPing = 0;
         let lastUsed = Date.now();
         let gone = false;
+        // Closed, or kept in the back-forward cache: its timer no longer pings until the page is shown again.
+        let closed = false;
 
         const inUse = () => Date.now() - lastUsed < UNUSED_MS;
 
@@ -74,7 +77,7 @@ export function useSandboxActivity(
         // A sandbox can fall asleep with the tab still visible (the computer slept): the ping that wakes it reloads the
         // preview too.
         const onTimer = () => {
-            if (document.visibilityState !== 'visible') {
+            if (closed || document.visibilityState !== 'visible') {
                 return;
             }
 
@@ -160,6 +163,15 @@ export function useSandboxActivity(
             }
         };
 
+        const onHide = () => {
+            closed = true;
+            leave();
+        };
+
+        const onShow = () => {
+            closed = false;
+        };
+
         const timer = window.setInterval(onTimer, EVERY_MS);
         document.addEventListener('visibilitychange', onVisible);
         ACTIVITY_EVENTS.forEach((event) =>
@@ -168,7 +180,8 @@ export function useSandboxActivity(
         document.addEventListener('pointermove', onMove, { passive: true });
         window.addEventListener('focus', onActivity);
         window.addEventListener('blur', onBlur);
-        window.addEventListener('pagehide', leave);
+        window.addEventListener('pagehide', onHide);
+        window.addEventListener('pageshow', onShow);
         window.addEventListener('message', onMessage);
 
         return () => {
@@ -180,7 +193,8 @@ export function useSandboxActivity(
             document.removeEventListener('pointermove', onMove);
             window.removeEventListener('focus', onActivity);
             window.removeEventListener('blur', onBlur);
-            window.removeEventListener('pagehide', leave);
+            window.removeEventListener('pagehide', onHide);
+            window.removeEventListener('pageshow', onShow);
             window.removeEventListener('message', onMessage);
             leave();
         };

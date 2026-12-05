@@ -294,8 +294,6 @@ test('on a phone the tabs are a bar along the bottom, with the rest in a sheet',
         ->assertSee('Open in a new window')
         ->assertNoJavaScriptErrors();
 
-    $page->screenshot(filename: 'mobile-tab-bar');
-
     $page->resize(1600, 900)
         ->assertMissing('@mobile-tab-bar')
         ->assertVisible('@tab-preview');
@@ -322,8 +320,6 @@ test('on a phone the header\'s commit and share are in one menu, leaving room fo
         ->assertSee('Show it off')
         ->assertVisible('@share-prompt')
         ->assertNoJavaScriptErrors();
-
-    $page->screenshot(filename: 'mobile-header');
 
     $page->resize(1600, 900)
         ->assertVisible('@share-button')

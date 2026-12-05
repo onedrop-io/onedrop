@@ -7,6 +7,28 @@ use App\Models\User;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxProvider;
 
+// The workspace pings every second instead of every 10 (EVERY_MS in use-sandbox-activity.ts), so a tick is a moment.
+beforeEach(fn () => config(['testing.timer_scale' => 0.1]));
+
+/**
+ * One ping's turn, and a little more.
+ */
+const PING_SECONDS = 1.5;
+
+/**
+ * Wait until a check passes, up to a few seconds.
+ */
+function eventually(mixed $page, Closure $check, float $seconds = 5): mixed
+{
+    $deadline = microtime(true) + $seconds;
+
+    while (! ($result = $check()) && microtime(true) < $deadline) {
+        $page->wait(0.1);
+    }
+
+    return $result;
+}
+
 /**
  * Count the workspace's activity pings from now on, in window.__pings.
  */
@@ -40,16 +62,14 @@ test("waking the sandbox keeps the preview's page as it was; one its dev server 
     $provider->wakes = true;
 
     $page->script("document.dispatchEvent(new PointerEvent('pointerdown'))");
-    $page->wait(12);
 
-    expect($sandbox->fresh()->suspended_at)->toBeNull()
+    expect(eventually($page, fn () => $sandbox->fresh()->suspended_at === null))->toBeTrue()
         ->and($page->script("document.querySelector('[data-test=preview-frame]').dataset.stale ?? null"))->toBe('yes');
 
     // Its page says the sandbox was asleep (the gateway's notice): it reloads, now the sandbox is awake.
     $page->script("window.dispatchEvent(new MessageEvent('message', { data: { onedrop: 'asleep' }, source: document.querySelector('[data-test=preview-frame]').contentWindow }))");
-    $page->wait(3);
 
-    expect($page->script("document.querySelector('[data-test=preview-frame]').dataset.stale ?? null"))->toBeNull();
+    expect(eventually($page, fn () => $page->script("document.querySelector('[data-test=preview-frame]').dataset.stale ?? null") === null))->toBeTrue();
 })->group('SBX-007');
 
 test('a visible workspace nobody touches for half a minute stops keeping its sandbox awake, and using it wakes it', function () {
@@ -67,14 +87,14 @@ test('a visible workspace nobody touches for half a minute stops keeping its san
     $sandbox->forceFill(['suspended_at' => now()])->save();
     $provider->wakes = true;
 
-    $page->wait(12);
+    $page->wait(PING_SECONDS);
 
     expect($page->script('window.__pings'))->toBe(0)
         ->and($sandbox->fresh()->suspended_at)->not->toBeNull();
 
-    $page->click('@tab-preview')->wait(2);
+    $page->click('@tab-preview');
 
-    expect($sandbox->fresh()->suspended_at)->toBeNull();
+    expect(eventually($page, fn () => $sandbox->fresh()->suspended_at === null))->toBeTrue();
 })->group('SBX-007', 'SBX-014');
 
 test('hiding or closing the workspace stops its pings and tells the server nothing: the sandbox sleeps half a minute after the last use', function (string $leave) {
@@ -89,7 +109,7 @@ test('hiding or closing the workspace stops its pings and tells the server nothi
     $provider->deadlines = [];
 
     $page->script($leave);
-    $page->wait(1);
+    $page->wait(PING_SECONDS);
 
     expect($page->script('window.__pings'))->toBe(0)
         ->and($provider->deadlines)->toBe([]);
@@ -122,7 +142,7 @@ test('a workspace left alone keeps its preview and Shell as they are, since thei
     // Hidden, then untouched far past the cutoff.
     $page->script("Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))");
     $page->script('const realNow = Date.now; Date.now = () => realNow() + 10 * 60_000');
-    $page->wait(12);
+    $page->wait(PING_SECONDS);
 
     expect($page->script("document.querySelector('[data-test=preview-frame]')?.dataset.kept ?? null"))->toBe('yes')
         ->and($page->script("document.querySelector('[data-test=shell-frame]')?.dataset.kept ?? null"))->toBe('yes');
@@ -152,14 +172,15 @@ test('a focused preview with no input lets its sandbox sleep, and input reported
     $page->script('const realNow = Date.now; window.__skew = 0; Date.now = () => realNow() + window.__skew');
     $page->script("document.querySelector('[data-test=preview-frame]').focus()");
     $page->script("window.__skew = 2 * 60_000; window.dispatchEvent(new MessageEvent('message', { data: { onedrop: 'activity' }, source: document.querySelector('[data-test=preview-frame]').contentWindow }))");
-    $page->wait(12);
 
-    $pings = $page->script('window.__pings');
+    $pings = eventually($page, fn () => $page->script('window.__pings'));
     expect($pings)->toBeGreaterThan(0);
 
     // Then the frame stays focused but nobody touches anything: the pings stop, so the sandbox sleeps.
     $page->script('window.__skew = 4 * 60_000');
-    $page->wait(12);
+    $page->wait(PING_SECONDS);
+    $pings = $page->script('window.__pings');
+    $page->wait(PING_SECONDS);
 
     expect($page->script('window.__pings'))->toBe($pings);
 })->group('SBX-007', 'SBX-014');
@@ -175,7 +196,6 @@ test('a workspace left untouched says its sandbox is going to sleep, and can kee
 
     // Untouched past the cutoff: at the next ping's turn it says so instead of pinging.
     $page->script('const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000');
-    $page->wait(12);
     $page->assertPresent('@sleep-notice');
 
     $page->click('@keep-awake')

@@ -3,6 +3,10 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        @if (app()->runningUnitTests() && config('testing.timer_scale'))
+            {{-- A browser test's shorter timers (resources/js/lib/timer-scale.ts). --}}
+            <meta name="onedrop-timer-scale" content="{{ config('testing.timer_scale') }}">
+        @endif
 
         {{-- Inline script to detect system dark mode preference and apply it, with that mode's theme (SET-002), immediately --}}
         <script>

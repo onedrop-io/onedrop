@@ -79,8 +79,6 @@ test('source control stages a part of a file and a whole file, commits them as t
         ->assertSeeIn('@scm-timeline', 'Build a timer')
         ->assertSeeIn('@scm-commit', 'Commit all (2)');
 
-    $page->screenshot(filename: 'source-control');
-
     // Stage the first part of app.tsx: it's staged and still has unstaged changes.
     $page->click('[data-test="git-changes"] [data-test="git-change"]:first-child [data-test="git-change-open"]')
         ->assertSeeIn('@scm-diff-path', 'app.tsx')
@@ -90,8 +88,6 @@ test('source control stages a part of a file and a whole file, commits them as t
         ->click('[data-test="git-actions-hunk"]:first-child [data-test="scm-hunk-stage"]')
         ->assertSeeIn('@scm-staged', 'app.tsx')
         ->assertSeeIn('@scm-commit', 'Commit (1)');
-
-    $page->screenshot(filename: 'source-control-diff');
 
     expect(($this->sh)('git show :app.tsx'))->toContain('line 2, by the agent')->not->toContain('line 19, by the agent');
 
