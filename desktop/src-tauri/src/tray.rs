@@ -3,10 +3,10 @@
 //! stop with it.
 
 use crate::api::ActiveProject;
-use crate::{activity, desktop, docker, forwards, network, shortcut};
+use crate::{activity, desktop, docker, forwards, network, shortcut, worktrees};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -77,6 +77,48 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     if !projects.is_empty() {
         items.push(Box::new(PredefinedMenuItem::separator(app)?));
     }
+
+    // The linked repositories' worktrees (WT-010): open or copy each one's address.
+    let lines = worktrees::lines(app);
+
+    for line in &lines {
+        let open = MenuItem::with_id(
+            app,
+            format!("worktree-open:{}", line.task_id),
+            "Open",
+            true,
+            None::<&str>,
+        )?;
+        let copy = MenuItem::with_id(
+            app,
+            format!("worktree-copy:{}", line.task_id),
+            "Copy address",
+            true,
+            None::<&str>,
+        )?;
+        items.push(Box::new(Submenu::with_items(
+            app,
+            format!("{} — {}", line.folder, line.state),
+            true,
+            &[&open, &copy],
+        )?));
+    }
+
+    items.push(Box::new(MenuItem::with_id(
+        app,
+        "link-folder",
+        "Link a repository…",
+        true,
+        None::<&str>,
+    )?));
+    items.push(Box::new(MenuItem::with_id(
+        app,
+        "install-cli",
+        "Install the onedrop command…",
+        true,
+        None::<&str>,
+    )?));
+    items.push(Box::new(PredefinedMenuItem::separator(app)?));
 
     let enabled = shortcut::enabled(app);
 
@@ -151,6 +193,57 @@ fn chosen(app: &AppHandle, id: &str) {
         "open" => desktop::show(app),
         "shortcut" => shortcut::set_enabled(app, !shortcut::enabled(app)),
         "quit" => quit(app),
+        "link-folder" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                match worktrees::worktrees_link_folder(app.clone()).await {
+                    Ok(Some(message)) => notify(&app, "Repository linked", &message),
+                    Ok(None) => {}
+                    Err(error) => notify(&app, "Couldn't link the repository", &error),
+                }
+                refresh(&app);
+            });
+        }
+        "install-cli" => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                match worktrees::cli_install(app.clone()).await {
+                    Ok(message) => notify(&app, "The onedrop command", &message),
+                    Err(error) if error == "cancelled" => {}
+                    Err(error) => notify(&app, "Couldn't install the onedrop command", &error),
+                }
+            });
+        }
+        _ if id.starts_with("worktree-") => {
+            let Some((action, task)) = id
+                .strip_prefix("worktree-")
+                .and_then(|rest| rest.split_once(':'))
+            else {
+                return;
+            };
+            let (action, task) = (action.to_string(), task.parse::<u64>().unwrap_or(0));
+            let app = app.clone();
+
+            tauri::async_runtime::spawn(async move {
+                let Ok(api) = desktop::api(&app) else {
+                    return;
+                };
+                let Ok(found) = api.task(task).await else {
+                    return;
+                };
+                let address = found.url.clone().or_else(|| local_address(&found));
+                let Some(address) = address else {
+                    return;
+                };
+
+                if action == "copy" {
+                    copy_text(&address);
+                } else {
+                    use tauri_plugin_opener::OpenerExt;
+                    let _ = app.opener().open_url(&address, None::<&str>);
+                }
+            });
+        }
         _ => {
             if let Some(project) = id.strip_prefix("project:").and_then(|id| {
                 activity::projects(app)
@@ -161,6 +254,58 @@ fn chosen(app: &AppHandle, id: &str) {
             }
         }
     }
+}
+
+/// A task's local address (WT-007), for projects kept on this computer.
+fn local_address(task: &crate::api::WorktreeTask) -> Option<String> {
+    let links = onedrop_core::settings::Links::load();
+    let link = links.links.iter().find(|link| link.local_only)?;
+
+    Some(onedrop_core::local::address(
+        task.branch.as_deref().unwrap_or(&task.title),
+        task.id,
+        &link.project_slug,
+        onedrop_core::settings::Local::load().port,
+    ))
+}
+
+/// Put text on the clipboard with the system's own tool.
+fn copy_text(text: &str) {
+    use std::io::Write;
+
+    let tools: &[&[&str]] = if cfg!(target_os = "macos") {
+        &[&["pbcopy"]]
+    } else if cfg!(windows) {
+        &[&["clip"]]
+    } else {
+        &[
+            &["wl-copy"],
+            &["xclip", "-selection", "clipboard"],
+            &["xsel", "--clipboard", "--input"],
+        ]
+    };
+
+    for tool in tools {
+        if let Ok(mut child) = std::process::Command::new(tool[0])
+            .args(&tool[1..])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            let _ = child.wait();
+
+            return;
+        }
+    }
+}
+
+/// A system notification.
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_notification::NotificationExt;
+
+    let _ = app.notification().builder().title(title).body(body).show();
 }
 
 /// Put the icon in the menu bar.

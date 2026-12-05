@@ -1,0 +1,60 @@
+---
+title: 'Worktrees and the onedrop command'
+description: 'How the onedrop command (WT-001..010) works with a self-hosted install, and building it and its Claude Code plugin from source.'
+noindex: true
+---
+
+The `onedrop` command syncs each git worktree of a linked repository to its own task (see [Your worktrees, live](/guides/worktrees)). It talks to the install over the same API as the desktop app (`/api/v1`, a Sanctum token per computer) and reaches each task's copy through the desktop tunnel (`docker/sandbox/tunnel.mjs`, see [Desktop link](/development/desktop-link)). The contract between the pieces is in `docs/plans/worktrees.md`.
+
+## On a self-hosted install
+
+Point the command at your install when signing in:
+
+```bash
+onedrop login --server https://onedrop.example.com
+```
+
+What changes without the [Cloudflare preview gateway](/self-hosting/cloudflare-preview-gateway):
+
+- **No relay, so no "a copy woke" message.** On onedrop.io the server tells the computer through the gateway Worker's device relay when a worktree's copy wakes, and the engine sends what's pending before the copy's first page. Behind Caddy there's no relay: the engine sends a worktree's changes when its files change, if its copy is awake, and `onedrop exec` and `onedrop open` send first. A copy woken by someone else (a teammate opening its address) shows what was last sent until the next change. Reverb isn't used for this.
+- **Worktree addresses** need `SANDBOX_GATEWAY_DOMAIN`, like every preview address: `wt-<task id>-<branch>.<gateway domain>`, covered by the gateway's wildcard certificate. Without a gateway domain, worktree tasks have no address of their own; their preview opens from OneDrop.
+- **Running worktrees on a computer** (`--here`, and so `--local-only`) needs the device relay, as running any project on a computer does: the install's server reaches the computer only through the Worker. On an install behind Caddy, linking offers the cloud only (the install's own sandboxes).
+
+## The command from source
+
+The command is Rust, in the desktop app's Cargo workspace: `desktop/core` (shared with the app: sign-in, the API, the tunnel, the sync engine, running sandboxes on the computer), `desktop/cli` (the `onedrop` binary) and `desktop/src-tauri` (the app). You need [Rust](https://www.rust-lang.org/tools/install).
+
+```bash
+cd desktop
+cargo run -p onedrop -- login --server http://localhost:8000
+cargo run -p onedrop -- status
+cargo build -p onedrop --release   # target/release/onedrop
+cargo test -p onedrop-core
+```
+
+Point it at a local install with `--server http://localhost:8000`. Sandboxes there must reach the app (see [SBX-015's tunnel](/self-hosting/sandboxes) for cloud providers); with `SANDBOX_PROVIDER=docker` they do.
+
+Releases build the command with the desktop app (`.github/workflows/desktop.yml`), for the same systems, and publish it to the Homebrew tap and the install scripts.
+
+## The Claude Code plugin from source
+
+The plugin is in `desktop/claude-plugin`: a marketplace (`.claude-plugin/marketplace.json`) holding one plugin at its root (`.claude-plugin/plugin.json`), with the `SessionStart` hook (`hooks/hooks.json`, running `onedrop context`), the MCP server (`.mcp.json`, `onedrop mcp`) and the skill (`skills/onedrop/SKILL.md`).
+
+The command carries its own copy (embedded when it's built) and installs it from a folder, not from a git repository: `onedrop agents` writes the plugin to the command's settings folder (`~/.config/onedrop/claude-plugin`, or the platform's own) and runs:
+
+```bash
+claude plugin marketplace add ~/.config/onedrop/claude-plugin
+claude plugin install onedrop@onedrop
+```
+
+So the plugin's version is always the command's: after an update, `onedrop agents` (and the daemon, when it starts) writes the files again with the new version and runs `claude plugin marketplace update onedrop` and `claude plugin update onedrop@onedrop`.
+
+To try changes from the repository instead:
+
+```bash
+claude plugin validate desktop/claude-plugin
+claude plugin marketplace add ./desktop/claude-plugin
+claude plugin install onedrop@onedrop
+```
+
+Codex, Cursor and other agents get `onedrop mcp` in their MCP settings and the same `SKILL.md` in their skills folder from `onedrop agents`.

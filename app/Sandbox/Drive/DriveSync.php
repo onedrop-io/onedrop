@@ -44,6 +44,11 @@ class DriveSync
      */
     public static function environment(Sandbox $sandbox, Project $project): array
     {
+        // A project kept on its computer (WT-007) syncs nothing with OneDrop's storage: no Drive, no Home.
+        if ($project->local_only) {
+            return [];
+        }
+
         return [
             'ONEDROP_DRIVE_URL' => app(SandboxCallback::class)->url($project->sandboxProvider()).route('drive-sync.state', $sandbox, absolute: false),
             'ONEDROP_DRIVE_TOKEN' => self::token($sandbox),

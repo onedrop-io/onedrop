@@ -179,7 +179,7 @@ class HandleInertiaRequests extends Middleware
             ->selectRaw('git_remote_token is not null as has_git_remote_token')
             ->with([
                 'sandbox:id,project_id,status',
-                'tasks' => fn ($query) => $query->where('stage', '!=', TaskStage::Done)->select(['id', 'project_id', 'title', 'stage', 'status', 'position', 'read_at', 'turn_outcome'])->withLastReply(),
+                'tasks' => fn ($query) => $query->where('stage', '!=', TaskStage::Done)->select(['id', 'project_id', 'title', 'stage', 'status', 'position', 'read_at', 'turn_outcome', 'worktree_key', 'worktree_path'])->withLastReply(),
             ])
             ->withExists(['tasks as task_working' => fn (Builder $query) => $query->where('status', ProjectStatus::Working)])
             ->withMax(['messages as last_reply_at' => fn (Builder $query) => $query->where('role', MessageRole::Assistant)], 'created_at');
@@ -251,7 +251,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * @return array{id: int, title: string, stage: TaskStage, working: bool, unread: bool, activity: string|null, waiting_for: string|null}
+     * @return array{id: int, title: string, stage: TaskStage, working: bool, unread: bool, activity: string|null, waiting_for: string|null, worktree: string|null}
      */
     protected function summarizeTask(Task $task): array
     {
@@ -263,6 +263,8 @@ class HandleInertiaRequests extends Middleware
             'unread' => $this->taskUnread($task),
             'activity' => $task->isWorking() ? $task->currentActivity() : null,
             'waiting_for' => $this->waitingFor($task),
+            // The worktree folder it follows on someone's computer (WT-009).
+            'worktree' => $task->isWorktree() ? $task->worktreeFolder() : null,
         ];
     }
 

@@ -29,6 +29,7 @@ import {
     GitPullRequestArrow,
     FileDiff,
     Kanban,
+    Laptop,
     LoaderCircle,
     SquareMousePointer,
     Pencil,
@@ -213,6 +214,7 @@ import type {
     TaskDetail,
     TaskPullRequest,
     TaskStage,
+    TaskWorktree,
     WorkspaceFile,
 } from '@/types';
 
@@ -625,6 +627,12 @@ function ChatPanel({
     const bottom = useRef<HTMLDivElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const [draft, setDraft] = useState<string | undefined>(undefined);
+    // Work that lives on someone's computer is changed there, not from this chat (WT-007, WT-009).
+    const lockedReason =
+        task?.worktree?.read_only ??
+        (project.local_only
+            ? "This project is kept on its computer only, so OneDrop's agent doesn't work on it. Use your own agent there."
+            : null);
     // Where a new task's copy of the app starts (TASK-005); null is the default.
     const [taskStart, setTaskStart] = useState<TaskStart | null>(null);
     // A new task's own agent and model (TASK-007), sent with its first message or checkout; it starts on Main's.
@@ -772,7 +780,8 @@ function ChatPanel({
             {(task || newTask) && (
                 <TaskHeader projectId={project.id} task={task} />
             )}
-            {task?.pull_request ? (
+            {task?.worktree && <WorktreeBar worktree={task.worktree} />}
+            {task?.worktree ? null : task?.pull_request ? (
                 <PullRequestBar
                     projectId={project.id}
                     task={task}
@@ -898,85 +907,95 @@ function ChatPanel({
                         away={away}
                     />
                 )}
-                <PromptComposer
-                    action={routes.send}
-                    field="content"
-                    working={working}
-                    onStop={stop}
-                    attachments
-                    commands={agentCommands}
-                    incomingFiles={incomingFiles}
-                    onIncomingFilesAdded={() => setIncomingFiles([])}
-                    contextFile={contextFile}
-                    onRemoveContextFile={() =>
-                        setRemovedFile(contextFile?.path ?? null)
-                    }
-                    history={messages
-                        .filter(
-                            (message) =>
-                                message.role === 'user' &&
-                                message.content !== '',
-                        )
-                        .map((message) => message.content)}
-                    value={draft}
-                    onValueChange={(next) => setDraft(next)}
-                    // Jev's checks as it's sent: a secret, an earlier decision, queue or send now (SECRET-002, REQ-003, AGT-012).
-                    extraData={newTask ? newTaskData : { checks: '1' }}
-                    renderHeld={(held, actions) => (
-                        <HeldMessagePrompt held={held} actions={actions} />
-                    )}
-                    autoFocus={newTask}
-                    placeholder={
-                        working
-                            ? 'Queue a message, or ⌘/Ctrl+Enter to send now…'
-                            : newTask
-                              ? 'Describe the task…'
-                              : project.computer
-                                ? 'Ask the AI to do something on your computer…'
-                                : 'Message the agent…'
-                    }
-                    footer={
-                        <>
-                            {shownAgent && (
-                                <AgentModelPicker
-                                    selection={shownAgent}
-                                    allowAuto
-                                    harnessLocked={
-                                        working
-                                            ? 'Stop the agent or wait for it to finish to switch agents'
-                                            : null
-                                    }
-                                    onChange={(next) => {
-                                        // Each task has its own (TASK-007); a new one's goes with its first message.
-                                        if (newTask) {
-                                            setNewTaskAgent(next);
-
-                                            return;
+                {lockedReason ? (
+                    <p
+                        className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground"
+                        data-test="chat-locked"
+                    >
+                        {lockedReason}
+                    </p>
+                ) : (
+                    <PromptComposer
+                        action={routes.send}
+                        field="content"
+                        working={working}
+                        onStop={stop}
+                        attachments
+                        commands={agentCommands}
+                        incomingFiles={incomingFiles}
+                        onIncomingFilesAdded={() => setIncomingFiles([])}
+                        contextFile={contextFile}
+                        onRemoveContextFile={() =>
+                            setRemovedFile(contextFile?.path ?? null)
+                        }
+                        history={messages
+                            .filter(
+                                (message) =>
+                                    message.role === 'user' &&
+                                    message.content !== '',
+                            )
+                            .map((message) => message.content)}
+                        value={draft}
+                        onValueChange={(next) => setDraft(next)}
+                        // Jev's checks as it's sent: a secret, an earlier decision, queue or send now (SECRET-002, REQ-003, AGT-012).
+                        extraData={newTask ? newTaskData : { checks: '1' }}
+                        renderHeld={(held, actions) => (
+                            <HeldMessagePrompt held={held} actions={actions} />
+                        )}
+                        autoFocus={newTask}
+                        placeholder={
+                            working
+                                ? 'Queue a message, or ⌘/Ctrl+Enter to send now…'
+                                : newTask
+                                  ? 'Describe the task…'
+                                  : project.computer
+                                    ? 'Ask the AI to do something on your computer…'
+                                    : 'Message the agent…'
+                        }
+                        footer={
+                            <>
+                                {shownAgent && (
+                                    <AgentModelPicker
+                                        selection={shownAgent}
+                                        allowAuto
+                                        harnessLocked={
+                                            working
+                                                ? 'Stop the agent or wait for it to finish to switch agents'
+                                                : null
                                         }
+                                        onChange={(next) => {
+                                            // Each task has its own (TASK-007); a new one's goes with its first message.
+                                            if (newTask) {
+                                                setNewTaskAgent(next);
 
-                                        router.patch(
-                                            task
-                                                ? TaskAgentController.update.url(
-                                                      {
-                                                          project: project.id,
-                                                          task: task.id,
-                                                      },
-                                                  )
-                                                : ProjectAgentController.update.url(
-                                                      project.id,
-                                                  ),
-                                            agentData(next),
-                                            { preserveScroll: true },
-                                        );
-                                    }}
-                                />
-                            )}
-                            {!project.computer && (
-                                <AutofixToggle project={project} />
-                            )}
-                        </>
-                    }
-                />
+                                                return;
+                                            }
+
+                                            router.patch(
+                                                task
+                                                    ? TaskAgentController.update.url(
+                                                          {
+                                                              project:
+                                                                  project.id,
+                                                              task: task.id,
+                                                          },
+                                                      )
+                                                    : ProjectAgentController.update.url(
+                                                          project.id,
+                                                      ),
+                                                agentData(next),
+                                                { preserveScroll: true },
+                                            );
+                                        }}
+                                    />
+                                )}
+                                {!project.computer && (
+                                    <AutofixToggle project={project} />
+                                )}
+                            </>
+                        }
+                    />
+                )}
             </div>
         </section>
     );
@@ -4071,6 +4090,59 @@ function TaskHeader({
                 <Kanban className="size-3.5" />
                 Board
             </Link>
+        </div>
+    );
+}
+
+/**
+ * Under a worktree's task's title (WT-009): the computer and folder it follows, how its sync is, and its address.
+ */
+function WorktreeBar({ worktree }: { worktree: TaskWorktree }) {
+    const state =
+        worktree.sync_state === 'offline'
+            ? `${worktree.computer} is offline; showing changes up to ${worktree.synced_at ? new Date(worktree.synced_at).toLocaleString() : 'the last ones sent'}`
+            : worktree.sync_state === 'sending'
+              ? 'Sending changes…'
+              : worktree.sync_state === 'waiting'
+                ? 'Changes wait until its copy wakes'
+                : worktree.sync_state === 'failed'
+                  ? "Couldn't send its changes"
+                  : worktree.sync_state === 'synced'
+                    ? 'Up to date'
+                    : 'Not sent yet';
+
+    return (
+        <div
+            className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-sidebar-border/70 px-4 py-1.5 text-xs text-muted-foreground dark:border-sidebar-border"
+            data-test="worktree-bar"
+        >
+            <Laptop className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate" data-test="worktree-source">
+                {worktree.folder ?? 'A worktree'} on {worktree.computer}
+            </span>
+            <span className="min-w-0 flex-1 truncate" data-test="worktree-sync">
+                · {state}
+            </span>
+            {worktree.url && (
+                <a
+                    href={worktree.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-muted"
+                    data-test="worktree-url"
+                >
+                    <ExternalLink className="size-3.5" />
+                    Open
+                </a>
+            )}
+            {worktree.sync_error && (
+                <span
+                    className="basis-full text-red-600 dark:text-red-400"
+                    data-test="worktree-sync-error"
+                >
+                    {worktree.sync_error}
+                </span>
+            )}
         </div>
     );
 }

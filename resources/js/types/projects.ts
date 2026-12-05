@@ -13,6 +13,10 @@ export type Project = {
     /** Its SSH name for opening it in an editor from the desktop app (DESK-008); null unless the user owns it. Workspace only. */
     editor_alias?: string | null;
     /** Set when this is the owner's computer (CMP-001): a desktop where an app's preview would be. Workspace only. */
+    /** Kept on its computer only (WT-007): OneDrop's agent, addresses and publishing are off. Workspace only. */
+    local_only?: boolean;
+    /** The computer whose main checkout Main follows (WT-002), or null. Workspace only. */
+    main_checkout?: string | null;
     computer?: { organization: string } | null;
 };
 
@@ -52,6 +56,8 @@ export type TaskDetail = Task & {
     applied_at: string | null;
     /** A message that failed because Claude Code wasn't signed in waits to run again (AI-005). */
     waiting_for_sign_in: boolean;
+    /** Following a worktree on someone's computer (WT-009). */
+    worktree: TaskWorktree | null;
     /** Checked out from a GitHub pull request (GIT-014). */
     pull_request: TaskPullRequest | null;
     /** The project has a GitHub repository, and the task isn't a pull request's: it can open one (GIT-024). */
@@ -62,6 +68,20 @@ export type TaskDetail = Task & {
         base: string | null;
         url: string | null;
     } | null;
+};
+
+/** The worktree on someone's computer a task follows (WT-002, WT-009). */
+export type TaskWorktree = {
+    computer: string;
+    folder: string | null;
+    branch: string | null;
+    sync_state: 'synced' | 'sending' | 'waiting' | 'offline' | 'failed' | null;
+    synced_at: string | null;
+    sync_error: string | null;
+    /** Why its code only changes on that computer. */
+    read_only: string;
+    /** Its address (null when the project is kept on its computer only). */
+    url: string | null;
 };
 
 /** A task's pull request (GIT-014, GIT-015). */
@@ -104,6 +124,8 @@ export type SidebarTask = Pick<Task, 'id' | 'title' | 'stage'> & {
     activity: string | null;
     /** Its agent ended its last turn waiting for the user; null when done (or not checked). */
     waiting_for: WaitingFor | null;
+    /** The worktree folder it follows on someone's computer (WT-009), or null. */
+    worktree?: string | null;
 };
 
 /** A card on the board (TASK-002). */
@@ -118,6 +140,12 @@ export type BoardTask = Task & {
         number: number;
         checks: TaskPullRequest['checks'];
         state: TaskPullRequest['state'];
+    } | null;
+    /** Following a worktree on someone's computer (WT-009). */
+    worktree: {
+        computer: string;
+        folder: string | null;
+        sync_state: TaskWorktree['sync_state'];
     } | null;
 };
 

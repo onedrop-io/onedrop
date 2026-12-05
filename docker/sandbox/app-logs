@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# What `onedrop logs` shows (WT-005): the end of the app's dev server output (start.sh writes it to
+# /tmp/onedrop-server.log) and of the errors the platform recorded for it (/workspace/.onedrop/errors.log, ERR).
+# `app-logs [-n LINES] [-f]`: -f keeps following both.
+set -uo pipefail
+
+lines=100
+follow=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -f | --follow) follow=1 ;;
+        -n | --lines)
+            shift
+            [[ "${1:-}" =~ ^[0-9]+$ ]] || { echo "Usage: app-logs [-n LINES] [-f]" >&2; exit 2; }
+            lines="$1"
+            ;;
+        *) echo "Usage: app-logs [-n LINES] [-f]" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+server_log="${ONEDROP_SERVER_LOG:-/tmp/onedrop-server.log}"
+errors_log="${ONEDROP_APP_DIR:-/workspace}/.onedrop/errors.log"
+
+if [ "$follow" = 1 ]; then
+    touch "$server_log" 2>/dev/null
+    # tail names each file as it switches between them.
+    exec tail -n "$lines" -F "$server_log" "$errors_log" 2>/dev/null
+fi
+
+echo "==> The app's output ($server_log) <=="
+if [ -s "$server_log" ]; then
+    tail -n "$lines" "$server_log"
+else
+    echo "(nothing yet)"
+fi
+
+echo
+echo "==> Errors the preview recorded ($errors_log) <=="
+if [ -s "$errors_log" ]; then
+    tail -n "$lines" "$errors_log"
+else
+    echo "(none)"
+fi

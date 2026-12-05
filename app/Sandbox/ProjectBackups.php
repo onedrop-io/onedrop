@@ -63,6 +63,11 @@ class ProjectBackups
      */
     public function backUp(Project $project, bool $force = false): bool
     {
+        // A project kept on its computer only is never copied to OneDrop (WT-007).
+        if ($project->local_only) {
+            return false;
+        }
+
         $sandbox = $project->sandbox()->first();
 
         if (! $this->isRunning($sandbox)) {

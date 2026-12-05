@@ -7,6 +7,7 @@ use App\Jobs\FinishSnapshot;
 use App\Models\Project;
 use App\Models\ProjectSnapshot;
 use App\Models\Sandbox;
+use App\Sandbox\Providers\DeviceSandboxProvider;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\File as LocalFile;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,7 @@ use Illuminate\Support\Str;
  * that didn't change isn't packed or stored again. The sandbox packs and unpacks them itself (docker/sandbox/snapshot):
  * on an S3-compatible disk it uploads and downloads straight to it through signed links, never through the platform,
  * and never with storage credentials; on a local disk (Docker sandboxes only) the platform copies them on the same machine.
+ * A project kept on its computer only (WT-007) keeps its layers on that computer instead (ComputerTransfers), never on the disk.
  */
 class ProjectSnapshots
 {
@@ -39,7 +41,7 @@ class ProjectSnapshots
 
     protected const SCRIPT = SandboxTools::PATH.'/snapshot';
 
-    public function __construct(protected SandboxProvider $provider, protected SandboxTools $tools) {}
+    public function __construct(protected SandboxProvider $provider, protected SandboxTools $tools, protected ?ComputerTransfers $transfers = null) {}
 
     /**
      * How a sandbox's snapshots move: 'links' (straight between the sandbox and an S3-compatible disk), 'copy' (a local
@@ -52,6 +54,19 @@ class ProjectSnapshots
             $provider === 'docker' => 'copy',
             default => null,
         };
+    }
+
+    /**
+     * How this sandbox's snapshots move: 'computer' for a project kept on its computer only (WT-007), whose layers stay
+     * there, else as transport() says for its provider.
+     */
+    public function transportFor(Sandbox $sandbox): ?string
+    {
+        if ($sandbox->provider === 'device' && $sandbox->project?->local_only) {
+            return 'computer';
+        }
+
+        return $this->transport($sandbox->provider);
     }
 
     /**
@@ -93,7 +108,7 @@ class ProjectSnapshots
      */
     public function begin(Sandbox $sandbox, string $reason, ?ProjectSnapshot $basis = null): ?ProjectSnapshot
     {
-        $transport = $this->transport($sandbox->provider);
+        $transport = $this->transportFor($sandbox);
 
         if (! $this->isRunning($sandbox) || $transport === null || ! $this->hasScript($sandbox)) {
             return null;
@@ -123,11 +138,37 @@ class ProjectSnapshots
 
             $compression = trim($this->run($sandbox, [self::SCRIPT, 'compression'], [], "Couldn't pack the project's snapshot"));
             $layers = [];
+            $env = [];
+            // On a computer (WT-007), each changed layer is a transfer the computer keeps until it's no longer needed.
+            $device = $transport === 'computer' ? ComputerTransfers::deviceOf($sandbox) : null;
 
             foreach (self::LAYERS as $layer) {
-                $layers[$layer] = in_array($layer, $changed, true)
-                    ? ['path' => $this->layerPath($project->id, $sandbox->task_id, $layer, $fingerprints[$layer], $compression), 'fingerprint' => $fingerprints[$layer], 'compression' => $compression, 'size' => 0]
-                    : $basis->layers[$layer];
+                if (! in_array($layer, $changed, true)) {
+                    $layers[$layer] = $basis->layers[$layer];
+
+                    continue;
+                }
+
+                if ($device !== null) {
+                    try {
+                        $transfer = $this->transfers()->open($device, 1, keep: true);
+                    } catch (SandboxException $e) {
+                        $this->transfers()->closePaths(array_column(array_intersect_key($layers, array_flip($changed)), 'path'));
+
+                        throw $e;
+                    }
+
+                    $path = ComputerTransfers::path($device, $transfer['id']);
+                    $env['ONEDROP_SNAPSHOT_URL_'.strtoupper($layer)] = $transfer['put'][0];
+                    $env['ONEDROP_SNAPSHOT_HEADERS_'.strtoupper($layer)] = '';
+                } else {
+                    $path = $this->layerPath($project->id, $sandbox->task_id, $layer, $fingerprints[$layer], $compression);
+                    ['url' => $url, 'headers' => $headers] = $this->disk()->temporaryUploadUrl($path, now()->addMinutes(self::LINK_MINUTES));
+                    $env['ONEDROP_SNAPSHOT_URL_'.strtoupper($layer)] = $url;
+                    $env['ONEDROP_SNAPSHOT_HEADERS_'.strtoupper($layer)] = $this->headerLines($headers);
+                }
+
+                $layers[$layer] = ['path' => $path, 'fingerprint' => $fingerprints[$layer], 'compression' => $compression, 'size' => 0];
             }
 
             $snapshot = $project->snapshots()->create([
@@ -139,14 +180,6 @@ class ProjectSnapshots
             ]);
 
             try {
-                $env = [];
-
-                foreach ($changed as $layer) {
-                    ['url' => $url, 'headers' => $headers] = $this->disk()->temporaryUploadUrl($layers[$layer]['path'], now()->addMinutes(self::LINK_MINUTES));
-                    $env['ONEDROP_SNAPSHOT_URL_'.strtoupper($layer)] = $url;
-                    $env['ONEDROP_SNAPSHOT_HEADERS_'.strtoupper($layer)] = $this->headerLines($headers);
-                }
-
                 $directory = $this->workDirectory('snapshot', $snapshot);
                 $this->run($sandbox, [self::SCRIPT, 'begin', $directory], [], "Couldn't start the project's snapshot");
                 // The sandbox says when it's done (FinishSnapshot); a safety check finds out if it never does.
@@ -157,6 +190,7 @@ class ProjectSnapshots
             } catch (SandboxException $e) {
                 $snapshot->update(['status' => ProjectSnapshot::FAILED]);
                 $sandbox->release(self::hold($snapshot));
+                $this->transfers()->closePaths(array_column(array_intersect_key($layers, array_flip($changed)), 'path'));
 
                 throw $e;
             }
@@ -267,7 +301,7 @@ class ProjectSnapshots
      */
     public function canRestore(Sandbox $sandbox): bool
     {
-        return $this->isRunning($sandbox) && $this->transport($sandbox->provider) !== null && $this->hasScript($sandbox);
+        return $this->isRunning($sandbox) && $this->transportFor($sandbox) !== null && $this->hasScript($sandbox);
     }
 
     /**
@@ -280,12 +314,29 @@ class ProjectSnapshots
     public function startRestore(Sandbox $sandbox, ProjectSnapshot $snapshot, ?string $doneUrl = null): bool
     {
         $layers = collect(self::LAYERS)->filter(fn (string $layer) => isset($snapshot->layers[$layer]));
+        $kept = $layers->filter(fn (string $layer) => ComputerTransfers::parsePath($snapshot->layers[$layer]['path']) !== null);
+        $links = $this->transport($sandbox->provider) === 'links';
 
-        if ($this->transport($sandbox->provider) === 'links') {
+        // Layers kept on a computer (WT-007) only unpack into a sandbox on that computer, from its own addresses.
+        if ($kept->isNotEmpty() || $links) {
             $env = [];
 
             foreach ($layers as $layer) {
-                $env['ONEDROP_SNAPSHOT_URL_'.strtoupper($layer)] = $this->disk()->temporaryUrl($snapshot->layers[$layer]['path'], now()->addMinutes(self::LINK_MINUTES));
+                $path = $snapshot->layers[$layer]['path'];
+
+                if ($place = ComputerTransfers::parsePath($path)) {
+                    if (ComputerTransfers::deviceOf($sandbox) !== $place['device']) {
+                        throw new SandboxException(__('This snapshot is kept on :computer, so it can only be restored there.', ['computer' => DeviceSandboxProvider::name($place['device'])]));
+                    }
+
+                    $url = $this->transfers()->urls($place['device'], $place['id'])['get'][0] ?? throw new SandboxException(__('The computer no longer has the project\'s :layer.', ['layer' => $layer]));
+                } elseif ($links) {
+                    $url = $this->disk()->temporaryUrl($path, now()->addMinutes(self::LINK_MINUTES));
+                } else {
+                    throw new SandboxException(__('This snapshot is partly on OneDrop and partly on a computer, and can\'t be restored here.'));
+                }
+
+                $env['ONEDROP_SNAPSHOT_URL_'.strtoupper($layer)] = $url;
                 $env['ONEDROP_SNAPSHOT_COMPRESSION_'.strtoupper($layer)] = $snapshot->layers[$layer]['compression'];
             }
 
@@ -357,7 +408,7 @@ class ProjectSnapshots
         $used = ProjectSnapshot::query()->whereKeyNot($snapshot->id)->where('project_id', $snapshot->project_id)->get()
             ->flatMap(fn (ProjectSnapshot $other) => collect($other->layers)->pluck('path'));
 
-        $this->disk()->delete(collect($snapshot->layers)->pluck('path')->diff($used)->values()->all());
+        $this->deleteLayers(collect($snapshot->layers)->pluck('path')->diff($used)->values()->all());
         $snapshot->delete();
     }
 
@@ -387,7 +438,7 @@ class ProjectSnapshots
         $used = $kept->flatMap(fn (ProjectSnapshot $snapshot) => collect($snapshot->layers)->pluck('path'))->unique();
         $unused = $dropped->flatMap(fn (ProjectSnapshot $snapshot) => collect($snapshot->layers)->pluck('path'))->unique()->diff($used);
 
-        $this->disk()->delete($unused->values()->all());
+        $this->deleteLayers($unused->values()->all());
         ProjectSnapshot::query()->whereKey($dropped->pluck('id'))->delete();
 
         return $dropped->count();
@@ -398,7 +449,27 @@ class ProjectSnapshots
      */
     public function delete(Project $project): void
     {
+        $this->transfers()->closePaths($project->snapshots()->get()->flatMap(fn (ProjectSnapshot $snapshot) => collect($snapshot->layers)->pluck('path'))->unique());
         $this->disk()->deleteDirectory($this->path($project->id));
+    }
+
+    /**
+     * Delete stored layers: on the snapshot disk, or on the computer that keeps them (WT-007).
+     *
+     * @param  list<string>  $paths
+     */
+    protected function deleteLayers(array $paths): void
+    {
+        $disk = $this->transfers()->closePaths($paths);
+
+        if ($disk !== []) {
+            $this->disk()->delete($disk);
+        }
+    }
+
+    public function transfers(): ComputerTransfers
+    {
+        return $this->transfers ??= app(ComputerTransfers::class);
     }
 
     /**

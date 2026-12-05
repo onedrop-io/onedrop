@@ -15,6 +15,7 @@ use App\Enums\TurnOutcome;
 use App\Jobs\DestroySandbox;
 use App\Sandbox\Agents\Conversation;
 use App\Sandbox\Agents\PlainActivity;
+use App\Sandbox\Providers\DeviceSandboxProvider;
 use Database\Factories\TaskFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -76,11 +77,22 @@ use Illuminate\Support\Str;
  * @property string|null $start_branch The remote branch the task's copy checks out; null is the remote's default branch.
  * @property int|null $start_task_id The task whose copy it copies.
  * @property string|null $branch The branch its copy works on, once it has one.
+ * @property int|null $worktree_device_id The computer whose worktree it follows (WT-002): a desktop or `onedrop` sign-in.
+ * @property string|null $worktree_key The engine's own key for that worktree, unique per project and computer.
+ * @property string|null $worktree_path Where the worktree is on that computer, for showing.
+ * @property string|null $worktree_branch
+ * @property string|null $worktree_head
+ * @property bool $worktree_pushed Whether its branch is on the remote, so its copy can start from it (TASK-005).
+ * @property string|null $worktree_sync_state synced, sending, waiting, offline or failed, as the computer last said (WT-003).
+ * @property Carbon|null $worktree_synced_at
+ * @property string|null $worktree_sync_error
+ * @property Carbon|null $worktree_waiting_since Waiting for a free task copy since then (WT-002).
+ * @property Carbon|null $worktree_flush_until Its address says "Starting…" until the computer sends what's pending, or until then (WT-003).
  * @property string|null $last_reply_at From withLastReply().
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['title', 'description', 'stage', 'position', 'status', 'agent_session_id', 'agent_harness', 'agent_provider', 'agent_model', 'agent_variant', 'agent_auto', 'sign_in_retry_message_id', 'events_token_hash', 'base_commit', 'sync_status', 'sync_error', 'applied_at', 'read_at', 'turn_outcome', 'pull_request_number', 'pull_request_branch', 'pull_request_base', 'pull_request_fork', 'pull_request_push', 'pull_request_autofix', 'pull_request_fix_attempts', 'pull_request_address_reviews', 'pull_request_review_rounds', 'pull_request_review_batch', 'pull_request_open_threads', 'pull_request_head_sha', 'pull_request_checks', 'pull_request_state', 'pull_request_draft', 'preview_key', 'preview_deployment_id', 'preview_deployment_sha', 'preview_comment_id', 'preview_error', 'start_from', 'start_branch', 'start_task_id', 'branch'])]
+#[Fillable(['title', 'description', 'stage', 'position', 'status', 'agent_session_id', 'agent_harness', 'agent_provider', 'agent_model', 'agent_variant', 'agent_auto', 'sign_in_retry_message_id', 'events_token_hash', 'base_commit', 'sync_status', 'sync_error', 'applied_at', 'read_at', 'turn_outcome', 'pull_request_number', 'pull_request_branch', 'pull_request_base', 'pull_request_fork', 'pull_request_push', 'pull_request_autofix', 'pull_request_fix_attempts', 'pull_request_address_reviews', 'pull_request_review_rounds', 'pull_request_review_batch', 'pull_request_open_threads', 'pull_request_head_sha', 'pull_request_checks', 'pull_request_state', 'pull_request_draft', 'preview_key', 'preview_deployment_id', 'preview_deployment_sha', 'preview_comment_id', 'preview_error', 'start_from', 'start_branch', 'start_task_id', 'branch', 'worktree_device_id', 'worktree_key', 'worktree_path', 'worktree_branch', 'worktree_head', 'worktree_pushed', 'worktree_sync_state', 'worktree_synced_at', 'worktree_sync_error', 'worktree_waiting_since', 'worktree_flush_until'])]
 #[Hidden(['events_token_hash', 'preview_key'])]
 class Task extends Model implements Conversation
 {
@@ -126,6 +138,11 @@ class Task extends Model implements Conversation
             'preview_comment_id' => 'integer',
             'start_from' => TaskStart::class,
             'start_task_id' => 'integer',
+            'worktree_device_id' => 'integer',
+            'worktree_pushed' => 'boolean',
+            'worktree_synced_at' => 'datetime',
+            'worktree_waiting_since' => 'datetime',
+            'worktree_flush_until' => 'datetime',
         ];
     }
 
@@ -230,6 +247,37 @@ class Task extends Model implements Conversation
     public function agentSandbox(): ?Sandbox
     {
         return self::getsCopies() ? $this->sandbox()->first() : $this->project->sandbox()->first();
+    }
+
+    /**
+     * Whether it follows a worktree on someone's computer (WT-002), so its code only changes from there (WT-009).
+     */
+    public function isWorktree(): bool
+    {
+        return $this->worktree_key !== null;
+    }
+
+    /**
+     * The worktree's folder name, for "This task follows <folder> on <computer>".
+     */
+    public function worktreeFolder(): ?string
+    {
+        return $this->worktree_path === null ? null : basename(str_replace('\\', '/', rtrim($this->worktree_path, '/\\')));
+    }
+
+    /**
+     * Why its code can't be changed in OneDrop, or null when it can (WT-009).
+     */
+    public function readOnlyReason(): ?string
+    {
+        if (! $this->isWorktree()) {
+            return null;
+        }
+
+        return __('This task follows :folder on :computer. Change it there.', [
+            'folder' => $this->worktreeFolder() ?? __('a worktree'),
+            'computer' => DeviceSandboxProvider::name((int) $this->worktree_device_id),
+        ]);
     }
 
     /**

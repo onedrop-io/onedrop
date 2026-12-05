@@ -5,7 +5,9 @@
 // - the network control connection (DESK-009): the hosts the user's computer will dial for the sandbox. Each gets a
 //   listener on 127.0.0.1 (and the HTTP proxy on 7690 takes them by name); a connection to one asks the app to dial,
 //   and the app's dial WebSocket carries its bytes;
-// - a dial for one of those connections.
+// - a dial for one of those connections;
+// - a worktree's files arriving from the developer's computer (WT-003, sync.mjs);
+// - a command run for the developer's computer (WT-005, exec.mjs).
 // Forwards and the control connection need a ticket signed with the key in ~/.onedrop/tunnel-key (read for each
 // connection, so a new key works at once); dials need the one-time token their `open` message gave.
 // `/opt/onedrop/tunnel ensure` starts this. No npm packages: the WebSocket server is written out below (RFC 6455).
@@ -22,6 +24,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { homedir } from 'node:os';
+import { execSession } from './exec.mjs';
+import { syncSession } from './sync.mjs';
 
 const TUNNEL_PORT = Number(process.env.TUNNEL_PORT || 7682);
 const NETWORK_PROXY_PORT = Number(process.env.TUNNEL_PROXY_PORT || 7690);
@@ -30,9 +34,22 @@ const TUNNEL_PATH = '/__onedrop/tunnel';
 const STATE_DIR = `${process.env.HOME || homedir()}/.onedrop`;
 const KEY_FILE = `${STATE_DIR}/tunnel-key`;
 const NETWORK_FILE = `${STATE_DIR}/network.json`;
-// What `tunnel ensure` compares with the file on disk, to restart a tunnel an update changed.
+// What `tunnel ensure` compares with the files on disk, to restart a tunnel an update changed: this file and those it
+// runs, in this order (the `tunnel` script hashes the same).
+export const VERSION_FILES = [
+    'tunnel.mjs',
+    'sync.mjs',
+    'exec.mjs',
+    'pty-exec.py',
+];
 const VERSION = createHash('sha256')
-    .update(readFileSync(new URL(import.meta.url)))
+    .update(
+        Buffer.concat(
+            VERSION_FILES.map((name) =>
+                readFileSync(new URL(`./${name}`, import.meta.url)),
+            ),
+        ),
+    )
     .digest('hex');
 
 // The sandbox's own services, which a host's listener never takes (and forwards never reach the tunnel itself).
@@ -98,7 +115,11 @@ function verifyTicket(ticket) {
         return null;
     }
 
-    if (payload.p === 'network') {
+    if (
+        payload.p === 'network' ||
+        payload.p === 'sync' ||
+        payload.p === 'exec'
+    ) {
         return payload;
     }
 
@@ -983,6 +1004,10 @@ server.on('upgrade', (req, socket, head) => {
 
     if (ticket.p === 'forward') {
         forward(ws, ticket.port);
+    } else if (ticket.p === 'sync') {
+        syncSession(ws);
+    } else if (ticket.p === 'exec') {
+        execSession(ws);
     } else {
         controlNetwork(ws);
     }

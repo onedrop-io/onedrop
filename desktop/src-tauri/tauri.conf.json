@@ -6,8 +6,8 @@
     "build": {
         "devUrl": "http://localhost:1420",
         "frontendDist": "../dist",
-        "beforeDevCommand": "npm run desktop:vite",
-        "beforeBuildCommand": "npm run desktop:vite:build"
+        "beforeDevCommand": "node cli/dist/sidecar.mjs --debug && npm run desktop:vite",
+        "beforeBuildCommand": "node cli/dist/sidecar.mjs && npm run desktop:vite:build"
     },
     "app": {
         "windows": [
@@ -50,7 +50,8 @@
         "createUpdaterArtifacts": true,
         "macOS": {
             "signingIdentity": "-"
-        }
+        },
+        "externalBin": ["binaries/onedrop"]
     },
     "plugins": {
         "updater": {

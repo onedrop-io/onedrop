@@ -1,0 +1,66 @@
+# The desktop app, the `onedrop` command and what they share (DESK-001..012, WT-001..010).
+[workspace]
+members = ["core", "cli", "src-tauri"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+authors = ["OneDrop"]
+license = "Elastic-2.0"
+edition = "2021"
+rust-version = "1.90"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+keyring = { version = "3", features = [
+    "apple-native",
+    "windows-native",
+    "sync-secret-service",
+    "crypto-rust",
+] }
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+url = "2"
+whoami = "1"
+tokio = { version = "1", features = [
+    "net",
+    "io-util",
+    "io-std",
+    "process",
+    "sync",
+    "time",
+    "macros",
+    "rt-multi-thread",
+    "fs",
+    "signal",
+] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+futures-util = { version = "0.3", default-features = false, features = [
+    "sink",
+    "std",
+] }
+bytes = "1"
+reqwest = { version = "0.13", default-features = false, features = [
+    "rustls-no-provider",
+    "json",
+    "stream",
+] }
+rustls = { version = "0.23", default-features = false, features = [
+    "ring",
+    "std",
+    "tls12",
+] }
+rustls-platform-verifier = "0.7"
+ssh-key = { version = "0.6", features = ["ed25519", "rand_core", "std"] }
+dirs = "7"
+notify = "8"
+onedrop-core = { path = "core" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

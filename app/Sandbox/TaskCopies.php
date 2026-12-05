@@ -162,11 +162,21 @@ class TaskCopies
             $copy = null;
             // With signed links, the files go from Main to storage to the copy, never through the platform: a large app
             // (gigabytes) crashed Laravel Cloud's queue worker on its way through.
-            $links = $this->snapshots->transport($main->provider) === 'links' && $this->snapshots->transport($project->sandboxProvider()) === 'links';
+            // Between two sandboxes on one computer, the files go through that computer only (WT-006); a project kept on
+            // its computer (WT-007) never has them anywhere else.
+            $device = ComputerTransfers::sharedDevice($main, $project);
+            $links = $device === null && $this->snapshots->transport($main->provider) === 'links' && $this->snapshots->transport($project->sandboxProvider()) === 'links';
             $stored = [];
+            $transfer = null;
+
+            if ($device === null && $project->local_only) {
+                throw new SandboxException(__('This project is kept on its computer only, so its copies are only made there, and its Main isn\'t running on it.'));
+            }
 
             try {
-                if ($links) {
+                if ($device !== null) {
+                    [$transfer, $stored] = $this->sendOnComputer($device, $main);
+                } elseif ($links) {
                     $stored = $this->uploadSnapshot($task, $main);
                 } else {
                     $this->snapshot($main, $local);
@@ -181,8 +191,10 @@ class TaskCopies
 
                 $this->awake($copy);
 
-                if ($links) {
+                if ($transfer !== null) {
                     $this->downloadSnapshot($copy, $stored);
+                } elseif ($links) {
+                    $this->downloadSnapshot($copy, array_map(fn (array $parts) => array_map(fn (string $path) => $this->snapshots->disk()->temporaryUrl($path, now()->addSeconds(self::TRANSFER_TIMEOUT)), $parts), $stored));
                 } else {
                     foreach (SandboxUpdater::KEPT_PATHS as $index => $path) {
                         $this->provider->copyIn($copy->external_id, "{$local}/{$index}", $path);
@@ -209,7 +221,9 @@ class TaskCopies
             } finally {
                 File::deleteDirectory($local);
 
-                if ($stored !== []) {
+                if ($transfer !== null) {
+                    $this->snapshots->transfers()->close($device, $transfer);
+                } elseif ($stored !== []) {
                     $this->snapshots->disk()->delete(array_merge(...array_values($stored)));
                 }
             }
@@ -492,10 +506,59 @@ class TaskCopies
     }
 
     /**
-     * The copy downloads Main's paths from the snapshot disk itself, part by part, and unpacks them as root, keeping
-     * their owners.
+     * Main's kept paths at one instant, sent by Main to its own computer's runner (WT-006, WT-007), as uploadSnapshot()
+     * sends them to the disk. Returns the transfer and each path's parts' download addresses, up to the first that
+     * didn't arrive; the caller closes the transfer.
      *
-     * @param  array<int, list<string>>  $stored
+     * @return array{0: string, 1: array<int, list<string>>}
+     *
+     * @throws SandboxException
+     */
+    protected function sendOnComputer(int $device, Sandbox $main): array
+    {
+        $dir = '/tmp/onedrop-fork-'.Str::lower(Str::random(8));
+        $paths = array_keys(SandboxUpdater::KEPT_PATHS);
+        $transfer = $this->snapshots->transfers()->open($device, count($paths) * self::MAX_PARTS, keep: false);
+        $env = ['ONEDROP_FORK_PART_BYTES' => (string) self::PART_BYTES];
+
+        foreach ($paths as $position => $index) {
+            $env["ONEDROP_FORK_HEADERS_{$index}"] = '';
+
+            for ($part = 0; $part < self::MAX_PARTS; $part++) {
+                $env["ONEDROP_FORK_URL_{$index}_{$part}"] = $transfer['put'][$position * self::MAX_PARTS + $part];
+            }
+        }
+
+        try {
+            $this->provider->exec($main->external_id, [...$this->forkTool($main), 'send', $dir, ...SandboxUpdater::KEPT_PATHS], $env, detach: true, root: true);
+            $this->waitFor($main, $dir, self::SNAPSHOT_TIMEOUT + self::TRANSFER_TIMEOUT, "Couldn't copy the app", 'Copying the app took too long.');
+            $received = array_flip($this->snapshots->transfers()->received($device, $transfer['id']));
+        } catch (Throwable $e) {
+            $this->snapshots->transfers()->close($device, $transfer['id']);
+
+            throw $e;
+        } finally {
+            $this->provider->exec($main->external_id, ['rm', '-rf', $dir], root: true);
+        }
+
+        $stored = [];
+
+        foreach ($paths as $position => $index) {
+            $stored[$index] = [];
+
+            for ($part = 0; $part < self::MAX_PARTS && isset($received[$position * self::MAX_PARTS + $part]); $part++) {
+                $stored[$index][] = $transfer['get'][$position * self::MAX_PARTS + $part];
+            }
+        }
+
+        return [$transfer['id'], $stored];
+    }
+
+    /**
+     * The copy downloads Main's paths itself, part by part, from the given addresses (the snapshot disk's signed links,
+     * or its computer's), and unpacks them as root, keeping their owners.
+     *
+     * @param  array<int, list<string>>  $stored  each path's parts' download addresses, in order
      *
      * @throws SandboxException
      */
@@ -505,8 +568,8 @@ class TaskCopies
         $env = [];
 
         foreach ($stored as $index => $parts) {
-            foreach ($parts as $part => $path) {
-                $env["ONEDROP_FORK_URL_{$index}_{$part}"] = $this->snapshots->disk()->temporaryUrl($path, now()->addSeconds(self::TRANSFER_TIMEOUT));
+            foreach ($parts as $part => $url) {
+                $env["ONEDROP_FORK_URL_{$index}_{$part}"] = $url;
             }
         }
 
@@ -866,6 +929,17 @@ class TaskCopies
      */
     protected function carryImages(Project $project, Sandbox $main, Sandbox $copy): void
     {
+        // On one computer, each image goes through that computer only (WT-006, WT-007).
+        if (($device = ComputerTransfers::sharedDevice($main, $project)) !== null) {
+            $this->carryImagesOnComputer($device, $main, $copy);
+
+            return;
+        }
+
+        if ($project->local_only) {
+            return;
+        }
+
         $transport = $this->snapshots->transport($main->provider);
 
         if ($transport === null || $transport !== $this->snapshots->transport($copy->provider)) {
@@ -901,6 +975,27 @@ class TaskCopies
     }
 
     /**
+     * Each image Main built, saved to its computer's runner and loaded into the copy from there; nothing is kept.
+     */
+    protected function carryImagesOnComputer(int $device, Sandbox $main, Sandbox $copy): void
+    {
+        try {
+            foreach ($this->builtImages($main) as $tags) {
+                $transfer = $this->snapshots->transfers()->open($device, 1, keep: false);
+
+                try {
+                    $this->saveImage($main, 'links', $tags, '', $transfer['put'][0]);
+                    $this->loadImage($copy, 'links', '', $transfer['get'][0]);
+                } finally {
+                    $this->snapshots->transfers()->close($device, $transfer['id']);
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
      * The images Main's Docker built itself: id => tags.
      *
      * @return array<string, list<string>>
@@ -925,12 +1020,14 @@ class TaskCopies
      *
      * @throws SandboxException
      */
-    protected function saveImage(Sandbox $main, string $transport, array $tags, string $path): void
+    protected function saveImage(Sandbox $main, string $transport, array $tags, string $path, ?string $uploadUrl = null): void
     {
         $dir = '/tmp/onedrop-image-'.Str::lower(Str::random(8));
         $env = [];
 
-        if ($transport === 'links') {
+        if ($uploadUrl !== null) {
+            $env = ['ONEDROP_IMAGE_URL' => $uploadUrl, 'ONEDROP_IMAGE_HEADERS' => ''];
+        } elseif ($transport === 'links') {
             ['url' => $url, 'headers' => $headers] = $this->snapshots->disk()->temporaryUploadUrl($path, now()->addMinutes(30));
             $env = [
                 'ONEDROP_IMAGE_URL' => $url,
@@ -958,7 +1055,7 @@ class TaskCopies
     /**
      * @throws SandboxException
      */
-    protected function loadImage(Sandbox $copy, string $transport, string $path): void
+    protected function loadImage(Sandbox $copy, string $transport, string $path, ?string $downloadUrl = null): void
     {
         $dir = '/tmp/onedrop-image-'.Str::lower(Str::random(8));
         $local = storage_path('framework/task-image-'.uniqid());
@@ -966,7 +1063,7 @@ class TaskCopies
         try {
             if ($transport === 'links') {
                 $this->provider->exec($copy->external_id, [...$this->forkTool($copy), 'load-image', $dir, 'url'], [
-                    'ONEDROP_IMAGE_URL' => $this->snapshots->disk()->temporaryUrl($path, now()->addMinutes(30)),
+                    'ONEDROP_IMAGE_URL' => $downloadUrl ?? $this->snapshots->disk()->temporaryUrl($path, now()->addMinutes(30)),
                 ], detach: true);
             } else {
                 File::ensureDirectoryExists($local);
@@ -1137,6 +1234,23 @@ class TaskCopies
         $this->provider->exec($copy->external_id, ['bash', '-c', self::STALE_DEPENDENCIES, 'dependencies', $mainCommit], ['ONEDROP_CHANGED' => implode("\n", $lines)], root: true);
 
         return $attributes($sha);
+    }
+
+    /**
+     * A worktree sent files that change how its copy's app is set up (WT-004): dependency folders whose lockfile changed
+     * go, as after a checkout (STALE_DEPENDENCIES), and the app starts again, which installs them.
+     *
+     * @param  list<string>  $changed
+     *
+     * @throws SandboxException
+     */
+    public function restartForChanges(Sandbox $copy, array $changed): void
+    {
+        $this->held(function () use ($copy, $changed) {
+            $this->awake($copy);
+            $this->provider->exec($copy->external_id, ['bash', '-c', self::STALE_DEPENDENCIES, 'dependencies', ''], ['ONEDROP_CHANGED' => implode("\n", $changed)], root: true);
+            $this->run($copy, ['/opt/onedrop/restart']);
+        });
     }
 
     /**

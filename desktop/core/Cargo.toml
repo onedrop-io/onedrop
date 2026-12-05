@@ -1,0 +1,30 @@
+[package]
+name = "onedrop-core"
+description = "What the OneDrop desktop app and the onedrop command share: sign-in, the API, tunnels, this computer's sandboxes and the worktree sync engine"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+keyring.workspace = true
+sha2.workspace = true
+base64.workspace = true
+rand.workspace = true
+url.workspace = true
+whoami.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+bytes.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+dirs.workspace = true
+notify.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

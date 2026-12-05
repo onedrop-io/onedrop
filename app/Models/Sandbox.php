@@ -6,6 +6,7 @@ use App\Concerns\BroadcastsProjectChanges;
 use App\Enums\PublishStatus;
 use App\Enums\PublishTarget;
 use App\Enums\SandboxStatus;
+use App\Jobs\FlushMainCheckout;
 use App\Jobs\ResumeTailscale;
 use App\Jobs\SyncGitOrigin;
 use App\Jobs\SyncOrganizationSecrets;
@@ -337,6 +338,11 @@ class Sandbox extends Model
 
         if ($this->task_id === null && $this->project && ResumeTailscale::needed($this->project)) {
             ResumeTailscale::dispatch($this->project);
+        }
+
+        // Main follows the main checkout on a computer (WT-002): what changed there while it slept comes in now.
+        if ($this->task_id === null && $this->project?->main_checkout && $this->project->linked_device_id !== null && DeviceSandboxProvider::available()) {
+            FlushMainCheckout::dispatch($this->project);
         }
     }
 

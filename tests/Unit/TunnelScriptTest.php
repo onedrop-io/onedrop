@@ -571,7 +571,7 @@ test('tunnel ensure saves the key privately and starts the tunnel once', functio
         ->and($second->successful())->toBeTrue($second->errorOutput())
         ->and(File::get("{$this->home}/.onedrop/tunnel-key"))->toBe('ensured-key')
         ->and(fileperms("{$this->home}/.onedrop/tunnel-key") & 0777)->toBe(0600)
-        ->and($health['version'])->toBe(hash_file('sha256', base_path('docker/sandbox/tunnel.mjs')))
+        ->and($health['version'])->toBe(hash('sha256', collect(['tunnel.mjs', 'sync.mjs', 'exec.mjs', 'pty-exec.py'])->map(fn (string $name) => File::get(base_path("docker/sandbox/{$name}")))->implode('')))
         ->and($again['pid'])->toBe($health['pid'])
         ->and(Process::env(['HOME' => $this->home])->run([base_path('docker/sandbox/tunnel'), 'ensure'])->failed())->toBeTrue();
 })->group('DESK-007');

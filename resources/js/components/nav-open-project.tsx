@@ -4,6 +4,7 @@ import {
     CircleDot,
     GitPullRequest,
     Kanban,
+    Laptop,
     ListTodo,
     Plus,
 } from 'lucide-react';
@@ -276,6 +277,13 @@ function TaskGroup({
                                             )
                                         )}
                                     </span>
+                                    {task.worktree && (
+                                        <Laptop
+                                            className="size-3 shrink-0 text-muted-foreground"
+                                            aria-label={`Follows ${task.worktree} on a computer`}
+                                            data-test="sidebar-task-worktree"
+                                        />
+                                    )}
                                     {task.unread && <UnreadDot />}
                                 </Link>
                             </SidebarMenuButton>

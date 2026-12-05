@@ -17,6 +17,7 @@ use App\Http\Controllers\ChatGptAuthController;
 use App\Http\Controllers\ClaudeLoginController;
 use App\Http\Controllers\ComputerController;
 use App\Http\Controllers\DesktopSignInController;
+use App\Http\Controllers\DeviceCodeController;
 use App\Http\Controllers\DriveController;
 use App\Http\Controllers\DriveSyncController;
 use App\Http\Controllers\GitHubAppController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\GroupMemberController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\HomeSyncController;
 use App\Http\Controllers\ImpersonationController;
+use App\Http\Controllers\InstallScriptController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\JoinOrganizationController;
 use App\Http\Controllers\OnboardingController;
@@ -92,12 +94,15 @@ use App\Http\Controllers\TemplateScreenshotController;
 use App\Http\Controllers\UsageController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RefuseLinkedChanges;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', HomeController::class)->name('home');
+// Installing the `onedrop` command from a terminal (WT-001).
+Route::get('{script}', InstallScriptController::class)->where('script', 'cli|cli\.ps1')->middleware('throttle:60,1')->name('install-script');
 // Starting a project from the home page (HOME-004), and the free apps' pictures shown there and on the new-project page.
 Route::post('start', [StartController::class, 'store'])->middleware('throttle:30,1')->name('start');
 Route::delete('start', [StartController::class, 'destroy'])->name('start.destroy');
@@ -243,6 +248,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // Signing in to the desktop app (DESK-001): the app opens this page, and gets the browser back with a one-time code.
     Route::get('desktop/authorize', [DesktopSignInController::class, 'show'])->middleware('throttle:60,1')->name('desktop.authorize');
     Route::post('desktop/authorize', [DesktopSignInController::class, 'store'])->middleware('throttle:20,1')->name('desktop.authorize.store');
+    // Signing in `onedrop login --device` (WT-001): enter the code it shows, and allow that computer in.
+    Route::get('device', [DeviceCodeController::class, 'show'])->middleware('throttle:60,1')->name('device.show');
+    Route::post('device', [DeviceCodeController::class, 'store'])->middleware('throttle:20,1')->name('device.store');
     Route::get('onboarding/ai', [OnboardingController::class, 'ai'])->name('onboarding.ai');
     Route::post('onboarding/ai/skip', [OnboardingController::class, 'skipAi'])->name('onboarding.ai.skip');
     // Connect GitHub after sign-up, or skip it (GIT-032).
@@ -281,7 +289,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::delete('projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
         Route::post('projects/{project}/name', [ProjectController::class, 'regenerateName'])->name('projects.name.regenerate');
-        Route::post('projects/{project}/messages', [ProjectMessageController::class, 'store'])->name('projects.messages.store');
+        Route::post('projects/{project}/messages', [ProjectMessageController::class, 'store'])->middleware(RefuseLinkedChanges::class.':local')->name('projects.messages.store');
         Route::get('projects/{project}/messages/{message}/detail', [ProjectMessageController::class, 'detail'])->name('projects.messages.detail');
         Route::get('projects/{project}/attachments/{attachment}', [ProjectAttachmentController::class, 'show'])->name('projects.attachments.show');
         Route::post('projects/{project}/sandbox/activity', [SandboxActivityController::class, 'store'])->name('projects.sandbox.activity');
@@ -291,11 +299,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('projects/{project}/files/version', [ProjectFileController::class, 'version'])->name('projects.files.version');
         Route::get('projects/{project}/files/search', [ProjectFileController::class, 'search'])->name('projects.files.search');
         Route::get('projects/{project}/files/show', [ProjectFileController::class, 'show'])->name('projects.files.show');
-        Route::put('projects/{project}/files', [ProjectFileController::class, 'update'])->name('projects.files.update');
-        Route::post('projects/{project}/files', [ProjectFileController::class, 'store'])->name('projects.files.store');
-        Route::post('projects/{project}/files/upload', [ProjectFileController::class, 'upload'])->name('projects.files.upload');
-        Route::post('projects/{project}/files/move', [ProjectFileController::class, 'move'])->name('projects.files.move');
-        Route::delete('projects/{project}/files', [ProjectFileController::class, 'destroy'])->name('projects.files.destroy');
+        Route::put('projects/{project}/files', [ProjectFileController::class, 'update'])->middleware(RefuseLinkedChanges::class.':main')->name('projects.files.update');
+        Route::post('projects/{project}/files', [ProjectFileController::class, 'store'])->middleware(RefuseLinkedChanges::class.':main')->name('projects.files.store');
+        Route::post('projects/{project}/files/upload', [ProjectFileController::class, 'upload'])->middleware(RefuseLinkedChanges::class.':main')->name('projects.files.upload');
+        Route::post('projects/{project}/files/move', [ProjectFileController::class, 'move'])->middleware(RefuseLinkedChanges::class.':main')->name('projects.files.move');
+        Route::delete('projects/{project}/files', [ProjectFileController::class, 'destroy'])->middleware(RefuseLinkedChanges::class.':main')->name('projects.files.destroy');
         Route::get('projects/{project}/files/download', [ProjectFileController::class, 'download'])->name('projects.files.download');
         Route::get('projects/{project}/logs', [ProjectLogController::class, 'index'])->name('projects.logs.index');
         Route::get('projects/{project}/services', [ProjectServiceController::class, 'index'])->name('projects.services.index');
@@ -345,13 +353,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('projects/{project}/growth', [ProjectGrowthController::class, 'show'])->name('projects.growth.show');
         Route::post('projects/{project}/growth/seo-scan', [ProjectGrowthController::class, 'scan'])->name('projects.growth.scan');
         Route::post('projects/{project}/growth/events', [ProjectGrowthController::class, 'addEvents'])->name('projects.growth.events');
-        Route::post('projects/{project}/share', [ProjectShareController::class, 'store'])->name('projects.share.store');
+        Route::post('projects/{project}/share', [ProjectShareController::class, 'store'])->middleware(RefuseLinkedChanges::class.':local')->name('projects.share.store');
         Route::post('projects/{project}/share/card', [ProjectShareController::class, 'refresh'])->name('projects.share.refresh');
         Route::delete('projects/{project}/share', [ProjectShareController::class, 'destroy'])->name('projects.share.destroy');
         Route::post('projects/{project}/icon', [ProjectIconController::class, 'update'])->name('projects.icon.update');
         Route::post('projects/{project}/icon/draw', [ProjectIconController::class, 'draw'])->name('projects.icon.draw');
         Route::get('projects/{project}/domains', [ProjectDomainController::class, 'index'])->name('projects.domains.index');
-        Route::post('projects/{project}/domains', [ProjectDomainController::class, 'store'])->name('projects.domains.store');
+        Route::post('projects/{project}/domains', [ProjectDomainController::class, 'store'])->middleware(RefuseLinkedChanges::class.':local')->name('projects.domains.store');
         Route::scopeBindings()->group(function () {
             Route::patch('projects/{project}/domains/{domain}', [ProjectDomainController::class, 'update'])->name('projects.domains.update');
             Route::post('projects/{project}/domains/{domain}/check', [ProjectDomainController::class, 'check'])->name('projects.domains.check');
@@ -469,24 +477,24 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('projects/{project}/board', [TaskController::class, 'index'])->name('projects.board');
         Route::get('projects/{project}/tasks/new', [TaskController::class, 'create'])->name('projects.tasks.create');
         Route::get('projects/{project}/tasks/start-points', [TaskController::class, 'startPoints'])->name('projects.tasks.start-points');
-        Route::post('projects/{project}/tasks', [TaskController::class, 'store'])->name('projects.tasks.store');
+        Route::post('projects/{project}/tasks', [TaskController::class, 'store'])->middleware(RefuseLinkedChanges::class.':local')->name('projects.tasks.store');
         Route::get('projects/{project}/tasks/{task}', [TaskController::class, 'show'])->scopeBindings()->name('projects.tasks.show');
         Route::patch('projects/{project}/tasks/{task}', [TaskController::class, 'update'])->scopeBindings()->name('projects.tasks.update');
         Route::delete('projects/{project}/tasks/{task}', [TaskController::class, 'destroy'])->scopeBindings()->name('projects.tasks.destroy');
-        Route::post('projects/{project}/tasks/{task}/messages', [TaskMessageController::class, 'store'])->scopeBindings()->name('projects.tasks.messages.store');
+        Route::post('projects/{project}/tasks/{task}/messages', [TaskMessageController::class, 'store'])->middleware(RefuseLinkedChanges::class.':task')->middleware(RefuseLinkedChanges::class.':local')->scopeBindings()->name('projects.tasks.messages.store');
         Route::delete('projects/{project}/tasks/{task}/messages/{message}', [TaskMessageController::class, 'destroy'])->name('projects.tasks.messages.destroy');
         Route::post('projects/{project}/tasks/{task}/stop', [TaskMessageController::class, 'stop'])->scopeBindings()->name('projects.tasks.stop');
-        Route::post('projects/{project}/tasks/{task}/apply', [TaskController::class, 'apply'])->scopeBindings()->name('projects.tasks.apply');
-        Route::post('projects/{project}/tasks/{task}/update-from-main', [TaskController::class, 'updateFromMain'])->scopeBindings()->name('projects.tasks.update-from-main');
+        Route::post('projects/{project}/tasks/{task}/apply', [TaskController::class, 'apply'])->middleware(RefuseLinkedChanges::class.':task')->scopeBindings()->name('projects.tasks.apply');
+        Route::post('projects/{project}/tasks/{task}/update-from-main', [TaskController::class, 'updateFromMain'])->middleware(RefuseLinkedChanges::class.':task')->scopeBindings()->name('projects.tasks.update-from-main');
         Route::patch('projects/{project}/tasks/{task}/agent', [TaskAgentController::class, 'update'])->scopeBindings()->name('projects.tasks.agent.update');
         Route::post('projects/{project}/tasks/{task}/pull-request/push', [TaskController::class, 'pushPullRequest'])->scopeBindings()->name('projects.tasks.pull-request.push');
         Route::post('projects/{project}/tasks/{task}/pull-request/pull', [TaskController::class, 'pullPullRequest'])->scopeBindings()->name('projects.tasks.pull-request.pull');
         Route::post('projects/{project}/tasks/{task}/pull-request', [TaskController::class, 'openPullRequest'])->scopeBindings()->name('projects.tasks.pull-request.open');
-        Route::post('projects/{project}/tasks/{task}/preview-link', [TaskController::class, 'newPreviewLink'])->scopeBindings()->name('projects.tasks.preview-link');
+        Route::post('projects/{project}/tasks/{task}/preview-link', [TaskController::class, 'newPreviewLink'])->middleware(RefuseLinkedChanges::class.':local')->scopeBindings()->name('projects.tasks.preview-link');
         Route::post('projects/{project}/tasks/{task}/copy/retry', [TaskController::class, 'retryCopy'])->scopeBindings()->name('projects.tasks.copy.retry');
         Route::get('agent-models', [AgentModelController::class, 'index'])->name('agent-models.index');
         Route::put('agent-models/favorites', [AgentModelController::class, 'favorite'])->name('agent-models.favorite');
-        Route::post('projects/{project}/publication', [ProjectPublicationController::class, 'store'])->name('projects.publication.store');
+        Route::post('projects/{project}/publication', [ProjectPublicationController::class, 'store'])->middleware(RefuseLinkedChanges::class.':local')->name('projects.publication.store');
         Route::delete('projects/{project}/publication', [ProjectPublicationController::class, 'destroy'])->name('projects.publication.destroy');
         Route::delete('projects/{project}/hosting', [ProjectHostingController::class, 'destroy'])->name('projects.hosting.destroy');
         Route::patch('projects/{project}/hosting', [ProjectHostingController::class, 'update'])->name('projects.hosting.update');

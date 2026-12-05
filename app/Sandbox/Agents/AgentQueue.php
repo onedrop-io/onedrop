@@ -294,10 +294,33 @@ class AgentQueue
     }
 
     /**
+     * Why OneDrop's agent can't run in this chat, or null when it can: a worktree's task only changes from its worktree
+     * (WT-009), and a project kept on its computer never passes its code through OneDrop (WT-007).
+     */
+    public static function refusal(Conversation $conversation): ?string
+    {
+        if ($conversation instanceof Task && ($reason = $conversation->readOnlyReason()) !== null) {
+            return $reason;
+        }
+
+        return $conversation->ownerProject()->local_only
+            ? __('This project is kept on its computer only, so OneDrop\'s agent doesn\'t run on it.')
+            : null;
+    }
+
+    /**
      * Start the agent on a message already in the chat (the conversation is marked working).
      */
     protected function start(Conversation $conversation, Message $message): void
     {
+        // Nothing runs OneDrop's agent on work that lives on someone's computer (WT-007, WT-009), whatever started it.
+        if (($refusal = self::refusal($conversation)) !== null) {
+            $conversation->update(['status' => ProjectStatus::Idle]);
+            $conversation->messages()->create(['role' => MessageRole::Activity, 'content' => $refusal]);
+
+            return;
+        }
+
         // A card starting (or going again) moves to In progress on the board (TASK-002).
         if ($conversation instanceof Task && $conversation->stage !== TaskStage::InProgress) {
             $conversation->update(['stage' => TaskStage::InProgress, 'position' => $conversation->project->nextTaskPosition(TaskStage::InProgress)]);

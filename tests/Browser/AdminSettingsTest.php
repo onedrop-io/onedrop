@@ -40,7 +40,7 @@ test('an admin renames the app, sees the providers, monitoring, server and backu
         ->assertPathIs('/admin/monitoring')
         ->assertSeeIn('@disk-panel', 'Used:')
         ->assertSeeIn('@docker-panel', '1.5GB')
-        ->click('[data-test="settings-modal"] a:has-text("Server")')
+        ->click('[data-test="settings-modal"] a[href="/admin/server"]')
         ->assertPathIs('/admin/server')
         ->assertPresent('@server-instructions')
         ->click('[data-test="settings-modal"] a:has-text("Backups")')

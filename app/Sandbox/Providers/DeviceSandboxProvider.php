@@ -2,6 +2,7 @@
 
 namespace App\Sandbox\Providers;
 
+use App\Models\Sandbox;
 use App\Sandbox\DeviceOffline;
 use App\Sandbox\ExecResult;
 use App\Sandbox\SandboxException;
@@ -31,6 +32,36 @@ class DeviceSandboxProvider implements SandboxProvider
      * @param  array{image: string, relay_url: ?string, timeout: int, stop_after_minutes?: int, gateway_domain: ?string, gateway_secret: ?string}  $config
      */
     public function __construct(protected array $config) {}
+
+    /**
+     * One with the install's settings, for calls to a computer outside a sandbox (WT-003).
+     */
+    public static function fromConfig(): self
+    {
+        return new self([
+            'image' => config('sandbox.providers.device.image'),
+            'relay_url' => config('sandbox.providers.device.relay_url'),
+            'timeout' => config('sandbox.providers.device.timeout'),
+            'stop_after_minutes' => config('sandbox.providers.device.stop_after_minutes'),
+            'gateway_domain' => config('sandbox.gateway_domain'),
+            'gateway_secret' => config('sandbox.gateway_secret'),
+        ]);
+    }
+
+    /**
+     * One JSON call to a computer's own engine through its relay, not to a sandbox on it (WT-003: `worktrees/flush`).
+     *
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     *
+     * @throws SandboxException
+     */
+    public function rpc(int $device, string $operation, array $body, ?int $timeout = null): array
+    {
+        $response = $this->send($device, fn (PendingRequest $request) => $request->timeout($timeout ?? $this->config['timeout'])->post($this->path($device, $operation), $body));
+
+        return (array) $response->json();
+    }
 
     /**
      * Whether this install can run projects on computers: its gateway runs on Cloudflare, where the relay lives.
@@ -207,6 +238,7 @@ class DeviceSandboxProvider implements SandboxProvider
 
     public function copyOut(string $id, string $path, string $directory): void
     {
+        self::refuseLocalOnly($id);
         ['device' => $device, 'container' => $container] = self::parse($id);
         $archive = tempnam(sys_get_temp_dir(), 'onedrop-device-');
 
@@ -326,6 +358,19 @@ class DeviceSandboxProvider implements SandboxProvider
         }
 
         return $response;
+    }
+
+    /**
+     * Files never leave a project kept on its computer only (WT-007): copying them out would bring them to OneDrop's
+     * servers. Copying in (the platform's own tools, a restore) is fine.
+     *
+     * @throws SandboxException
+     */
+    public static function refuseLocalOnly(string $id): void
+    {
+        if (Sandbox::query()->where('external_id', $id)->with('project')->first()?->project?->local_only) {
+            throw new SandboxException(__('This project is kept on its computer only, so its files can\'t be copied to OneDrop.'));
+        }
     }
 
     protected function path(int $device, string $operation): string

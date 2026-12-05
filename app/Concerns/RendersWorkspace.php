@@ -29,11 +29,13 @@ use App\Sandbox\Hosting\Deployer;
 use App\Sandbox\Hosting\HostedServices;
 use App\Sandbox\Hosting\HostingProviders;
 use App\Sandbox\Hosting\MachineSizes;
+use App\Sandbox\Providers\DeviceSandboxProvider;
 use App\Sandbox\Publishing\Publishers;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxUpdater;
 use App\Sandbox\WorkspaceSsh;
+use App\Sandbox\Worktrees;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -94,6 +96,9 @@ trait RendersWorkspace
                 ...$project->only('id', 'name', 'status', 'autofix', 'track_requirements'),
                 // The owner's computer (CMP-001): a desktop where an app's preview would be, and no app tools.
                 'computer' => $project->isComputer() ? ['organization' => $project->organization->slug] : null,
+                // Kept on its computer only (WT-007), and Main following the main checkout there (WT-002).
+                'local_only' => $project->local_only,
+                'main_checkout' => $project->main_checkout ? DeviceSandboxProvider::name((int) $project->linked_device_id) : null,
                 // A message that failed because Claude Code wasn't signed in, waiting to run again (AI-005).
                 'waiting_for_sign_in' => $project->sign_in_retry_message_id !== null,
                 // The desktop app opens the owner's projects in their editor by this name (DESK-008).
@@ -107,6 +112,17 @@ trait RendersWorkspace
                 'has_copy' => $sandbox !== null && $sandbox->status !== SandboxStatus::Failed,
                 'copy_error' => $sandbox?->status === SandboxStatus::Failed ? ($sandbox->error ?? __('Something went wrong.')) : null,
                 'applied_at' => $task->applied_at?->toIso8601String(),
+                // Following a worktree on someone's computer (WT-009): where, how its sync is, and why it can't change here.
+                'worktree' => $task->isWorktree() ? [
+                    'computer' => DeviceSandboxProvider::name((int) $task->worktree_device_id),
+                    'folder' => $task->worktreeFolder(),
+                    'branch' => $task->worktree_branch,
+                    'sync_state' => $task->worktree_sync_state,
+                    'synced_at' => $task->worktree_synced_at?->toIso8601String(),
+                    'sync_error' => $task->worktree_sync_error,
+                    'read_only' => $task->readOnlyReason(),
+                    'url' => $project->local_only ? null : app(Worktrees::class)->url($task),
+                ] : null,
                 // Checked out from a GitHub pull request (GIT-014, GIT-015).
                 'pull_request' => $task->isPullRequest() ? [
                     'number' => $task->pull_request_number,

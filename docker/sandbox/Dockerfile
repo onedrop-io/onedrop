@@ -174,8 +174,9 @@ COPY lazy /opt/onedrop/lazy
 # user's only sudo rule; the docker group lets the sandbox user (and the agent) use it (SBX-008).
 COPY compose dockerd forward.mjs /opt/onedrop/
 # tunnel.mjs is the desktop app's way in: its ports on the user's computer, SSH for their editor, and hosts on their
-# network (DESK-007..009), through host-proxy.mjs. The platform starts it with `tunnel ensure`.
-COPY tunnel tunnel.mjs /opt/onedrop/
+# network (DESK-007..009), through host-proxy.mjs; and a worktree's files and commands from the developer's computer
+# (WT-003, WT-005: sync.mjs, exec.mjs with pty-exec.py, app-logs). The platform starts it with `tunnel ensure`.
+COPY tunnel tunnel.mjs sync.mjs exec.mjs pty-exec.py app-logs /opt/onedrop/
 # tailnet publishes a project on the user's computer through Tailscale from inside its sandbox (DESK-012), with
 # Tailscale installed on first use by onedrop-tool.
 COPY tailnet /opt/onedrop/

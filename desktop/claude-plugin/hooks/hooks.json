@@ -1,0 +1,16 @@
+{
+    "description": "Tells a session started in a linked worktree its OneDrop address (WT-008). Prints nothing anywhere else, or when the onedrop command isn't installed.",
+    "hooks": {
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "command -v onedrop >/dev/null 2>&1 && onedrop context 2>/dev/null; exit 0",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ]
+    }
+}

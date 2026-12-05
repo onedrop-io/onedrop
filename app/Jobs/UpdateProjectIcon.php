@@ -47,6 +47,13 @@ class UpdateProjectIcon implements ShouldBeUnique, ShouldQueue
      */
     public function handle(ProjectIcons $icons): void
     {
+        // Its icon comes from the app's own files, which never leave a project kept on its computer (WT-007).
+        if ($this->project->local_only) {
+            ProjectIcons::doneDrawing($this->project);
+
+            return;
+        }
+
         try {
             $this->redraw ? $icons->draw($this->project) : $icons->sync($this->project);
         } catch (SandboxException|ChatGptSignInFailed $e) {

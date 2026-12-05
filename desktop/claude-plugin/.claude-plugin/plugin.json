@@ -1,0 +1,13 @@
+{
+    "name": "onedrop",
+    "version": "0.1.0",
+    "description": "Each git worktree of a linked repository runs on OneDrop with its own address, stack and data. Tells the agent its address, how to check its work there and how to run commands in it.",
+    "author": {
+        "name": "OneDrop"
+    },
+    "homepage": "https://onedrop.io",
+    "keywords": ["onedrop", "worktrees", "preview", "mcp"],
+    "network": {
+        "hosts": ["onedrop.io"]
+    }
+}

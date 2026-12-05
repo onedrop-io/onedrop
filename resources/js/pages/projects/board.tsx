@@ -9,6 +9,7 @@ import {
 import {
     EllipsisVertical,
     GitPullRequest,
+    Laptop,
     Play,
     Plus,
     Trash2,
@@ -274,6 +275,23 @@ function Card({
                         data-test="board-card-activity"
                     >
                         {task.activity ?? 'Working…'}
+                    </p>
+                )}
+                {task.worktree && (
+                    <p
+                        className="mt-1 flex items-center gap-1 truncate pl-6 text-xs text-muted-foreground"
+                        data-test="board-card-worktree"
+                    >
+                        <Laptop className="size-3.5 shrink-0" />
+                        <span className="truncate">
+                            {task.worktree.folder ?? 'Worktree'} on{' '}
+                            {task.worktree.computer}
+                            {task.worktree.sync_state === 'offline'
+                                ? ' · offline'
+                                : task.worktree.sync_state === 'failed'
+                                  ? " · couldn't sync"
+                                  : ''}
+                        </span>
                     </p>
                 )}
                 {task.pull_request && (

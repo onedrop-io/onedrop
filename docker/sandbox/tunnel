@@ -23,7 +23,8 @@ if [ -z "${HOME:-}" ] || [ "$HOME" = /workspace ]; then
 fi
 
 dir="$HOME/.onedrop"
-script="$(dirname "$0")/tunnel.mjs"
+here="$(dirname "$0")"
+script="$here/tunnel.mjs"
 health="http://127.0.0.1:${TUNNEL_PORT:-7682}/health"
 log="$dir/tunnel.log"
 
@@ -33,7 +34,13 @@ key="$(mktemp "$dir/.tunnel-key.XXXXXX")"
 printf '%s' "$ONEDROP_TUNNEL_KEY" > "$key"
 mv -f "$key" "$dir/tunnel-key"
 
-version="$(sha256sum "$script" 2>/dev/null || shasum -a 256 "$script")"
+# The same files, in the same order, as tunnel.mjs's VERSION_FILES.
+if command -v sha256sum >/dev/null; then
+    hash=(sha256sum)
+else
+    hash=(shasum -a 256)
+fi
+version="$(cat "$here/tunnel.mjs" "$here/sync.mjs" "$here/exec.mjs" "$here/pty-exec.py" | "${hash[@]}")"
 version="${version%% *}"
 running="$(curl -fsS --max-time 2 "$health" 2>/dev/null || true)"
 

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Sandbox\DesktopTunnel;
 use App\Sandbox\Gateway;
 use App\Sandbox\Providers\DeviceSandboxProvider;
+use App\Sandbox\Worktrees;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,6 +45,15 @@ class SandboxGatewayController extends Controller
 
         Gate::authorize('view', $project);
 
+        // A worktree's task (WT-002), with or without its copy.
+        if ($kind === Gateway::WORKTREE) {
+            $task = $project->tasks()->whereNotNull('worktree_key')->find((int) $request->query('task'));
+
+            abort_unless($gateway->enabled() && $task && ! $project->local_only, 404);
+
+            return redirect()->away($gateway->worktreeEnterUrl($task, $request->user(), self::safePath((string) $request->query('path', '/'))));
+        }
+
         // A task's own copy of the app (TASK-003), when asked for one.
         $sandbox = $request->filled('task')
             ? $project->sandboxes()->where('task_id', (int) $request->query('task'))->first()
@@ -68,7 +78,7 @@ class SandboxGatewayController extends Controller
 
         $link = (string) $request->query('url');
         $target = $gateway->parse((string) parse_url($link, PHP_URL_HOST));
-        $sandbox = $target && ! in_array($target['kind'], [Gateway::APP, Gateway::PULL_REQUEST], true) ? Sandbox::with('project')->find($target['sandbox_id']) : null;
+        $sandbox = $target && ! in_array($target['kind'], [Gateway::APP, Gateway::PULL_REQUEST, Gateway::WORKTREE], true) ? Sandbox::with('project')->find($target['sandbox_id']) : null;
 
         abort_unless($sandbox !== null, 404);
         Gate::authorize('view', $sandbox->project);
@@ -100,6 +110,29 @@ class SandboxGatewayController extends Controller
         // A pull request's preview link (GIT-027): its key, for anyone who has it.
         if ($target && $target['kind'] === Gateway::PULL_REQUEST) {
             return $this->enterPullRequest($request, $gateway, $target);
+        }
+
+        // A worktree's task (WT-002): its pass is for the task, whichever copy serves it, or none yet.
+        if ($target && $target['kind'] === Gateway::WORKTREE) {
+            $userId = $gateway->userFromToken((string) $request->query('token'), $target);
+            $task = Task::find($target['task_id']);
+
+            if (! $userId || ! $task) {
+                return $this->loginRequired($target, 'expired', $task?->project);
+            }
+
+            return redirect()->away('https://'.$gateway->worktreeHost($task).self::safePath((string) $request->query('path', '/')))->withCookie(new Cookie(
+                Gateway::COOKIE,
+                $gateway->pass($userId, $target),
+                now()->addMinutes(Gateway::PASS_MINUTES),
+                '/',
+                null, // This address only.
+                true,
+                true,
+                false,
+                $gateway->onAnotherSite() ? Cookie::SAMESITE_NONE : Cookie::SAMESITE_LAX,
+                $gateway->onAnotherSite(),
+            ));
         }
 
         $token = (string) $request->query('token');
@@ -163,11 +196,22 @@ class SandboxGatewayController extends Controller
     /**
      * Called by Caddy (forward_auth) or the Cloudflare Worker: may this browser open the preview or shell? If so, where does it live?
      */
-    public function authorize(Request $request, Gateway $gateway, DesktopTunnel $tunnel): Response|RedirectResponse
+    public function authorize(Request $request, Gateway $gateway, DesktopTunnel $tunnel, Worktrees $worktrees): Response|RedirectResponse
     {
         $host = (string) $gateway->requestedHost($request, $request->header('X-Forwarded-Host'));
         $target = $gateway->parse($host);
+
+        // A worktree's task (WT-002): made or woken here, so it's checked before anything else.
+        if ($gateway->isWorktreeHost($host)) {
+            return $this->authorizeWorktree($request, $gateway, $target, $worktrees);
+        }
+
         $sandbox = $target ? Sandbox::with('project')->find($target['sandbox_id']) : null;
+
+        // A project kept on its computer only has no address through OneDrop (WT-007).
+        if ($sandbox?->project?->local_only) {
+            return $this->worktreeUnavailable('local-only', 403);
+        }
 
         // A pull request's preview that's being made, couldn't be made, or is gone says so itself. A 404 would send
         // the Worker on to the domain's own origin, which shows Cloudflare's "connection timed out" (GIT-027).
@@ -296,6 +340,8 @@ class SandboxGatewayController extends Controller
         $known = ($target && Sandbox::whereKey($target['sandbox_id'])->exists())
             // A pull request's preview, while its copy is being made too, so its page can say so (GIT-027).
             || $gateway->pullRequestTask($host) !== null
+            // A worktree's task, before its copy is made too (WT-002).
+            || $gateway->worktreeTask($host) !== null
             || ProjectDomain::where('hostname', $host)->where('via', 'caddy')->exists();
 
         return $known ? response('ok') : response('unknown', 404);
@@ -311,9 +357,98 @@ class SandboxGatewayController extends Controller
         return response()->view('gateway.login-required', [
             'reason' => $reason,
             'openUrl' => $project && $target
-                ? self::appUrl(route('projects.gateway.open', [$project, $target['kind']], false))
+                ? self::appUrl(route('projects.gateway.open', [$project, $target['kind'], ...($target['kind'] === Gateway::WORKTREE ? ['task' => $target['task_id']] : [])], false))
                 : self::appUrl(route('login', absolute: false)),
         ], 401)->header('X-OneDrop-Gateway', "login-required; reason={$reason}");
+    }
+
+    /**
+     * A worktree's task's address (WT-002): for the project's signed-in people, as a preview is. Its copy is made the
+     * first time it's opened; a copy that was asleep or just made says "Starting…" until the computer has sent the
+     * worktree's pending changes (WT-003), so the page shows the worktree as it is now.
+     *
+     * @param  array{kind: string, sandbox_id: int, task_id?: int}|null  $target
+     */
+    protected function authorizeWorktree(Request $request, Gateway $gateway, ?array $target, Worktrees $worktrees): Response|RedirectResponse
+    {
+        $task = $target ? Task::with('project')->find($target['task_id'] ?? 0) : null;
+
+        if (! $task) {
+            return $this->worktreeUnavailable('missing', 410);
+        }
+
+        if ($task->project->local_only) {
+            return $this->worktreeUnavailable('local-only', 403);
+        }
+
+        $pass = $request->cookie(Gateway::COOKIE);
+        $user = ($userId = $gateway->userFromPass(is_string($pass) ? $pass : null, $target)) ? User::find($userId) : null;
+
+        if (! $user) {
+            return $this->loginRequired($target, $pass ? 'expired' : 'no-cookie', $task->project);
+        }
+
+        if ($user->needsTwoFactorSetup()) {
+            return $this->loginRequired($target, 'two-factor', $task->project);
+        }
+
+        if (! $user->can('view', $task->project)) {
+            return response('Forbidden', 403);
+        }
+
+        $copy = $task->sandbox()->first();
+
+        if ($copy?->status === SandboxStatus::Failed) {
+            return $this->worktreeUnavailable('failed', 503, $copy->error);
+        }
+
+        if (! $copy || $copy->status !== SandboxStatus::Running || $copy->external_id === null) {
+            if (! $copy) {
+                $worktrees->makeCopy($task);
+            }
+
+            return $this->worktreeUnavailable($task->fresh()->worktree_waiting_since ? 'waiting' : 'starting', 503);
+        }
+
+        // Someone using it: woken if it slept, and then the computer sends what's pending first.
+        if ($copy->used()) {
+            $worktrees->flush($task);
+        }
+
+        if ($worktrees->flushing($task->fresh())) {
+            return $this->worktreeUnavailable('starting', 503);
+        }
+
+        if ($gateway->viaWorker()) {
+            $upstream = $gateway->target($copy, 'preview');
+
+            return $upstream
+                ? response('', 200, array_filter([
+                    'X-OneDrop-Upstream' => $upstream['url'],
+                    'X-OneDrop-Upstream-Header' => $upstream['header'],
+                    'X-OneDrop-Upstream-Token' => $upstream['token'],
+                    'X-OneDrop-Upstream-Computer' => $copy->provider === 'device' ? rawurlencode(DeviceSandboxProvider::name(DeviceSandboxProvider::parse((string) $copy->external_id)['device'])) : null,
+                    // Never reused: whether it's flushing is decided per request.
+                    'X-OneDrop-Reuse-Seconds' => '0',
+                    'Cache-Control' => 'no-store',
+                ], fn (?string $value): bool => $value !== null))
+                : response('Not available', 404);
+        }
+
+        $upstream = $gateway->upstream($copy, 'preview');
+
+        return $upstream ? response('', 200, ['X-OneDrop-Upstream' => $upstream]) : response('Not available', 404);
+    }
+
+    /**
+     * A worktree's address that can't show the app right now: starting (the page reloads itself), waiting for a free
+     * copy, failed, gone, or a project kept on its computer only (WT-007).
+     */
+    protected function worktreeUnavailable(string $reason, int $status, ?string $error = null): Response
+    {
+        return response()->view('gateway.worktree-unavailable', ['reason' => $reason, 'error' => $error], $status)
+            ->header('X-OneDrop-Gateway', "worktree-unavailable; reason={$reason}")
+            ->header('Cache-Control', 'no-store');
     }
 
     /**

@@ -1,0 +1,151 @@
+---
+title: 'Worktrees'
+description: 'Manual tests for the onedrop command: linking a real repository, worktrees becoming tasks, syncing, waking, this computer, local only and the agents.'
+noindex: true
+---
+
+The Pest suite fakes the engine and the sandbox, and the Rust tests stop at the protocol, so neither can tell whether a real worktree's edits reach a real copy, whether a sleeping copy shows the latest edit when it wakes, or whether Claude Code is told its address. These checks use a real repository, real sandboxes and a real agent.
+
+Needs: the `onedrop` command built from `desktop/` (see [Worktrees and the onedrop command](/self-hosting/worktrees)), a repository with a remote and a stack that takes a while to start (`~/www/pixwel/platform2` is the reference), Claude Code, and for the computer sections Docker and the desktop app. On a local install, cloud sandboxes need the app's tunnel; the relay checks need the hosted install or the gateway Worker.
+
+## Install and sign in (WT-001)
+
+1. Install the command from the install script, and from the desktop app's **Install the onedrop command**.
+2. Run `onedrop login`, then `onedrop login --device` in a terminal with no browser (an SSH session).
+3. Sign out in the desktop app.
+
+- [ ] `onedrop --version` works from a new terminal after each install.
+- [ ] The browser sign-in names the computer and comes back to the terminal signed in.
+- [ ] `--device` shows a code and an address; entering the code in a browser signs the terminal in.
+- [ ] **Settings → Desktop app** lists the computer once, whether the app, the command or both signed in.
+- [ ] Signing out in the app signs the command out too (`onedrop status` asks to log in).
+
+## Link a repository (WT-001)
+
+1. In the repository, run `onedrop link` and pick an organization and **cloud**.
+2. In a repository without a remote, run `onedrop link`.
+3. Run `onedrop unlink`, answer no, then link again; then unlink and answer yes.
+
+- [ ] An existing project with the same remote is found instead of a new one being made.
+- [ ] Without a remote, a project is made from the repository's files and its Main runs them.
+- [ ] `git status` in the repository shows nothing new after linking (no files written there).
+- [ ] Unlink without deleting keeps the tasks; with deleting removes them and their copies.
+
+## Worktrees become tasks (WT-002)
+
+1. Make a worktree with `git worktree add ../wt-a -b wt-a`, and one from Claude Code (`claude -w wt-b`).
+2. Run `onedrop url` in each, then open the first one's address.
+3. Switch the first worktree to another branch; move the second with `git worktree move`.
+4. Remove a worktree and wait 10 minutes.
+5. Lower the project's task-copy limit below the number of worktrees, and add one more.
+
+- [ ] Each worktree shows on the board in **In progress**, named after its branch, marked with the computer and folder.
+- [ ] Each has an address before its copy exists; opening it shows **Starting…**, then the app with the worktree's code.
+- [ ] A worktree never opened has no copy (no sandbox in the admin page, no sandbox time).
+- [ ] Switching branch renames the task and keeps its copy; moving keeps the task.
+- [ ] The removed worktree's task is gone after 10 minutes, not before.
+- [ ] The extra worktree says **waiting** in `onedrop status` and its page, and gets a copy once another is removed.
+- [ ] The main checkout isn't a task, unless linked with `--main`.
+
+## Changes reach the copy (WT-003)
+
+1. With a worktree's address open, change a page's text and save.
+2. Add a new file, delete one, rename one; change `.env` and something in `node_modules`.
+3. Change a tracked file in the copy's Shell, then change any file in the worktree.
+4. Let the copy fall asleep (close its tab, wait), change a file, then open the address.
+5. Quit the command and the desktop app, then open the address from another computer.
+
+- [ ] The page reloads with the change within a couple of seconds.
+- [ ] The new, deleted and renamed files match in the copy (`onedrop exec -- ls`); `.env` and `node_modules` in the copy are untouched.
+- [ ] The file changed in the Shell is back to the worktree's version.
+- [ ] Changing a file while it sleeps doesn't wake it (the admin page shows it asleep); opening it shows the change on the first page, never the old one.
+- [ ] With the computer away, the address still opens, and the task's page says the computer is offline and when changes were last sent.
+- [ ] `onedrop status`, the desktop app and the task's page agree on each worktree's sync state.
+
+## Setting itself up again (WT-004)
+
+1. Add a dependency (change the lockfile) in a worktree.
+2. Add a migration.
+3. Make a change that breaks the start script.
+
+- [ ] The copy starts the app again by itself; `onedrop status` shows it, and the new dependency works.
+- [ ] The migration has run (`onedrop exec` shows the new table).
+- [ ] The broken start shows why in `onedrop status`, the task's page and `onedrop logs`.
+- [ ] No agent ran in OneDrop for any of it.
+- [ ] A plain code change doesn't restart the app.
+
+## The terminal (WT-005)
+
+1. In a subfolder of a worktree, run `onedrop url`, `open`, `status`, `exec -- <the app's test command>`, `shell` and `logs`.
+2. Run `onedrop exec` while its copy sleeps, with an unsent change.
+3. Run any of them outside a linked repository, and as a member who can't change the project.
+
+- [ ] Each works from the subfolder; `exec` returns the command's output and exit code.
+- [ ] `exec` sends the change first and wakes the copy.
+- [ ] `shell` is interactive (colors, Ctrl-C, resizing).
+- [ ] Outside a linked repository each says so clearly; a member who can't change the project can't `exec` or `shell`.
+
+## On this computer (WT-006)
+
+1. Run `onedrop link --here` on the linked project.
+2. Edit in a worktree, then open its address.
+3. Quit the desktop app and repeat with only the command running; then open the app again.
+4. Try it on a Linux machine with only the command.
+
+- [ ] Main and every worktree's task move to the computer's Docker with their files.
+- [ ] Changes reach the copy without going through OneDrop (watch the server's logs: no sync traffic).
+- [ ] The worktree folder never gets the copy's files (no Linux `node_modules`, no database files).
+- [ ] Copies sleep (`docker pause`) and stop when unused, and wake when opened.
+- [ ] It works with only the command; the desktop app takes over when opened, without two running.
+- [ ] `--cloud` moves everything back, files kept.
+
+## On this computer only (WT-007)
+
+1. Run `onedrop link --local-only`.
+2. Open a worktree's local address; let it sleep and open it again.
+3. Try the OneDrop address, a share link, publishing, the chat and **Check out as task** on a pull request.
+4. Open its preview and Shell in a browser on another computer, then in the desktop app on this one.
+5. Turn it off.
+
+- [ ] Each worktree has a `http://<branch>-<id>.<project>.localhost:<port>` address that opens the app, and wakes it when it slept.
+- [ ] The OneDrop address, share links, preview links, publishing, Hosting and the chat are off, each saying why.
+- [ ] The preview and Shell only open in the desktop app on this computer.
+- [ ] The server's logs and database have nothing of the app's code or data (no sync, no agent events, no backups).
+- [ ] A project without Compose, devcontainer or `.onedrop/dev` asks the developer's own agent to set it up; with the skill, Claude Code writes a working `.onedrop/dev`.
+- [ ] Turning it off asks first and says what will pass through OneDrop.
+
+## The agent knows (WT-008)
+
+1. During `onedrop link`, accept setting up the agents. Then run `onedrop agents` again.
+2. Start Claude Code in a linked worktree; ask "what's this worktree's address?" and "run the tests for the reports page".
+3. Start Claude Code outside a linked repository.
+4. With Codex (and Cursor), ask the same.
+
+- [ ] `claude plugin list` shows `onedrop@onedrop`; Codex's and Cursor's settings list the `onedrop` MCP server; nothing changed in the repository.
+- [ ] In the worktree, Claude Code knows the address at once, without a tool call, and runs the tests with `onedrop exec`, not locally.
+- [ ] It checks a change at the address and doesn't try to start the stack locally.
+- [ ] Outside a linked repository the session is told nothing about OneDrop.
+- [ ] Codex and Cursor get the address and run commands through the MCP tools.
+- [ ] After updating the command, `onedrop agents` updates the plugin to the new version.
+
+## Worktree tasks in OneDrop (WT-009)
+
+1. Open a worktree's task in the web app as its owner, and as a teammate.
+2. Try the chat, editing a file in Files, **Apply to Main** and **Update from Main**.
+3. Push the worktree's branch and open a pull request.
+
+- [ ] The task shows the computer, folder and sync state, on the board, in the sidebar and on its page.
+- [ ] The preview, Shell, Files (read), Tools and sharing work for both people.
+- [ ] The chat, Files editing and Apply/Update are off, saying the task follows the folder on the computer.
+- [ ] The pull request gets its preview link, serving the worktree's code.
+
+## The desktop app (WT-010)
+
+1. With the command's background service running, open the desktop app.
+2. Link a repository by choosing its folder in the app.
+3. Use the menu bar list.
+
+- [ ] Only one of them syncs (no duplicate sends in the server's logs).
+- [ ] The app links the folder as `onedrop link` does.
+- [ ] The menu bar lists each worktree with its address and sync state; clicking opens it, copying copies the address.
+- [ ] **Install the onedrop command** puts `onedrop` on the PATH.

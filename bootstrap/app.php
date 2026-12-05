@@ -4,6 +4,7 @@ use App\Http\Middleware\BlockWhileImpersonating;
 use App\Http\Middleware\EnsureAgentConnected;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepOnComputer;
 use App\Http\Middleware\LimitSandboxWaits;
 use App\Http\Middleware\OnlySandboxCallsThroughTunnel;
 use App\Http\Middleware\PreventRequestForgery;
@@ -87,6 +88,7 @@ return Application::configure(basePath: dirname(__DIR__))
             RequireTwoFactor::class,
             RecordUserActivity::class,
             UseTaskSandbox::class,
+            KeepOnComputer::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })

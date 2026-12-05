@@ -13,6 +13,7 @@ use App\Sandbox\Providers\DeviceSandboxProvider;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
 
 /**
  * Public addresses for sandbox previews and shells on a server:
@@ -34,6 +35,9 @@ class Gateway
 
     /** The kind for a pull request's preview (GIT-027): its task's copy, for anyone with its link. */
     public const PULL_REQUEST = 'pr';
+
+    /** The kind for a worktree's task (WT-002): its copy, whichever it is, for the project's people. */
+    public const WORKTREE = 'wt';
 
     /** The per-address cookie. Caddy strips it before traffic reaches the sandbox. */
     public const COOKIE = 'onedrop_gateway';
@@ -153,6 +157,7 @@ class Gateway
         return match ($kind) {
             self::APP => $sandbox->project?->published_url,
             self::PULL_REQUEST => $sandbox->task ? 'https://'.$this->pullRequestHost($sandbox->task) : null,
+            self::WORKTREE => $sandbox->task ? 'https://'.$this->worktreeHost($sandbox->task) : null,
             default => "https://{$kind}-{$sandbox->id}.{$this->domain}",
         };
     }
@@ -163,6 +168,57 @@ class Gateway
     public function pullRequestHost(Task $task): string
     {
         return "pr-{$task->pull_request_number}-{$task->project->publishHostname()}.".strtolower((string) $this->domain);
+    }
+
+    /**
+     * A worktree's task's address (WT-002): wt-<task id>-<branch>.<gateway domain>, the same whichever copy serves it.
+     */
+    public function worktreeHost(Task $task): string
+    {
+        $slug = trim(substr(Str::slug((string) ($task->worktree_branch ?? $task->worktreeFolder() ?? 'worktree')), 0, 30), '-') ?: 'worktree';
+
+        return "wt-{$task->id}-{$slug}.".strtolower((string) $this->domain);
+    }
+
+    /**
+     * Whether a host is a worktree's task's address, whether or not it has a copy now.
+     */
+    public function isWorktreeHost(string $host): bool
+    {
+        $host = strtolower(explode(':', $host)[0]);
+
+        return $this->enabled() && (bool) preg_match('/^wt-\d+-[a-z0-9-]+\.'.preg_quote(strtolower((string) $this->domain), '/').'$/', $host);
+    }
+
+    /**
+     * The worktree's task an address is for, with or without a copy. The name in it is only for reading.
+     */
+    public function worktreeTask(string $host): ?Task
+    {
+        $host = strtolower(explode(':', $host)[0]);
+
+        if (! $this->isWorktreeHost($host) || ! preg_match('/^wt-(\d+)-/', $host, $matches)) {
+            return null;
+        }
+
+        return Task::query()->whereKey((int) $matches[1])->whereNotNull('worktree_key')->with('project')->first();
+    }
+
+    /**
+     * Where the browser trades a hand-off token for a worktree address's cookie (WT-002). Unlike a preview's, it's for
+     * the task, so it works before its copy is made and after it's made again.
+     */
+    public function worktreeEnterUrl(Task $task, User $user, string $path = '/'): string
+    {
+        $token = Crypt::encryptString(json_encode([
+            'user' => $user->id,
+            'sandbox' => 0,
+            'task' => $task->id,
+            'kind' => self::WORKTREE,
+            'expires' => now()->addSeconds(self::TOKEN_SECONDS)->getTimestamp(),
+        ], JSON_THROW_ON_ERROR));
+
+        return 'https://'.$this->worktreeHost($task).'/__onedrop/enter?'.http_build_query(['token' => $token, 'path' => $path]);
     }
 
     /**
@@ -241,6 +297,13 @@ class Gateway
 
         if (preg_match('/^('.implode('|', self::KINDS).')-(\d+)\.'.$domain.'$/', $host, $matches)) {
             return ['kind' => $matches[1], 'sandbox_id' => (int) $matches[2]];
+        }
+
+        // A worktree's task (WT-002): its copy, whichever it is now; sandbox_id is 0 while it has none.
+        if ($this->isWorktreeHost($host)) {
+            $task = $this->worktreeTask($host);
+
+            return $task ? ['kind' => self::WORKTREE, 'sandbox_id' => (int) ($task->sandbox()->value('id') ?? 0), 'task_id' => $task->id] : null;
         }
 
         // A pull request's preview: its task's copy, whichever it is now (GIT-027).
@@ -408,6 +471,7 @@ class Gateway
         return json_encode(array_filter([
             'user' => $userId,
             'sandbox' => $target['sandbox_id'],
+            'task' => $target['kind'] === self::WORKTREE ? ($target['task_id'] ?? null) : null,
             'kind' => $target['kind'],
             'expires' => now()->addMinutes(self::PASS_MINUTES)->getTimestamp(),
             'workspace' => $workspace,
@@ -444,6 +508,14 @@ class Gateway
      */
     protected function matches(mixed $data, array $target): bool
     {
+        if (is_array($data) && ($target['kind'] ?? null) === self::WORKTREE) {
+            // A worktree's pass is for its task, whichever copy serves it (WT-002).
+            return isset($data['user'], $data['task'], $data['kind'], $data['expires'])
+                && $data['kind'] === self::WORKTREE
+                && $data['task'] === ($target['task_id'] ?? null)
+                && $data['expires'] >= now()->getTimestamp();
+        }
+
         return is_array($data)
             && isset($data['user'], $data['sandbox'], $data['kind'], $data['expires'])
             && $data['sandbox'] === $target['sandbox_id']

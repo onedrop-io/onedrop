@@ -2,7 +2,7 @@
 //! signed in, stopped when the app signs out. Also the events the bridge (`window.onedropDesktop`) listens to.
 
 use crate::api::Api;
-use crate::{activity, forwards, network, relay, session, sign_in};
+use crate::{activity, forwards, network, relay, session, sign_in, worktrees};
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -115,6 +115,7 @@ pub fn stop(app: &AppHandle) {
     forwards::stop_all(app);
     network::stop_all(app);
     relay::stop(app);
+    worktrees::stop(app);
     activity::stop(app);
     changed(app);
 }
@@ -160,7 +161,7 @@ pub async fn desktop_start(app: AppHandle) -> Result<Info, String> {
 
         forwards::restore(&app, &api);
         network::restore(&app, &api);
-        relay::start(&app, link);
+        worktrees::start(&app, &api, link);
         activity::start(&app);
     }
 
@@ -180,48 +181,4 @@ pub async fn desktop_start(app: AppHandle) -> Result<Info, String> {
     })
 }
 
-/// A delay that doubles after each failure, up to a limit, for reconnecting.
-pub struct Backoff {
-    next: Duration,
-    limit: Duration,
-}
-
-impl Backoff {
-    pub fn new(limit: Duration) -> Self {
-        Self {
-            next: Duration::from_secs(1),
-            limit,
-        }
-    }
-
-    /// The delay before the next try.
-    pub fn next(&mut self) -> Duration {
-        let delay = self.next;
-        self.next = (self.next * 2).min(self.limit);
-
-        delay
-    }
-
-    /// A connection that worked for a while starts the delays over.
-    pub fn reset(&mut self) {
-        self.next = Duration::from_secs(1);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reconnecting_waits_longer_each_time_up_to_a_limit() {
-        let mut backoff = Backoff::new(Duration::from_secs(5));
-
-        assert_eq!(
-            (0..5).map(|_| backoff.next().as_secs()).collect::<Vec<_>>(),
-            vec![1, 2, 4, 5, 5]
-        );
-
-        backoff.reset();
-        assert_eq!(backoff.next().as_secs(), 1);
-    }
-}
+pub use onedrop_core::backoff::Backoff;

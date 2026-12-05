@@ -1,0 +1,25 @@
+[package]
+name = "onedrop"
+description = "OneDrop on your computer: a running copy of the app for every git worktree (WT-001..010)"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "onedrop"
+path = "src/main.rs"
+
+[dependencies]
+onedrop-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+url.workspace = true
+dirs.workspace = true
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+
+[dev-dependencies]
+tempfile = "3"

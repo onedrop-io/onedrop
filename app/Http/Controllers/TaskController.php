@@ -22,6 +22,7 @@ use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\Agents\ModelCatalog;
 use App\Sandbox\GitException;
 use App\Sandbox\GitRemote;
+use App\Sandbox\Providers\DeviceSandboxProvider;
 use App\Sandbox\PullRequestCheckouts;
 use App\Sandbox\PullRequestFixes;
 use App\Sandbox\PullRequestReviews;
@@ -70,6 +71,8 @@ class TaskController extends Controller
                 'updated_at' => $task->updated_at?->toIso8601String(),
                 // Checked out from a pull request (GIT-014): its number, its checks as last seen (GIT-015), merged or closed (GIT-023).
                 'pull_request' => $task->isPullRequest() ? ['number' => $task->pull_request_number, 'checks' => $task->pull_request_checks, 'state' => $task->pull_request_state] : null,
+                // Following a worktree on someone's computer (WT-009).
+                'worktree' => $task->isWorktree() ? ['computer' => DeviceSandboxProvider::name((int) $task->worktree_device_id), 'folder' => $task->worktreeFolder(), 'sync_state' => $task->worktree_sync_state] : null,
             ]),
         ]);
     }

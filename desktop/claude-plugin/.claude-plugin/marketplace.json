@@ -1,0 +1,17 @@
+{
+    "name": "onedrop",
+    "owner": {
+        "name": "OneDrop"
+    },
+    "metadata": {
+        "description": "OneDrop for the agents on your computer: a live copy of the app for every git worktree.",
+        "version": "0.1.0"
+    },
+    "plugins": [
+        {
+            "name": "onedrop",
+            "source": "./",
+            "description": "Tells the agent its worktree's OneDrop address and how to run commands in its copy of the app."
+        }
+    ]
+}

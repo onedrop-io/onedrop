@@ -46,7 +46,7 @@ pub fn main(args: &[String]) -> i32 {
         return 2;
     };
 
-    match tauri::async_runtime::block_on(proxy(server, project)) {
+    match crate::block_on(proxy(server, project)) {
         Ok(()) => 0,
         Err(error) => {
             eprintln!("onedrop: {error}");

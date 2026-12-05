@@ -43,6 +43,13 @@ class RunAgentTask implements ShouldQueue
     {
         $conversation = $this->message->conversation();
 
+        // Queued before the project was kept on its computer, or its task became a worktree's (WT-007, WT-009).
+        if (AgentQueue::refusal($conversation) !== null) {
+            $conversation->update(['status' => ProjectStatus::Idle]);
+
+            return;
+        }
+
         // Whatever it did in a sandbox being moved would miss the new one: the move runs it once it's over.
         if (($sandbox = $conversation->agentSandbox()) && ($move = SandboxMover::moving($sandbox)) && app(SandboxMover::class)->defer($move, $this->message)) {
             return;

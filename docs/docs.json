@@ -87,6 +87,7 @@
                             "guides/serverless",
                             "guides/source-control",
                             "guides/pull-requests",
+                            "guides/worktrees",
                             "guides/agent-skills",
                             "guides/mcp-servers",
                             "guides/publish",
@@ -140,7 +141,8 @@
                             "self-hosting/github-app",
                             "self-hosting/sandboxes",
                             "self-hosting/hosting",
-                            "self-hosting/tailscale"
+                            "self-hosting/tailscale",
+                            "self-hosting/worktrees"
                         ],
                         "public": false
                     },
@@ -186,6 +188,7 @@
                             "testing/sign-in",
                             "testing/desktop",
                             "testing/computers",
+                            "testing/worktrees",
                             "testing/error-reporting"
                         ]
                     }

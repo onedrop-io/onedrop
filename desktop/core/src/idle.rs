@@ -198,16 +198,14 @@ async fn tick() {
     }
 }
 
-/// Check deadlines for as long as the app runs.
-pub fn start() {
-    tauri::async_runtime::spawn(async {
-        let mut interval = tokio::time::interval(TICK);
+/// Check deadlines for as long as this computer runs its sandboxes (spawn it on the runtime).
+pub async fn run() {
+    let mut interval = tokio::time::interval(TICK);
 
-        loop {
-            interval.tick().await;
-            tick().await;
-        }
-    });
+    loop {
+        interval.tick().await;
+        tick().await;
+    }
 }
 
 #[cfg(test)]

@@ -2606,7 +2606,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Each scenario should build the same thing every time it's loaded: times relative to now, no random values.
 - With a real sandbox provider, scenarios should leave the sandbox to the app (made when the project is opened); with the fake provider they should add a running one.
 - `scenario:load` should refuse to run outside local and testing, and say so for a name it doesn't know.
-- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel), `shifts` (the third recipe's start: three cards to do on a board), `desks` (the fourth recipe's app, with Postgres, ready to move to your computer).
+- Scenarios: `chat` (the agent's first run), `tasks` (a full board), `usage` (a month of usage and sandbox time), `failed-sandbox` (a sandbox that didn't start), `tested` (requirements, tests and a demo), `tools` (a published app's Tools), `github` (a GitHub repository and the agent's changes), `skills` (your skills and shared ones), `bakery` (an app on its own domains, shared), `hosted` (an app on Hosting), `apps` (several published apps for the Apps page), `potluck` (the first recipe's app, published publicly), `cookbook` (the second recipe's app: imported from GitHub, changed, and hosted on Vercel), `shifts` (the third recipe's start: three cards to do on a board), `desks` (the fourth recipe's app, with Postgres, ready to move to your computer), `worktrees` (a repository linked from your computer, its three worktrees as tasks: synced, sending and offline).
 
 ## FIXTURE-002: Screenshots for the docs from the scenarios
 
@@ -2615,3 +2615,77 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A normal test run should write no pictures.
 - The docs should show the light picture in light mode and the dark one in dark mode.
 - Every docs page about a screen in the app should show a picture of it.
+
+## WT-001: The `onedrop` command
+
+- Developer should be able to install the `onedrop` command on macOS, Linux and Windows with one line (Homebrew, or an install script from OneDrop's site), or from the desktop app's "Install the onedrop command".
+- Developer should be able to sign in with `onedrop login`, through the browser as the desktop app does (DESK-001), or with `onedrop login --device` (a code to enter in any browser) on a machine without one, such as a remote dev box. `--server` picks an install other than onedrop.io.
+- The command and the desktop app on one computer should share one sign-in: signing in or out in either signs in or out of both, and the computer shows once in Settings → Desktop app.
+- Developer should be able to link a git repository with `onedrop link` in it: it finds the organization's project with the same remote, or makes one (PRJ-009), asking which organization and whether it runs in OneDrop's cloud or on this computer (WT-006). A repository without a remote gets a project of its own, started from its files.
+- Developer should be able to undo it with `onedrop unlink`, which stops syncing and asks whether to delete the worktrees' tasks.
+- `onedrop link` should never write to the repository: which folders are linked is kept in the user's own OneDrop settings on the computer.
+
+## WT-002: Every worktree gets its own task
+
+- Each worktree of a linked repository should become a task of the project, named after its branch (or its folder when no branch is checked out), whoever or whatever made it: `git worktree add`, Claude Code, Codex, Cursor or any other tool. No hook or setting in the agent is needed.
+- The task's URL should exist as soon as the worktree does, and its copy of the app (TASK-003: Main's stack, dependencies and data, with the worktree's files) should be made the first time the task is opened or used (`onedrop exec`, its Shell), showing "Starting…" meanwhile, so worktrees nobody looks at cost nothing.
+- A worktree that switches branches should keep its task, renamed after the new branch; one moved with `git worktree move` should keep its task too.
+- A worktree that's removed should have its task removed, once it has been gone for 10 minutes (so a folder renamed or briefly missing doesn't lose its copy).
+- The repository's main checkout should not be a task: Main follows the remote's default branch as it does today, unless the developer links the main checkout to Main (`onedrop link --main`).
+- When the project already runs as many task copies as it may (TASK-003), a worktree's task should wait, saying so in `onedrop status` and on its page, and get its copy as soon as one frees up. Worktree tasks count toward the limit and the organization's sandbox time like any task; tasks on the user's computer cost nothing to run.
+
+## WT-003: A worktree's changes reach its task by themselves
+
+- Saving a file in a worktree should change it in the task's copy within a second or two while the copy is awake, and the app there should reload as it does when the agent changes a file.
+- Only the files git would see should be sent: tracked files and new files that aren't ignored. Ignored files (`.env`, `vendor`, `node_modules`, builds) never leave the computer; the copy keeps its own.
+- Deleting or renaming a file should delete or rename it in the copy. Syncing should only ever remove files it put there, so files the copy made itself (its dependencies, its `.env`, `.onedrop/`) stay.
+- The worktree should win: a file changed in the copy (from its Shell) is put back to the worktree's version the next time it's synced.
+- Syncing should never wake a sleeping copy. Changes made while it sleeps should be sent when it wakes, before the first page it serves, so opening the URL always shows the worktree as it is now.
+- When the computer is off or offline, the task's URL should still work, showing the files as last sent, and its page should say "<computer> is offline; showing changes up to <time>".
+- Developer should see each worktree's sync state (synced, sending N files, waiting while asleep, offline, or why it failed) in `onedrop status`, the desktop app and the task's page.
+
+## WT-004: A worktree's task sets itself up again when it needs to
+
+- When a worktree changes the app's dependencies (a lockfile), its migrations, its Docker or Compose files, its toolchain version or its start script (`.onedrop/`), its task should start the app again (`.onedrop/dev`) once the change is synced: a dependency folder whose lockfile changed is installed again, as for a task started from a branch (TASK-005), and the app's migrations run. No agent runs.
+- Plain code changes should only be picked up by the running app, with no restart.
+- Developer should see the restart in `onedrop status` and the task's page, and its output with `onedrop logs`, including why it failed.
+
+## WT-005: Work with a worktree's task from the terminal
+
+- In a linked worktree, developer should be able to run `onedrop url` (its address), `onedrop open` (in the browser), `onedrop status` (every worktree of the repository with its address, whether it's awake, and its sync state), `onedrop exec -- <command>` (a command in the task's copy, in the app's folder, with its output and exit code, sending any unsent changes first and waking the copy), `onedrop shell` (the copy's Shell in the terminal) and `onedrop logs` (the app's output and the errors its preview recorded, ERR).
+- These should work from any folder inside a worktree, and say clearly when the folder isn't in a linked repository.
+- `onedrop exec` should only run as someone who can change the project.
+
+## WT-006: Worktrees that run on this computer
+
+- Developer should be able to run a linked project on their own computer instead of OneDrop's cloud, when linking or later from `onedrop link --here` / `--cloud`, the desktop app or the project's "This computer" panel (DESK-010): Main and every worktree's task run in the computer's Docker, sleep and wake as there, and keep their files when moved.
+- On their computer, a worktree's changes should reach its task straight from the disk, never through OneDrop's servers, the same way (WT-003): the copy keeps its own dependencies, built for Linux, and its own data, and never writes into the worktree.
+- Running projects on the computer should work from the `onedrop` command alone, without the desktop app, on macOS, Windows and Linux (a Linux server or remote dev box included). Only one of them runs the computer's projects at a time; the desktop app takes over when it's open.
+
+## WT-007: Keep a project on this computer only
+
+- Owner of a project on their computer (WT-006) should be able to keep it on that computer only (`onedrop link --local-only`, or a switch in the project's "This computer" panel): its app's code, files and data never pass through OneDrop's servers.
+- Each worktree should then get a local address that works only on that computer (`http://<task>.<project>.localhost:<port>`), served by the computer itself, instead of a OneDrop one; opening it wakes the task as OneDrop's address does.
+- Everything that would carry the app's code or data through OneDrop should be off for that project, with its page saying why: OneDrop's addresses and share links, pull request preview links, publishing and hosting, OneDrop's own agent and chat, checkpoints and backups to OneDrop, and its preview, Shell and Tools panels anywhere but the desktop app on that computer, which reaches them locally.
+- OneDrop should still know the project's name, its tasks and branches, whether each is awake, and the computer they run on, to show them and to put them to sleep.
+- Setting the project up to run should work without OneDrop's AI: from its own Docker Compose, devcontainer or `.onedrop/dev` when it has one, or by the developer's own agent following the OneDrop skill (WT-008).
+- Turning it off should ask first, and say what will start passing through OneDrop.
+
+## WT-008: The developer's own agent knows about its worktree's task
+
+- `onedrop link` should offer to set up the developer's agents, once per computer, never in the repository: for Claude Code, OneDrop's plugin (installed from OneDrop's plugin marketplace); for Codex, Cursor and other agents, the `onedrop mcp` server in their own settings and the OneDrop skill where they read skills. `onedrop agents` should do it again, or for an agent installed later.
+- A Claude Code session started in a linked worktree should be told, when it starts, the task's address, that the app's stack runs there and not on this computer, and to run its commands with `onedrop exec`. Outside a linked repository it should be told nothing.
+- The OneDrop skill should teach the agent to check its change at the task's address rather than start the stack locally, run tests, migrations and the app's scripts with `onedrop exec`, wait while a task says "Starting…" or sets itself up again, read `onedrop logs` when a page fails, and (WT-007) set a project up to run with `.onedrop/dev` when asked.
+- The `onedrop mcp` server should give any agent the same as the command: the address, the status, running a command, the logs and errors, and a share link where the project allows one.
+
+## WT-009: Worktree tasks in OneDrop
+
+- User should see a worktree's task on the project's board and in the sidebar like any task, marked with the computer and folder it follows, and its sync state.
+- A worktree's task should have everything a task has to look at and use: its address with sleep and wake, a link per pull request (GIT-027) when its branch has one, the Shell, Files, the Tools panels and sharing, for everyone in the project.
+- Its code should only change from the worktree: its chat, its Files editor, "Apply to Main" and "Update from Main" are off, saying "This task follows <folder> on <computer>. Change it there." Git (commits, pushes, pull requests) happens in the worktree.
+
+## WT-010: Worktrees in the desktop app
+
+- The desktop app should do what `onedrop` does in the background (sync, the computer's projects) whenever it's open, and offer to install the `onedrop` command.
+- Developer should be able to link a repository from the desktop app by choosing its folder.
+- The menu bar should list the linked repositories' worktrees with their addresses and sync state; clicking one opens it, and each can be copied.

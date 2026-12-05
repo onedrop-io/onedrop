@@ -40,6 +40,7 @@ abstract class Scenario
             new DeskBooking,
             new DogGroomer,
             new PickupSoccer,
+            new LinkedWorktrees,
         ];
     }
 

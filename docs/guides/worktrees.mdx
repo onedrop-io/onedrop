@@ -1,0 +1,139 @@
+---
+title: 'Your worktrees, live'
+description: 'Keep your own agents on your own computer, and give every git worktree its own running copy of the app, with an address, a Shell and Tools.'
+---
+
+Your agents (Claude Code, Codex, Cursor or any other) can work in git worktrees on your computer while OneDrop runs the app. Each worktree becomes a [task](/guides/tasks) with its own copy of the whole stack: its database, queues and services, a copy of the data, and an address that wakes when you open it. Your edits reach that copy by themselves within a second or two.
+
+You get ten agents on ten branches without ten copies of your stack running on your laptop. A worktree nobody's looking at costs nothing.
+
+## Install the `onedrop` command
+
+<Tabs>
+  <Tab title="macOS and Linux">
+    ```bash
+    brew install onedrop-io/tap/onedrop
+    ```
+
+    Or, without Homebrew:
+
+    ```bash
+    curl -fsSL https://onedrop.io/cli | sh
+    ```
+  </Tab>
+  <Tab title="Windows">
+    In PowerShell:
+
+    ```powershell
+    irm https://onedrop.io/cli.ps1 | iex
+    ```
+  </Tab>
+  <Tab title="Desktop app">
+    In the [desktop app](/guides/desktop-app), click **Install the onedrop command** in the menu bar icon's menu.
+  </Tab>
+</Tabs>
+
+## Sign in
+
+```bash
+onedrop login
+```
+
+Your browser opens on OneDrop; sign in as usual and click **Allow** on the page that names your computer. The command and the desktop app share one sign-in, so signing in or out in one does it in both, and your computer shows once in **Settings → Desktop app**.
+
+On a machine without a browser, such as a remote dev box you reach over SSH, run `onedrop login --device`: it shows a code to enter at an address in any browser. To sign in to another OneDrop, such as your team's, add `--server <address>`.
+
+## Link a repository
+
+In the repository:
+
+```bash
+onedrop link
+```
+
+OneDrop finds your organization's project for the repository (by its remote), or makes one, asking which organization it goes in and where it runs: in OneDrop's cloud, or [on this computer](#run-it-on-this-computer). A repository without a remote gets a project of its own, started from its files.
+
+The first time, OneDrop sets the project's Main up to run, as it does for any [repository you import](/guides/build-a-project). Linking never writes anything into the repository: which folders are linked is kept in your own OneDrop settings on the computer, so teammates who don't use OneDrop never see a thing.
+
+`onedrop link` also starts the background service that does the syncing (it starts by itself when you log in to the computer). `onedrop unlink` stops it for the repository and asks whether to delete its worktrees' tasks.
+
+## Every worktree gets a task
+
+Each worktree of a linked repository becomes a task on the project's board, named after its branch, whoever made it: `git worktree add`, Claude Code, Codex, Cursor or any other tool. Nothing needs setting up in your agent for it.
+
+- **Its address exists at once.** Run `onedrop url` in the worktree to get it. Its copy of the app is made the first time it's opened or used, so the first visit says **Starting…** for longer while Main is copied (its stack, dependencies and data, with the worktree's files).
+- **It sleeps when nobody uses it**, like any task, and wakes when its address is opened.
+- **Switching branches** in a worktree keeps its task, renamed after the new branch; `git worktree move` keeps it too.
+- **Removing a worktree** removes its task 10 minutes later, so a folder that's renamed or briefly missing doesn't lose its copy.
+- **The repository's main checkout isn't a task.** Main follows your remote's default branch as usual. To make Main follow your main checkout instead, link with `onedrop link --main`.
+
+Worktree tasks count toward the project's limit of task copies and the organization's sandbox time like any task. Over the limit, a worktree says **waiting** and gets its copy as soon as another one is removed.
+
+## Your changes reach the copy
+
+Save a file in the worktree and it changes in the task's copy, where the app reloads as usual.
+
+- **Only what git would see is sent:** tracked files and new files that aren't ignored. Ignored files (`.env`, `node_modules`, `vendor`, builds) never leave your computer; the copy keeps its own, built for its own system.
+- **Deleting or renaming a file** does the same in the copy. Files the copy made itself, such as its dependencies and its `.env`, are never removed.
+- **The worktree wins.** A file changed in the copy (in its Shell, say) goes back to the worktree's version the next time it's sent.
+- **A sleeping copy isn't woken** to receive changes. They wait, and are sent when it wakes, before its first page, so opening the address always shows the worktree as it is now.
+- **When your computer is off or offline,** the address still works with the files as they were last sent, and the task's page says so.
+
+When a change needs more than a reload (a lockfile, migrations, Docker or Compose files, the toolchain's version or `.onedrop/`), the copy starts the app again by itself once the change arrives: it installs dependencies and runs migrations. No agent runs for it.
+
+## Work with it from the terminal
+
+From anywhere in a linked worktree:
+
+| Command                    | What it does                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `onedrop url`              | The worktree's address.                                                                                                    |
+| `onedrop open`             | Opens it in your browser.                                                                                                  |
+| `onedrop status`           | Every worktree of the repository, with its address, whether it's awake, and whether its changes are sent.                  |
+| `onedrop exec -- <command>` | Runs a command in the worktree's copy, in the app's folder, with its output and exit code. It sends unsent changes first and wakes the copy. |
+| `onedrop shell`            | The copy's Shell, in your terminal.                                                                                        |
+| `onedrop logs`             | The app's output and the errors its pages recorded.                                                                         |
+
+```bash
+onedrop exec -- php artisan test --filter=Reports
+onedrop exec -- npm run db:migrate
+```
+
+`onedrop exec` and `onedrop shell` work for people who can change the project.
+
+## Tell your agent
+
+Your agent needs to know three things: the worktree's address, that the app's stack runs there and not on your computer, and to run commands with `onedrop exec`. `onedrop link` offers to set that up once for each agent on the computer; run `onedrop agents` to do it again, or for an agent you install later.
+
+- **Claude Code** gets OneDrop's plugin. A session started in a linked worktree is told its address and how to work when it starts, and the plugin adds the OneDrop skill and tools.
+- **Codex, Cursor and others** get the `onedrop mcp` server in their own settings, and the OneDrop skill where they read skills. They ask the server for the address.
+
+The tools: the worktree's address and status, running a command in its copy, its logs and errors, and a share link where the project allows one. Everything is set up for you, never in the repository, and only speaks inside linked repositories.
+
+Your agent keeps using git as usual: commits, pushes and pull requests happen in the worktree. A pull request from its branch gets its own [preview link](/guides/pull-requests).
+
+## In OneDrop
+
+A worktree's task shows on the board and in the sidebar like any task, marked with the computer and folder it follows and whether its changes are sent. It has everything a task has to look at and use: its address, the Shell, Files, [Tools](/guides/developer-tools) and [sharing](/guides/share), for everyone in the project.
+
+Its code only changes from the worktree, so its chat, editing in Files, **Apply to Main** and **Update from Main** are off. The task says **This task follows *folder* on *computer*. Change it there.**
+
+## Run it on this computer
+
+A linked project can run on your computer's Docker instead of OneDrop's cloud: choose **This computer** when linking, or switch later with `onedrop link --here` (and back with `--cloud`), or from **Tools → This computer** in the [desktop app](/guides/desktop-app#run-it-on-your-computer). Main and every worktree's task run there, sleep when unused and wake when opened, at no cost.
+
+Your changes go from the disk straight to each task's container, never through OneDrop's servers. The copy still keeps its own dependencies and data, and never writes into your worktree. This works with the `onedrop` command alone, on macOS, Windows and Linux, including a Linux server or remote dev box; when the desktop app is open, it takes over.
+
+## Keep it on this computer only
+
+For a project whose code and data mustn't leave your computer, link it with `onedrop link --local-only`, or turn on **Keep on this computer only** in **Tools → This computer**. Its app's code, files and data then never pass through OneDrop's servers.
+
+- **Each worktree gets a local address** that works only on your computer, like `http://fix-login-42.shop.localhost:7300`. Opening it wakes the task, as OneDrop's address does.
+- **Off for the project,** with its page saying why: OneDrop's addresses and share links, pull request preview links, publishing and hosting, OneDrop's agent and chat, and backups to OneDrop. Its preview, Shell and Tools open only in the desktop app on that computer.
+- **OneDrop still knows** the project's name, its tasks and branches, whether each is awake, and which computer they run on, to show them and put them to sleep.
+
+OneDrop's AI doesn't set such a project up. It runs from its own Docker Compose, devcontainer or `.onedrop/dev` when it has one; otherwise ask your own agent to set it up to run on OneDrop, which the OneDrop skill tells it how to do. Turning local-only off asks first, and says what will start passing through OneDrop.
+
+## The desktop app
+
+While the [desktop app](/guides/desktop-app) is open, it does the syncing and runs the computer's projects, so the command's background service doesn't need to. Its menu bar icon lists your linked repositories' worktrees with their addresses and whether their changes are sent: click one to open it, or copy its address. To link a repository from the app, choose its folder.

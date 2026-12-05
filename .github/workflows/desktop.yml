@@ -6,7 +6,9 @@ name: desktop
 # passed): GitHub's list of runs can lag behind a run that just finished.
 #   desktop-v1.0.<n>   the release, with its installers and the updater's signed bundles
 #   desktop-latest     where installed apps look for updates (latest.json) and the home page's download links point
-#                      (the installers, under names that don't change), moved to each new release
+#                      (the installers, under names that don't change), moved to each new release; also the `onedrop`
+#                      command for each platform (onedrop-<target>.tar.gz / .zip, WT-001), which the install scripts
+#                      and the Homebrew formula download (desktop/cli/dist)
 #
 # Secrets: TAURI_SIGNING_PRIVATE_KEY signs updates (the app only installs ones signed with it). With APPLE_CERTIFICATE,
 # APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID, macOS builds are
@@ -200,12 +202,38 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
           # The app compares it with the server's to tell an older server (DESK-004).
           VITE_DESKTOP_RELEASED_AT: ${{ needs.plan.outputs.released_at }}
+          # `onedrop --version` (the bundled command, built by desktop/cli/dist/sidecar.mjs).
+          ONEDROP_VERSION: ${{ needs.plan.outputs.version }}
         with:
           projectPath: desktop
           tauriScript: npx tauri
           args: ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
           releaseId: ${{ needs.plan.outputs.release_id }}
           uploadUpdaterJson: true
+
+      # The `onedrop` command on its own (WT-001): the binary the app bundles, packed for the install scripts.
+      - name: Upload the onedrop command
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          cd desktop/src-tauri/binaries
+          for binary in onedrop-*; do
+            target="${binary#onedrop-}"
+            target="${target%.exe}"
+            mkdir -p "pack-$target"
+            if [[ "$binary" == *.exe ]]; then
+              cp "$binary" "pack-$target/onedrop.exe"
+              (cd "pack-$target" && 7z a "../onedrop-$target.zip" onedrop.exe > /dev/null)
+              gh release upload "$TAG" "onedrop-$target.zip" --repo "$GITHUB_REPOSITORY" --clobber
+            else
+              cp "$binary" "pack-$target/onedrop"
+              chmod +x "pack-$target/onedrop"
+              tar -czf "onedrop-$target.tar.gz" -C "pack-$target" onedrop
+              gh release upload "$TAG" "onedrop-$target.tar.gz" --repo "$GITHUB_REPOSITORY" --clobber
+            fi
+          done
 
   publish:
     needs: [plan, build]
@@ -247,3 +275,8 @@ jobs:
 
           gh release upload desktop-latest latest.json OneDrop-mac-apple-silicon.dmg OneDrop-mac-intel.dmg \
             OneDrop-windows-setup.exe OneDrop-linux.AppImage OneDrop-linux.deb --repo "$GITHUB_REPOSITORY" --clobber
+
+          # The onedrop command (WT-001), under the same names on desktop-latest for the install scripts.
+          mkdir cli
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir cli --pattern 'onedrop-*'
+          gh release upload desktop-latest cli/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -1,11 +1,8 @@
 mod activity;
-mod api;
 mod desktop;
-mod docker;
 mod download;
 mod editor;
 mod forwards;
-mod idle;
 mod links;
 mod network;
 mod prefs;
@@ -14,9 +11,11 @@ mod server;
 mod session;
 mod shortcut;
 mod sign_in;
-mod ssh_proxy;
 mod tray;
-mod tunnel;
+mod worktrees;
+
+// Shared with the `onedrop` command (WT-001), under the names the app's modules have always used.
+pub(crate) use onedrop_core::{api, docker, idle, tunnel};
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
@@ -26,7 +25,7 @@ use tauri_plugin_opener::OpenerExt;
 
 /// `OneDrop ssh-proxy <server> <project>` (DESK-008): SSH's ProxyCommand, run without the app's window.
 pub fn ssh_proxy(args: &[String]) -> i32 {
-    ssh_proxy::main(args)
+    onedrop_core::ssh_proxy::main(args)
 }
 
 /// Numbers the hidden windows that catch links opened by pages in the app's frames.
@@ -131,7 +130,6 @@ pub fn run() {
         .manage(desktop::Desktop::default())
         .manage(forwards::Forwards::default())
         .manage(network::Networks::default())
-        .manage(relay::Relay::default())
         .manage(activity::Activity::default())
         // Closing the window keeps the app running in the menu bar (DESK-011); quitting is in the icon's menu.
         .on_window_event(|window, event| {
@@ -172,9 +170,11 @@ pub fn run() {
                 .on_new_window(move |url, features| open_in_browser(&handle, url, features))
                 .build()?;
 
+            app.manage(relay::AppRelay::new(app.handle()));
+            app.manage(worktrees::Worktrees::default());
             tray::create(app.handle())?;
             // Sandboxes on this computer sleep at the deadline the server sets (DESK-010).
-            idle::start();
+            tauri::async_runtime::spawn(idle::run());
             shortcut::apply(app.handle());
 
             // `onedrop://` links (DESK-011): the one the app was started with, and any while it runs.
@@ -212,6 +212,9 @@ pub fn run() {
             relay::docker_prepare,
             relay::devices_status,
             activity::activity_refresh,
+            worktrees::worktrees_list,
+            worktrees::worktrees_link_folder,
+            worktrees::cli_install,
         ])
         .build(tauri::generate_context!())
         .expect("error while building OneDrop")
