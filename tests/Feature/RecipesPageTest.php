@@ -320,3 +320,13 @@ test('the phone recipe builds and publishes an app from a phone, for beginners',
             ->has('recipe.steps', 4)
             ->where('recipe.steps.2.title', 'Watch it, then try it'));
 })->group('RECIPE-009');
+
+test('the worktrees recipe gives every coding agent\'s worktree its own address, for developers', function () {
+    $this->get(route('recipes.show', 'a-live-address-for-every-worktree'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('recipes/show')
+            ->where('recipe.title', 'A live address for every worktree')
+            ->where('recipe.level', 'Intermediate')
+            ->has('recipe.steps', 4)
+            ->where('recipe.steps.1.title', 'Link the repository'));
+})->group('RECIPE-010');

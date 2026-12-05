@@ -626,5 +626,95 @@
                 "lines": ["One Drop, One Drop,", "ooh, One Drop."]
             }
         ]
+    },
+    "a-live-address-for-every-worktree": {
+        "styles": [
+            "chill synth hip hop",
+            "boom bap drums",
+            "late-night coding vibe",
+            "soft analog synths",
+            "crisp hi-hats",
+            "friendly clean male rapper on the verses and hook, rhythmic spoken rap flow, not sung",
+            "nerdy and fun",
+            "92 bpm",
+            "a sweet female singer only for the opening call and the closing tag"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses",
+            "pop ballad"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two words \"One Drop!\" alone before any rap",
+                    "no rap in the intro"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "relaxed flow"
+                ],
+                "lines": [
+                    "Claude in one worktree, Codex in the next,",
+                    "each on its own branch, but you can't see the rest.",
+                    "Type onedrop link, just once in the repo,",
+                    "every worktree gets a copy, ready to go."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "a little more energy"
+                ],
+                "lines": [
+                    "onedrop status, every address in a row,",
+                    "open up the link and the whole stack's on show.",
+                    "Saves land in a second, it sleeps when you're gone,",
+                    "click it and it wakes with its data along."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": ["rapped hook, not sung", "catchy rap hook"],
+                "lines": [
+                    "onedrop exec, let the tests run there,",
+                    "no stack on your laptop, no ports to spare.",
+                    "Every worktree's a task on the board for the crew,",
+                    "send the link, get a review, ship it when it's through."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
     }
 }

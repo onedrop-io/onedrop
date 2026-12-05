@@ -1,0 +1,150 @@
+{
+    "from": "a-live-address-for-every-worktree",
+    "title": "Una dirección en línea para cada worktree",
+    "tagline": "el trabajo de tus agentes, en línea",
+    "audience": "para desarrolladores",
+    "texts": {
+        "sent": "El arreglo del informe de compartidos ya está, pruébalo aquí:",
+        "reply": "Por fin cuadran los totales. ¡A publicarlo!"
+    },
+    "words": {
+        "recipe": "Receta OneDrop",
+        "card": "Receta",
+        "start": "Empieza gratis en onedrop.io",
+        "promise": "De una idea a una app en línea. Sin código.",
+        "watch": "Míralo en un minuto. Sin código."
+    },
+    "scenes": [
+        {
+            "caption": "Vincula el repo donde trabajan tus agentes",
+            "step": "Vincular"
+        },
+        {
+            "caption": "Cada worktree tiene su propia dirección",
+            "step": "Dirección"
+        },
+        {
+            "caption": "Todo el stack, en línea en esa dirección",
+            "step": "Abrir"
+        },
+        {
+            "caption": "Corre sus tests en su propia copia",
+            "step": "Probar"
+        },
+        {
+            "caption": "Tu equipo los ve todos",
+            "step": "Tablero"
+        },
+        {
+            "caption": "Manda el enlace. Recibe una revisión.",
+            "step": "Compartir"
+        }
+    ],
+    "poster": {
+        "lines": ["Cada worktree.", "En línea."],
+        "split": 1,
+        "sub": "Los worktrees de tus agentes, cada uno en su propia dirección.",
+        "words": {
+            "live": "Su propia dirección"
+        }
+    },
+    "track": {
+        "styles": [
+            "chill synth hip hop",
+            "boom bap drums",
+            "late-night coding vibe",
+            "soft analog synths",
+            "crisp hi-hats",
+            "friendly clean male Spanish rapper on the verses and hook, rapped in Spanish, rhythmic spoken rap flow, not sung",
+            "nerdy and fun",
+            "92 bpm",
+            "a sweet female singer only for the opening call and the closing tag",
+            "Spanish rap verses, the brand name One Drop sung in English"
+        ],
+        "avoid": [
+            "explicit lyrics",
+            "aggressive",
+            "dark",
+            "heavy bass",
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses",
+            "pop ballad",
+            "English verses"
+        ],
+        "sections": [
+            {
+                "name": "Intro",
+                "ms": 4000,
+                "styles": [
+                    "female singer",
+                    "sweet sung brand call",
+                    "the beat comes in under her",
+                    "sung in English, clearly heard",
+                    "a female voice clearly sings the two English words \"One Drop!\" before any rap",
+                    "no rap in the intro"
+                ],
+                "lines": ["One Drop!"]
+            },
+            {
+                "name": "Verse 1",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "rap vocal, in Spanish",
+                    "relaxed flow"
+                ],
+                "lines": [
+                    "Claude en un worktree, Codex en el de al lado,",
+                    "cada uno en su rama, pero nada se ha probado.",
+                    "Escribe onedrop link, una vez en el repo,",
+                    "cada worktree tiene su copia, y listo, todo."
+                ]
+            },
+            {
+                "name": "Verse 2",
+                "ms": 13000,
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "rap vocal, in Spanish",
+                    "a little more energy"
+                ],
+                "lines": [
+                    "onedrop status, cada dirección en fila,",
+                    "abre el enlace, todo el stack ya se perfila.",
+                    "Tus cambios llegan rápido, duerme si no está en uso,",
+                    "un clic y se despierta, con sus datos, sin abuso."
+                ]
+            },
+            {
+                "name": "Hook",
+                "ms": 13000,
+                "styles": [
+                    "rapped hook, not sung",
+                    "catchy rap hook",
+                    "rap vocal, in Spanish"
+                ],
+                "lines": [
+                    "onedrop exec, que los tests corran allá,",
+                    "nada en tu portátil, ningún puerto ocupará.",
+                    "Cada worktree es una tarea que el equipo ve,",
+                    "manda el enlace, una revisión, y se fue."
+                ]
+            },
+            {
+                "name": "Tag",
+                "ms": 7000,
+                "styles": [
+                    "female singer",
+                    "sweet melodic sung hook",
+                    "catchy brand jingle",
+                    "beat thins out under her",
+                    "sung in English, clearly heard"
+                ],
+                "lines": ["One Drop, One Drop,", "ooh, One Drop."]
+            }
+        ]
+    }
+}

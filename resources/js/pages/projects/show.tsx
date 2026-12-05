@@ -804,6 +804,7 @@ function ChatPanel({
                 {(newTask || task) && messages.length === 0 && !working && (
                     <TaskEmptyState
                         task={task}
+                        locked={lockedReason !== null}
                         start={
                             newTask && (
                                 <TaskStartPicker
@@ -4653,11 +4654,14 @@ function PreviewLink({
 function TaskEmptyState({
     task,
     start,
+    locked = false,
     onStart,
 }: {
     task: TaskDetail | null;
     /** Where a new task's copy of the app starts (TASK-005). */
     start?: React.ReactNode;
+    /** Its chat is off (a worktree's task, WT-009, or a project kept on its computer, WT-007): nothing to start here. */
+    locked?: boolean;
     onStart: (content: string) => void;
 }) {
     if (!task) {
@@ -4691,17 +4695,21 @@ function TaskEmptyState({
                     {task.description}
                 </p>
             )}
-            <button
-                type="button"
-                onClick={() => onStart(content)}
-                className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                data-test="task-start"
-            >
-                Start task
-            </button>
-            <p className="text-xs text-muted-foreground">
-                Or write your own first message below.
-            </p>
+            {!locked && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => onStart(content)}
+                        className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                        data-test="task-start"
+                    >
+                        Start task
+                    </button>
+                    <p className="text-xs text-muted-foreground">
+                        Or write your own first message below.
+                    </p>
+                </>
+            )}
         </div>
     );
 }

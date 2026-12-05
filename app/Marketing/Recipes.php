@@ -141,6 +141,38 @@ class Recipes
                     ],
                 ],
             ),
+            // RECIPE-010, recorded by tests/Browser/Videos/WorktreeAddressesTest.php.
+            new Recipe(
+                slug: 'a-live-address-for-every-worktree',
+                title: 'A live address for every worktree',
+                summary: 'Your coding agents already work in git worktrees. Give each one its own running copy of the app, at its own address, without running every stack on your laptop.',
+                level: 'Intermediate',
+                time: 'About 10 minutes',
+                description: 'Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other’s code. Checking their work is the hard part: every worktree needs its own running app, its own database and its own port, on your laptop, and none of it has an address you can send anyone. With the onedrop command, every worktree gets its own copy of the whole stack in OneDrop, at its own address. Your agents’ changes reach it in a second or two, it sleeps when nobody’s looking, and your agent can run its tests there.',
+                needs: [
+                    'A git repository you and your agents work in',
+                    'A Mac, Linux or Windows computer, a remote dev box included',
+                    'A coding agent such as Claude Code, Codex or Cursor, or plain git worktree add',
+                ],
+                steps: [
+                    [
+                        'title' => 'Install the onedrop command and sign in',
+                        'body' => 'Run brew install onedrop-io/tap/onedrop (or curl -fsSL https://onedrop.io/cli | sh), then onedrop login. Your browser opens on OneDrop: click Allow.',
+                    ],
+                    [
+                        'title' => 'Link the repository',
+                        'body' => 'Run onedrop link in it. Choose OneDrop’s cloud, let it keep your worktrees in sync in the background, and let it tell your coding agents about OneDrop. Nothing is written into the repository.',
+                    ],
+                    [
+                        'title' => 'Open any worktree’s address',
+                        'body' => 'Every worktree, whoever made it, gets its own address. onedrop status lists them all, and onedrop open opens the one you’re in. The first visit says Starting… while its copy is made from Main, with its data.',
+                    ],
+                    [
+                        'title' => 'Let your agent check its own work',
+                        'body' => 'Your agent knows its worktree’s address, and runs tests and migrations in its copy with onedrop exec. Each worktree is also a task on the project’s board, so a teammate can open its address too.',
+                    ],
+                ],
+            ),
             // RECIPE-005, recorded by tests/Browser/Videos/RunOnYourComputerTest.php.
             new Recipe(
                 slug: 'run-it-on-your-computer',

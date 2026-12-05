@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Platform · Reports</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: #f6f7fb;
+                color: #1d2333;
+                font:
+                    15px/1.5 -apple-system,
+                    BlinkMacSystemFont,
+                    'Segoe UI',
+                    Inter,
+                    sans-serif;
+            }
+            .shell {
+                display: flex;
+                min-height: 100vh;
+            }
+            nav {
+                width: 220px;
+                flex-shrink: 0;
+                background: #141a2e;
+                color: #c9cfe4;
+                padding: 22px 16px;
+            }
+            .brand {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                color: #fff;
+                font-weight: 700;
+                font-size: 18px;
+                margin: 0 8px 26px;
+            }
+            .brand i {
+                width: 26px;
+                height: 26px;
+                border-radius: 8px;
+                background: linear-gradient(135deg, #7c6cff, #4fb3ff);
+            }
+            nav a {
+                display: block;
+                padding: 9px 10px;
+                border-radius: 8px;
+                color: inherit;
+                text-decoration: none;
+                margin-bottom: 2px;
+            }
+            nav a.on {
+                background: #262f4f;
+                color: #fff;
+                font-weight: 600;
+            }
+            main {
+                flex: 1;
+                padding: 30px 36px;
+                min-width: 0;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                margin-bottom: 22px;
+            }
+            h1 {
+                margin: 0;
+                font-size: 26px;
+            }
+            .sub {
+                color: #6b7390;
+                font-size: 14px;
+            }
+            .range {
+                border: 1px solid #dfe3ee;
+                background: #fff;
+                border-radius: 9px;
+                padding: 8px 14px;
+                font-size: 14px;
+                white-space: nowrap;
+            }
+            .cards {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+                margin-bottom: 20px;
+            }
+            .card {
+                background: #fff;
+                border: 1px solid #e5e8f1;
+                border-radius: 14px;
+                padding: 18px 20px;
+            }
+            .card b {
+                display: block;
+                font-size: 28px;
+                margin-top: 4px;
+            }
+            .up {
+                color: #13a26b;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            th {
+                text-align: left;
+                font-size: 12px;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #8a91a8;
+                font-weight: 600;
+                padding: 0 0 10px;
+            }
+            td {
+                padding: 11px 0;
+                border-top: 1px solid #eef0f6;
+                font-size: 15px;
+            }
+            td.n {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+                font-weight: 600;
+                width: 90px;
+            }
+            .bar {
+                height: 10px;
+                border-radius: 5px;
+                background: linear-gradient(90deg, #7c6cff, #4fb3ff);
+            }
+            .total td {
+                font-weight: 700;
+                border-top: 2px solid #dfe3ee;
+            }
+            .ok {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                background: #e3f7ee;
+                color: #0f7f53;
+                border-radius: 999px;
+                padding: 3px 10px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            @media (max-width: 700px) {
+                nav {
+                    display: none;
+                }
+                main {
+                    padding: 22px 16px;
+                }
+                header {
+                    flex-wrap: wrap;
+                }
+                .cards {
+                    grid-template-columns: 1fr 1fr;
+                }
+                .cards .card:last-child {
+                    display: none;
+                }
+                .chart {
+                    display: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="shell">
+            <nav>
+                <div class="brand"><i></i>Platform</div>
+                <a>Dashboard</a>
+                <a class="on">Reports</a>
+                <a>Campaigns</a>
+                <a>Billing</a>
+                <a>Search</a>
+                <a>Settings</a>
+            </nav>
+            <main>
+                <header>
+                    <div>
+                        <h1>Shares report</h1>
+                        <div class="sub">
+                            Every share of your posts, by channel
+                            <span class="ok">✓ Totals match</span>
+                        </div>
+                    </div>
+                    <div class="range">Last 30 days ▾</div>
+                </header>
+                <div class="cards">
+                    <div class="card">
+                        Shares<b>48,210</b
+                        ><span class="up">▲ 12% vs last month</span>
+                    </div>
+                    <div class="card">
+                        Reshares<b>9,874</b><span class="up">▲ 4%</span>
+                    </div>
+                    <div class="card">
+                        Top channel<b>Instagram</b
+                        ><span class="sub">41% of shares</span>
+                    </div>
+                </div>
+                <div class="card">
+                    <table>
+                        <tr>
+                            <th>Channel</th>
+                            <th class="chart"></th>
+                            <th style="text-align: right">Shares</th>
+                        </tr>
+                        <tr>
+                            <td>Instagram</td>
+                            <td class="chart">
+                                <div class="bar" style="width: 82%"></div>
+                            </td>
+                            <td class="n">19,766</td>
+                        </tr>
+                        <tr>
+                            <td>TikTok</td>
+                            <td class="chart">
+                                <div class="bar" style="width: 60%"></div>
+                            </td>
+                            <td class="n">14,463</td>
+                        </tr>
+                        <tr>
+                            <td>Facebook</td>
+                            <td class="chart">
+                                <div class="bar" style="width: 31%"></div>
+                            </td>
+                            <td class="n">7,232</td>
+                        </tr>
+                        <tr>
+                            <td>LinkedIn</td>
+                            <td class="chart">
+                                <div class="bar" style="width: 17%"></div>
+                            </td>
+                            <td class="n">4,338</td>
+                        </tr>
+                        <tr>
+                            <td>Email</td>
+                            <td class="chart">
+                                <div class="bar" style="width: 10%"></div>
+                            </td>
+                            <td class="n">2,411</td>
+                        </tr>
+                        <tr class="total">
+                            <td>Total</td>
+                            <td class="chart"></td>
+                            <td class="n">48,210</td>
+                        </tr>
+                    </table>
+                </div>
+            </main>
+        </div>
+    </body>
+</html>

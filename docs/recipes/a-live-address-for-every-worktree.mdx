@@ -1,0 +1,58 @@
+---
+title: 'A live address for every worktree'
+sidebarTitle: 'A live address for every worktree'
+description: 'Your coding agents already work in git worktrees. Give each one its own running copy of the app, at its own address, without running every stack on your laptop.'
+---
+
+Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other's code. Checking their work is the hard part: every worktree needs its own running app, its own database and its own port on your laptop, and none of it has an address you can send anyone. With the `onedrop` command, every worktree gets its own copy of the whole stack in OneDrop, at its own address. Your agents' changes reach it in a second or two, it sleeps when nobody's looking, and your agent can run its tests there.
+
+<video
+    controls
+    playsInline
+    preload="metadata"
+    className="aspect-video w-full rounded-xl"
+    poster="/images/recipes/a-live-address-for-every-worktree.jpg"
+    src="https://media.onedrop.io/recipes/a-live-address-for-every-worktree-87e692e8aa.mp4"
+></video>
+
+Watch it in another language: [en français](https://onedrop.io/recipes/a-live-address-for-every-worktree/fr) · [en español](https://onedrop.io/recipes/a-live-address-for-every-worktree/es).
+
+**You need:** a git repository you and your agents work in; a Mac, Linux or Windows computer (a remote dev box works too); and a coding agent such as Claude Code, Codex or Cursor, or plain `git worktree add`. It takes about 10 minutes.
+
+<Steps>
+    <Step title="Install the onedrop command and sign in">
+        ```bash
+        brew install onedrop-io/tap/onedrop
+        onedrop login
+        ```
+
+        Without Homebrew, run `curl -fsSL https://onedrop.io/cli | sh`; on
+        Windows, see [Your worktrees, live](/guides/worktrees#install-the-onedrop-command).
+        Your browser opens on OneDrop: click **Allow**.
+    </Step>
+    <Step title="Link the repository">
+        Run `onedrop link` in it. Choose **OneDrop's cloud**, let it keep your
+        worktrees in sync in the background, and let it tell your coding agents
+        about OneDrop. Nothing is written into the repository.
+    </Step>
+    <Step title="Open any worktree's address">
+        Every worktree, whoever made it, gets its own address. `onedrop status`
+        lists them all, awake or asleep, and `onedrop open` opens the one you're
+        in. The first visit says **Starting…** while its copy is made from Main,
+        with its data.
+    </Step>
+    <Step title="Let your agent check its own work">
+        Your agent knows its worktree's address, and runs tests and migrations
+        in its copy: `onedrop exec -- php artisan test`. Each worktree is also a
+        task on the project's [board](/guides/tasks), so a teammate on the
+        project can open its address too.
+    </Step>
+
+</Steps>
+
+<Tip>
+    Want the copies on your own computer instead? Link with `onedrop link
+    --here` and they run in your Docker, or keep a project's code from ever
+    leaving your computer with `--local-only`. See [Your worktrees,
+    live](/guides/worktrees#run-it-on-this-computer).
+</Tip>

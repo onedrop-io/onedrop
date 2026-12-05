@@ -1105,6 +1105,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Visitor should be told it needs a phone with a web browser, a free OneDrop account, and a Claude or ChatGPT plan or OneDrop's AI credits.
 - Visitor should see it in a video of under a minute and a picture, recorded from the real app at a phone's size (VIDEO-001), with taps instead of a cursor.
 
+## RECIPE-010: Recipe: a live address for every worktree
+
+- Visitor should see, in plain words, how a developer whose coding agents (Claude Code, Codex, Cursor) work in git worktrees gives each worktree its own running copy of the app at its own address, instead of running every stack on their laptop: install the `onedrop` command and sign in (WT-001), `onedrop link` the repository, see every worktree's address with `onedrop status` and open one (WT-002, WT-005), have their agent run its tests in its copy with `onedrop exec` (WT-005, WT-008), and find each worktree as a task on the project's board (WT-009).
+- Visitor should be told it needs a git repository, a Mac, Linux or Windows computer (a remote dev box included), and a coding agent or plain `git worktree add`.
+- Visitor should see it in a video of under a minute and a picture: the terminal scenes show what `onedrop` prints for the `worktrees` scenario's data, and the rest is recorded from the real app (VIDEO-001).
+
 ## VIDEO-001: Marketing videos recorded from the real app
 
 - Developer should be able to record a recipe's video with `composer videos:record`: browser tests (group `VIDEO-001`) walk through the app from the scenarios, saving each moment as a picture with where the pointer goes, and never run in a normal test run.

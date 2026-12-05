@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Terminal</title>
+        <style>
+            body {
+                margin: 0;
+                background: #14161c;
+                color: #e4e6ee;
+                font:
+                    500 24px/1.5 ui-monospace,
+                    'SF Mono',
+                    Menlo,
+                    monospace;
+            }
+            pre {
+                margin: 0;
+                padding: 28px 36px;
+                white-space: pre;
+                font: inherit;
+            }
+            /* The prompt, a typed command, and the onedrop command's own colors (desktop/cli/src/ui.rs). */
+            .p {
+                color: #8b93ff;
+            }
+            .c {
+                color: #fff;
+                font-weight: 700;
+            }
+            .b {
+                font-weight: 700;
+                color: #fff;
+            }
+            .d {
+                color: #8a8fa0;
+            }
+            .g {
+                color: #5fd38d;
+            }
+            .y {
+                color: #f2c94c;
+            }
+            .r {
+                color: #ff6b6b;
+            }
+            .a {
+                color: #3b8bff;
+            }
+            .brand {
+                color: #3b8bff;
+                font-weight: 700;
+            }
+            .u {
+                color: #3b8bff;
+                text-decoration: underline;
+            }
+            .cursor {
+                display: inline-block;
+                width: 12px;
+                height: 24px;
+                background: #c9ccd8;
+                vertical-align: text-bottom;
+            }
+        </style>
+    </head>
+    <body>
+        <pre id="screen"></pre>
+        <script>
+            // The test sends the screen's lines (HTML), and shows them a few at a time (window.show(lines)).
+            window.show = (lines) => {
+                document.getElementById('screen').innerHTML = lines.join('\n');
+            };
+        </script>
+    </body>
+</html>

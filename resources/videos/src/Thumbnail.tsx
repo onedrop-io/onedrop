@@ -465,6 +465,40 @@ const POSTERS: Record<string, Design> = {
         sub: 'Every fix and feature runs on its own, side by side.',
         art: liveLinksArt,
     },
+    // RECIPE-010: every coding agent's worktree gets its own running copy, at its own address.
+    'a-live-address-for-every-worktree': {
+        accent: '#3B8BFF',
+        lines: ['Every worktree.', 'Live.'],
+        split: 1,
+        sub: 'Your agents’ worktrees, each at its own address.',
+        art: (accent, say) => (
+            <>
+                <Place left={960} top={130} rotate={-3}>
+                    <Window>
+                        <Shot
+                            frame="0020"
+                            crop={[0, 20, 880, 400]}
+                            width={840}
+                        />
+                    </Window>
+                </Place>
+                <Place left={1230} top={600} rotate={3} z={2}>
+                    <Window address="wt-1-fix-shares-report.onedrop.dev" light>
+                        <Shot
+                            frame="0026"
+                            crop={[0, 0, 1440, 560]}
+                            width={640}
+                        />
+                    </Window>
+                </Place>
+                <Place left={1540} top={70} rotate={5} z={3}>
+                    <Pill dot={accent} size={30}>
+                        {say('live', 'Its own address')}
+                    </Pill>
+                </Place>
+            </>
+        ),
+    },
     // RECIPE-005: run a project in your own computer's Docker with the desktop app.
     'run-it-on-your-computer': {
         accent: '#2FBF71',
