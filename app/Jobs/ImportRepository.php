@@ -15,6 +15,7 @@ use App\Sandbox\SandboxException;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -80,16 +81,19 @@ class ImportRepository implements ShouldQueue
             return;
         }
 
-        // Carry on with the rest of the chain (the agent's first run), set aside while the sandbox fetched.
-        $meta = $this->message->fresh()->meta ?? [];
+        // Carry on with the rest of the chain (the agent's first run), set aside while the sandbox fetched. Taken and
+        // marked done together, so an attempt a deploy cuts off (ADMIN-010) can't take it and leave the import pulling.
+        DB::transaction(function () use ($project) {
+            $meta = $this->message->fresh()->meta ?? [];
 
-        if (isset($meta['import_chain'])) {
-            $this->chained = $meta['import_chain'];
-            unset($meta['import_chain']);
-            $this->message->update(['meta' => $meta]);
-        }
+            if (isset($meta['import_chain'])) {
+                $this->chained = $meta['import_chain'];
+                unset($meta['import_chain']);
+                $this->message->update(['meta' => $meta]);
+            }
 
-        $project->update(['git_sync_status' => null, 'git_sync_error' => null, 'git_synced_at' => now()]);
+            $project->update(['git_sync_status' => null, 'git_sync_error' => null, 'git_synced_at' => now()]);
+        });
     }
 
     /**

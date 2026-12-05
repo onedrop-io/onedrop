@@ -71,7 +71,7 @@ You need your domain's DNS on Cloudflare, with a proxied wildcard record (`*.<do
 </Note>
 
 <Warning>
-    Set the managed queue's **visibility timeout** to at least **3700 seconds**. Making a task's copy of the app, importing a repository, deploying or backing up the database can each take many minutes; with Cloud's default of 180 seconds, the queue hands the job to a second worker partway through and it fails as "attempted too many times".
+    Set the managed queue's **visibility timeout** to at least **3700 seconds**. Making a task's copy of the app, importing a repository, deploying or backing up the database can each take many minutes; with Cloud's default of 180 seconds, the queue hands the job to a second worker while the first is still on it. A job cut off by a deploy is handed out again soon after and starts over by itself.
 </Warning>
 
 <Note>

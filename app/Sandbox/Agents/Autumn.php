@@ -100,14 +100,23 @@ class Autumn
      *
      * @throws ConnectionException|RequestException
      */
-    public function track(Organization $organization, float $cents): void
+    public function track(Organization $organization, float $cents, ?string $idempotencyKey = null): void
     {
         $this->ensureCustomer($organization);
-        $this->request()->post('track', [
-            'customer_id' => self::customerId($organization),
-            'feature_id' => self::FEATURE,
-            'value' => $cents,
-        ])->throw();
+        $response = $this->request()
+            ->withHeaders($idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey])
+            ->post('track', [
+                'customer_id' => self::customerId($organization),
+                'feature_id' => self::FEATURE,
+                'value' => $cents,
+            ]);
+
+        // Autumn already has this one: an earlier try sent it and never heard back, or was cut off before it noted it.
+        if ($idempotencyKey !== null && $response->status() === 409) {
+            return;
+        }
+
+        $response->throw();
     }
 
     protected function request(): PendingRequest

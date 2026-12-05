@@ -30,6 +30,7 @@ The Pest suite runs against a fake sandbox, a fake publisher and fake agents, so
 | `desktop/cli`, `desktop/core`'s sync engine, `sync` or `exec` in `tunnel.mjs`, `desktop/claude-plugin`, the worktree API and worktree tasks | [Worktrees](/testing/worktrees) |
 | `SocialLoginController`, `SocialProvider`, a Socialite provider package | [Sign-in providers](/testing/sign-in) |
 | Sentry setup: `config/sentry.php`, `error-reporting.ts`, the Vite plugin | [Error reporting](/testing/error-reporting) |
+| The queue's settings, a job's `tries`, `AppServiceProvider::runAgainAfterRestart` | [Deploys](/testing/deploys) |
 | Before a release, or a big merge                                    | Everything                                  |
 
 Each checklist names what must be true. When something fails, note the step and what you saw, then fix it with a Pest test that covers it where one can.

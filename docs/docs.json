@@ -189,7 +189,8 @@
                             "testing/desktop",
                             "testing/computers",
                             "testing/worktrees",
-                            "testing/error-reporting"
+                            "testing/error-reporting",
+                            "testing/deploys"
                         ]
                     }
                 ]

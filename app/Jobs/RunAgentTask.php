@@ -12,6 +12,7 @@ use App\Sandbox\Agents\AgentRunner;
 use App\Sandbox\Agents\Conversation;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxMover;
+use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxUpdater;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -50,6 +51,14 @@ class RunAgentTask implements ShouldQueue
             return;
         }
 
+        // Handed out again after a deploy cut the last attempt off (ADMIN-010): an agent it started carries on, and one
+        // that already answered is done; only a run that never started starts now.
+        if ($this->attempts() > 1 && $this->alreadyStarted($conversation)) {
+            WatchAgentRun::later($this->project, $this->message);
+
+            return;
+        }
+
         // Whatever it did in a sandbox being moved would miss the new one: the move runs it once it's over.
         if (($sandbox = $conversation->agentSandbox()) && ($move = SandboxMover::moving($sandbox)) && app(SandboxMover::class)->defer($move, $this->message)) {
             return;
@@ -78,6 +87,24 @@ class RunAgentTask implements ShouldQueue
 
         // In case the run's end never arrives.
         WatchAgentRun::later($this->project, $this->message);
+    }
+
+    /**
+     * Whether an earlier attempt already started the agent on this message: it's still running, or it answered.
+     */
+    protected function alreadyStarted(Conversation $conversation): bool
+    {
+        if ($conversation->messages()->where('id', '>', $this->message->id)->where('role', MessageRole::Assistant)->exists()) {
+            return true;
+        }
+
+        $sandbox = $conversation->agentSandbox();
+
+        try {
+            return $sandbox?->external_id !== null && WatchAgentRun::running(app(SandboxProvider::class), $conversation, $sandbox);
+        } catch (SandboxException) {
+            return false;
+        }
     }
 
     /**

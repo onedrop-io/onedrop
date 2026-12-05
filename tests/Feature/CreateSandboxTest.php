@@ -2,6 +2,7 @@
 
 use App\Enums\SandboxStatus;
 use App\Jobs\CreateSandbox;
+use App\Jobs\DestroySandbox;
 use App\Models\AgentConnection;
 use App\Models\Project;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
+use Illuminate\Support\Facades\Queue;
 
 test('the sandbox gets the owner\'s default AI credential and project name', function () {
     $user = User::factory()->has(AgentConnection::factory()->state(['credential' => 'sk-ant-api03-secret']))->create();
@@ -78,6 +80,7 @@ test('exec results report success', function () {
 })->group('SBX-001');
 
 test('every sandbox for a project shares its storage key, so buckets outlive the container', function () {
+    Queue::fake([DestroySandbox::class]);
     $project = Project::factory()->create();
 
     CreateSandbox::dispatchSync($project);
@@ -91,3 +94,16 @@ test('every sandbox for a project shares its storage key, so buckets outlive the
         ->and($specs->pluck('storageKey')->unique()->all())->toBe(["project-{$project->id}"])
         ->and($specs[0]->name)->not->toBe($specs[1]->name);
 })->group('STORE-001');
+
+test('a sandbox made again for the same record removes the one it replaces, so none is left running', function () {
+    Queue::fake([DestroySandbox::class]);
+    $project = Project::factory()->create();
+    // What an attempt a deploy cut off leaves: the provider's sandbox made, the record still starting (ADMIN-010).
+    $project->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating, 'external_id' => 'half-made']);
+
+    CreateSandbox::dispatchSync($project);
+
+    expect($project->sandbox()->sole()->status)->toBe(SandboxStatus::Running)
+        ->and($project->sandbox()->sole()->external_id)->not->toBe('half-made');
+    Queue::assertPushed(DestroySandbox::class, fn (DestroySandbox $job) => $job->externalId === 'half-made' && $job->provider === 'fake');
+})->group('SBX-001', 'ADMIN-010');

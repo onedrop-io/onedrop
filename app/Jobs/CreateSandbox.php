@@ -41,15 +41,24 @@ class CreateSandbox implements ShouldQueue
             'status' => SandboxStatus::Creating,
         ]);
 
+        // One this record had before, or one an attempt cut off by a deploy made (ADMIN-010), would be lost once
+        // replaced, and keep running on the provider.
+        if ($sandbox->external_id !== null) {
+            DestroySandbox::dispatch($sandbox->external_id, $sandbox->provider);
+            $sandbox->update(['external_id' => null]);
+        }
+
         $spec = $this->spec($sandbox);
 
         try {
             $id = $provider->create($spec);
+            // Saved at once, so if this attempt is cut off the next one finds it and removes it.
+            $sandbox->update(['provider' => $providerName, 'external_id' => $id]);
 
             // The organization's secrets (SECRET-003) are in place before it shows as running, so a Shell opened
             // straight away has them.
             try {
-                app(OrganizationSecrets::class)->sync($sandbox->forceFill(['external_id' => $id]));
+                app(OrganizationSecrets::class)->sync($sandbox);
             } catch (SandboxException $e) {
                 // The agent's next run tries again.
                 report($e);

@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\Project;
 use App\Models\Sandbox;
 use App\Sandbox\Agents\AgentQueue;
+use App\Sandbox\Agents\Conversation;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -48,6 +49,19 @@ class WatchAgentRun implements ShouldQueue
         }
     }
 
+    /**
+     * Whether the conversation's agent (its forwarder) is still running in its sandbox.
+     *
+     * @throws SandboxException
+     */
+    public static function running(SandboxProvider $provider, Conversation $conversation, Sandbox $sandbox): bool
+    {
+        $run = $conversation->runKey();
+        $pidFile = $run === 'main' ? '/tmp/onedrop-agent.pid' : '/tmp/onedrop-agent-'.preg_replace('/[^a-z0-9-]/', '', $run).'.pid';
+
+        return $provider->exec($sandbox->external_id, ['bash', '-c', 'kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null', 'watch-agent', $pidFile])->successful();
+    }
+
     public function handle(SandboxProvider $provider, AgentQueue $queue): void
     {
         $conversation = $this->message->conversation();
@@ -61,11 +75,8 @@ class WatchAgentRun implements ShouldQueue
         $sandbox = $conversation->agentSandbox();
 
         if ($sandbox?->external_id !== null) {
-            $run = $conversation->runKey();
-            $pidFile = $run === 'main' ? '/tmp/onedrop-agent.pid' : '/tmp/onedrop-agent-'.preg_replace('/[^a-z0-9-]/', '', $run).'.pid';
-
             try {
-                $alive = $provider->exec($sandbox->external_id, ['bash', '-c', 'kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null', 'watch-agent', $pidFile])->successful();
+                $alive = self::running($provider, $conversation, $sandbox);
             } catch (SandboxException) {
                 if ($this->unanswered + 1 < self::UNANSWERED) {
                     self::later($this->project, $this->message, $this->unanswered + 1);

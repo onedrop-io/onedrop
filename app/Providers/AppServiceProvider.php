@@ -49,6 +49,12 @@ use Symfony\Component\Process\ExecutableFinder;
 class AppServiceProvider extends ServiceProvider
 {
     /**
+     * How many times a job is handed out before the queue gives up on it, restarts included: enough for a long job
+     * (a task's copy takes up to 55 minutes) through a run of deploys.
+     */
+    public const RESTARTED_JOB_DELIVERIES = 10;
+
+    /**
      * Register any application services.
      */
     public function register(): void
@@ -117,6 +123,7 @@ class AppServiceProvider extends ServiceProvider
         SystemSetting::flush();
         SystemConfig::apply();
         Queue::before(fn () => SystemConfig::refresh());
+        Queue::createPayloadUsing(fn ($connection, $queue, array $payload): array => self::runAgainAfterRestart($payload));
 
         // `/o/{organization}` addresses (ORG-002). Bound explicitly: controllers take it from ResolveOrganization.
         Route::model('organization', Organization::class);
@@ -181,6 +188,33 @@ class AppServiceProvider extends ServiceProvider
         if (app()->runningInConsole() && ! app()->runningUnitTests() && ! SandboxCallback::isPublic((string) config('sandbox.callback_url')) && (new ExecutableFinder)->find('cloudflared')) {
             DevCommands::artisan('sandbox:tunnel', 'tunnel');
         }
+    }
+
+    /**
+     * A job whose worker was stopped partway (a deploy replaces every worker) is handed out again, and runs again from
+     * the start instead of failing as "attempted too many times" (ADMIN-010). A job's tries count only tries that end
+     * in an error or its timeout; deliveries after a restart don't, up to RESTARTED_JOB_DELIVERIES.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public static function runAgainAfterRestart(array $payload): array
+    {
+        $tries = $payload['maxTries'] ?? null;
+
+        // Unlimited tries, or a job that keeps trying until a time, already survives a restart.
+        if ($tries === 0 || ($payload['retryUntil'] ?? null) !== null) {
+            return [];
+        }
+
+        $tries = max(1, (int) $tries);
+
+        return [
+            'maxTries' => max($tries, self::RESTARTED_JOB_DELIVERIES),
+            'maxExceptions' => $payload['maxExceptions'] ?? $tries,
+            // A one-try job that runs out of time fails, as it always has; it isn't handed out again.
+            'failOnTimeout' => ($payload['failOnTimeout'] ?? false) || $tries === 1,
+        ];
     }
 
     /**

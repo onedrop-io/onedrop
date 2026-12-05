@@ -460,6 +460,11 @@ class Deployer
      */
     protected function build(Deployment $deployment): int
     {
+        // Started by an attempt a deploy cut off (ADMIN-010): it builds on.
+        if ($deployment->remembered('builder') !== null) {
+            return $this->next($deployment, 'building');
+        }
+
         $app = $this->services->ensure($deployment->project, HostedServiceKind::App);
         $account = $this->services->accountFor($app);
         $fly = new FlyApi($account);

@@ -451,6 +451,29 @@ class TaskCopies
     }
 
     /**
+     * The parts of copies this task's earlier attempts sent up and never got to remove: an attempt cut off by a deploy
+     * (ADMIN-010) leaves them behind. Only the copies' folders; the task's own saved layers stay.
+     */
+    public function removeLeftoverParts(Task $task): void
+    {
+        $disk = $this->snapshots->disk();
+
+        foreach ($disk->directories($this->copiesFolder($task)) as $folder) {
+            if (str_starts_with(basename($folder), 'copy-')) {
+                $disk->deleteDirectory($folder);
+            }
+        }
+    }
+
+    /**
+     * Where a task's copies are sent up to on their way from Main.
+     */
+    protected function copiesFolder(Task $task): string
+    {
+        return $this->snapshots->path($task->project_id).'/tasks/'.$task->id;
+    }
+
+    /**
      * Main's kept paths at one instant, sent by Main itself straight to the snapshot disk through signed links, in parts
      * (fork send, as root), with no copy of them on Main's own disk: an uncompressed copy there filled a 30 GB sandbox
      * holding a 9 GB app. Returns where each path's parts are, in order, by index.
@@ -462,7 +485,7 @@ class TaskCopies
     protected function uploadSnapshot(Task $task, Sandbox $main): array
     {
         $dir = '/tmp/onedrop-fork-'.Str::lower(Str::random(8));
-        $folder = $this->snapshots->path($task->project_id).'/tasks/'.$task->id.'/copy-'.Str::lower(Str::random(8));
+        $folder = $this->copiesFolder($task).'/copy-'.Str::lower(Str::random(8));
         $signed = [];
         $env = ['ONEDROP_FORK_PART_BYTES' => (string) self::PART_BYTES];
         $expires = now()->addSeconds(self::SNAPSHOT_TIMEOUT + self::TRANSFER_TIMEOUT);

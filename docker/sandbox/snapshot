@@ -141,16 +141,28 @@ layer_setting() {
     printf '%s' "${!name:-}"
 }
 
+# Work folders in /tmp that the platform's jobs make and remove when they're done. A job a deploy cuts off, or one
+# that fails before its clean-up, never removes its folder, and a snapshot's packed layers are gigabytes: one left on
+# a project's Main filled its disk, so every copy and snapshot after it failed. Nothing runs anywhere near 3 hours, so
+# older ones are left over; removed before new work starts (ADMIN-010).
+sweep_work_folders() {
+    find "${ONEDROP_TMP_DIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d \( -name 'onedrop-snapshot-*' -o -name 'onedrop-restore-*' -o -name 'onedrop-fork-*' \
+        -o -name 'onedrop-image-*' -o -name 'onedrop-bundle-*' -o -name 'onedrop-tools-*' \) -mmin +180 -exec rm -rf {} + 2>/dev/null || true
+}
+
 take_layers() {
-    local dir="$1" layer ext
+    local dir="$1" layer ext status=0
     shift
     ext="$(compressor)"
-    "$0" pack "$@" "$dir/out" >"$dir/output" || return $?
+    "$0" pack "$@" "$dir/out" >"$dir/output" || status=$?
     for layer in "$@"; do
+        [ "$status" -eq 0 ] || break
         ONEDROP_SNAPSHOT_URL="$(layer_setting URL "$layer")" ONEDROP_SNAPSHOT_HEADERS="$(layer_setting HEADERS "$layer")" \
-            "$0" put "$dir/out/$layer.tar.$ext" || return $?
+            "$0" put "$dir/out/$layer.tar.$ext" || status=$?
     done
+    # The packed layers go however it ends: left behind, they're the size of the app.
     rm -rf "$dir/out"
+    return "$status"
 }
 
 unpack_layers() {
@@ -229,6 +241,7 @@ case "${1:-}" in
         compressor
         ;;
     begin)
+        sweep_work_folders
         rm -rf "$2" && mkdir -p "$2" && echo running >"$2/state"
         ;;
     take)

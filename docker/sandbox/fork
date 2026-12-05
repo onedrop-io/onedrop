@@ -338,6 +338,15 @@ bundle_head() {
     git bundle list-heads "$1" | awk 'NR == 1 { print $2 }'
 }
 
+# Work folders in /tmp that the platform's jobs make and remove when they're done. A job a deploy cuts off, or one
+# that fails before its clean-up, never removes its folder, and a snapshot's packed layers are gigabytes: one left on
+# a project's Main filled its disk, so every copy and snapshot after it failed. Nothing runs anywhere near 3 hours, so
+# older ones are left over; removed before new work starts (ADMIN-010).
+sweep_work_folders() {
+    find "${ONEDROP_TMP_DIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d \( -name 'onedrop-snapshot-*' -o -name 'onedrop-restore-*' -o -name 'onedrop-fork-*' \
+        -o -name 'onedrop-image-*' -o -name 'onedrop-bundle-*' -o -name 'onedrop-tools-*' \) -mmin +180 -exec rm -rf {} + 2>/dev/null || true
+}
+
 case "${1:-}" in
     snapshot)
         dir="$2"
@@ -427,6 +436,7 @@ case "${1:-}" in
         images
         ;;
     save-image)
+        sweep_work_folders
         dir="$2"
         shift 2
         finish "$dir" save_image "$@"
@@ -435,6 +445,7 @@ case "${1:-}" in
         finish "$2" load_image "$3"
         ;;
     send)
+        sweep_work_folders
         dir="$2"
         shift 2
         finish "$dir" send "$dir" "$@"

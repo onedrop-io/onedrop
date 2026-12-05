@@ -1,0 +1,16 @@
+---
+title: 'Deploys'
+description: 'Manual tests for work that a deploy or a queue worker restart cuts off partway.'
+noindex: true
+---
+
+The Pest suite fakes a worker stopped partway by handing a job out again (`JobsSurviveRestartsTest`). It can't stop a real worker, and only Laravel Cloud shows when its managed queue hands the job out again after a deploy. `cloud managed-queue:failed-jobs` lists what the queue gave up on.
+
+## ADMIN-010: Work carries on through a deploy
+
+Locally, run the queue on its own (`php artisan queue:work`) instead of `composer run dev`, so you can stop it.
+
+- [ ] Start a task in a project with a running Main. While its chat says "Making a copy of the app", stop the worker with Ctrl-C twice, then start it again. Once the queue hands the job out again (`DB_QUEUE_RETRY_AFTER`; set it to 120 for this test), the copy finishes. The chat shows one "Making a copy" step and no error, and the provider has only the task's one copy running (`docker ps` shows no second `onedrop-project-…-task-…` container).
+- [ ] Stop the worker the same way just after a task's agent starts. Once it's started again, the agent's reply keeps streaming and no second reply starts.
+- [ ] Import a repository as a new project and stop the worker during the import. It finishes, and the agent's first run starts.
+- [ ] On onedrop.io, start a task copy of a large app, then push a commit to `main`. The copy finishes after the deploy, and `cloud managed-queue:failed-jobs` lists no new `ForkTaskSandbox` with "attempted too many times".

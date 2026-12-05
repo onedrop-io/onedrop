@@ -613,7 +613,7 @@ test('a project going unused whose snapshot can\'t be taken sleeps again, not le
         ->and($this->sandbox->fresh()->suspended_at)->not->toBeNull();
 })->group('SBX-009');
 
-test('a project going unused whose snapshot fails in the sandbox sleeps once it says so', function () {
+test('a project going unused whose snapshot fails in the sandbox sleeps once it says so, and what it packed is removed', function () {
     config(['sandbox.provider' => 'runtime']);
     $this->runtime->stuck = true;
 
@@ -624,9 +624,12 @@ test('a project going unused whose snapshot fails in the sandbox sleeps once it 
     $this->runtime->callbacks[] = collect($this->runtime->executed)->where('command.1', 'take')->sole()['env']['ONEDROP_DONE_URL'];
     sandboxesCallBack($this->runtime);
 
-    expect($this->project->snapshots()->sole()->status)->toBe(ProjectSnapshot::FAILED)
-        ->and($this->runtime->deadline('rt-1'))->toBeNull();
-})->group('SBX-009');
+    $snapshot = $this->project->snapshots()->sole();
+    expect($snapshot->status)->toBe(ProjectSnapshot::FAILED)
+        ->and($this->runtime->deadline('rt-1'))->toBeNull()
+        // Its packed layers are the size of the app: one left behind filled a Main's disk (ADMIN-010).
+        ->and(collect($this->runtime->executed)->pluck('command')->all())->toContain(['rm', '-rf', "/tmp/onedrop-snapshot-{$snapshot->id}"]);
+})->group('SBX-009', 'ADMIN-010');
 
 test('a sandbox whose call never comes is found out by the safety checks', function () {
     config(['sandbox.provider' => 'runtime']);

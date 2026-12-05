@@ -4,7 +4,7 @@ description: 'Environment variables that control sandboxes, the agent, and publi
 noindex: true
 ---
 
-OneDrop is a Laravel application, so the usual Laravel settings (`APP_URL`, `DB_*`, `QUEUE_CONNECTION`, and so on) apply. Keep the queue's `retry_after` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`; 3700 seconds by default) longer than OneDrop's longest job, an hour, or long jobs such as task copies fail when a second worker takes them over.
+OneDrop is a Laravel application, so the usual Laravel settings (`APP_URL`, `DB_*`, `QUEUE_CONNECTION`, and so on) apply. Keep the queue's `retry_after` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`; 3700 seconds by default) longer than OneDrop's longest job, an hour, or a second worker takes a long job such as a task copy over while the first is still on it. A job whose worker stopped partway (a deploy, a restart) is taken up again and starts over by itself, up to 10 times; one that fails on an error isn't.
 
 Set `AGENT_QUEUE` (`agents` in `.env.example`, the server install and the one-container install) to run agent turns on a queue of their own, with its own worker: `php artisan queue:work --queue=agents`. Without it, a message waits behind every long job already queued, such as a project's pull request copies. Unset, agent turns share the default queue. On Laravel Cloud, create a managed queue named `agents` before setting it, since each managed queue works one queue name.
 

@@ -122,17 +122,43 @@ test('a Main stopped for sitting idle is woken before its copy is made, before a
         ->and($task->sandbox()->first()->status)->toBe(SandboxStatus::Running);
 })->group('TASK-003', 'SBX-007');
 
+test('a copy a deploy cut off starts over by itself, without a second step in the chat or the half-made copy', function () {
+    Queue::fake([DestroySandbox::class]);
+    config(['filesystems.disks.local.driver' => 's3', 'sandbox.snapshot_disk' => 'local']);
+    Storage::fake('local', ['serve' => true]);
+    Storage::disk('local')->buildTemporaryUploadUrlsUsing(fn (string $path) => ['url' => "https://bucket.test/{$path}?upload", 'headers' => []]);
+    $task = Task::factory()->for($this->project)->create(['status' => ProjectStatus::Working]);
+    $task->messages()->create(['role' => MessageRole::Activity, 'content' => 'Making a copy of the app for this task']);
+    // What the attempt the deploy stopped left: a copy started on the provider, and parts it sent up. The task's own
+    // saved layers aren't its.
+    $task->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating, 'external_id' => 'half-made']);
+    $folder = "project-snapshots/{$this->project->id}/tasks/{$task->id}";
+    Storage::disk('local')->put("{$folder}/copy-oldpart/0.0.tar.zst", 'files');
+    Storage::disk('local')->put("{$folder}/workspace-abc.tar.zst", 'layer');
+
+    $job = (new ForkTaskSandbox($task))->withFakeQueueInteractions();
+    $job->job->attempts = 2;
+    $job->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+    $job->assertNotFailed();
+    expect($task->sandbox()->first()->status)->toBe(SandboxStatus::Running)
+        ->and($task->sandbox()->first()->external_id)->not->toBe('half-made')
+        ->and($task->messages()->where('content', 'Making a copy of the app for this task')->count())->toBe(1)
+        ->and(Storage::disk('local')->allFiles($folder))->toBe(["{$folder}/workspace-abc.tar.zst"]);
+    Queue::assertPushed(DestroySandbox::class, fn (DestroySandbox $destroy) => $destroy->externalId === 'half-made');
+})->group('TASK-003', 'ADMIN-010');
+
 test('a copy the queue gave up on says why in the chat and on the bar, and Try again makes it again without the agent', function () {
     Queue::fake();
     config(['inertia.ssr.enabled' => false]);
     $task = Task::factory()->for($this->project)->create(['status' => ProjectStatus::Working, 'sync_status' => TaskSyncStatus::Forking]);
     $task->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating]);
 
-    // SQS handed it to a second worker after its visibility timeout (Laravel Cloud's managed queue).
+    // Cut off by a deploy every time it was handed out (ADMIN-010).
     (new ForkTaskSandbox($task, checkOutOnly: true))->failed(new MaxAttemptsExceededException('App\\Jobs\\ForkTaskSandbox has been attempted too many times.'));
 
     $error = $task->sandbox()->first()->error;
-    expect($error)->toContain('took longer than the job queue waits')->toContain('55 minutes')
+    expect($error)->toContain('interrupted too many times')
         ->and($task->fresh()->only('status', 'sync_status'))->toBe(['status' => ProjectStatus::Idle, 'sync_status' => null])
         ->and($task->messages()->where('role', MessageRole::Assistant)->value('content'))->toBe("I couldn't make this task's copy of the app: {$error}");
 

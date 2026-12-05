@@ -33,11 +33,12 @@ class SyncGitRemote implements ShouldQueue
     public function __construct(public Project $project, public GitSyncStatus $direction, public ?string $branch = null, public int $check = 0) {}
 
     /**
-     * Waiting for another sync of the project (WithoutOverlapping) makes a few attempts.
+     * Waiting for another sync of the project (WithoutOverlapping) makes a few attempts. Long enough for a sync a deploy
+     * cut off (ADMIN-010) to be handed out again and wait out the lock it left, which lasts its timeout.
      */
     public function retryUntil(): DateTimeInterface
     {
-        return now()->addMinutes(30);
+        return now()->addHours(2);
     }
 
     /**

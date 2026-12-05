@@ -2154,6 +2154,14 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Reports should carry the signed-in user's id only, never their name, email, cookies or request bodies.
 - Production browser errors should show readable stack traces: the hosted build uploads its source maps to Sentry and doesn't publish them.
 
+## ADMIN-010: Work carries on through a deploy
+
+- User should never see work fail because the app was deployed or a queue worker restarted while it ran (a task's copy, importing a repository, a backup, updating a sandbox, opening a pull request…): it starts again by itself once a worker picks it up, and finishes.
+- User should see nothing extra in the chat when work starts again: no second "Copying the app…" step, no second pull request or comment.
+- Work that fails on an error still fails at once and says why, as before; it isn't tried again because of this.
+- Work interrupted ten times in a row is given up on and says so.
+- A sandbox's disk shouldn't fill up with what stopped or failed work left behind (a snapshot's packed files, a copy's parts): it's removed when the work fails, and anything left over from hours ago is removed before new work starts.
+
 ## SKILL-001: Agent Skills in Tools
 
 - User should see an Agent Skills section under Tools listing the skills they can use in this project: their own, the ones others shared, and the project's own skills.

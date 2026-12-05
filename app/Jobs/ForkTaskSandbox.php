@@ -35,6 +35,7 @@ class ForkTaskSandbox implements ShouldQueue
      */
     public int $timeout = 3300;
 
+    /** One try that ends in an error; a deploy cutting it off doesn't count (ADMIN-010). */
     public int $tries = 1;
 
     /** A task deleted before its copy was made needs none. */
@@ -47,13 +48,20 @@ class ForkTaskSandbox implements ShouldQueue
         $task = $this->task;
         $task->update(['sync_status' => TaskSyncStatus::Forking, 'sync_error' => null]);
         $start = $task->isPullRequest() ? null : $task->startsFrom();
-        $task->messages()->create(['role' => MessageRole::Activity, 'content' => match ($start) {
-            null => "Copying the app and checking out #{$task->pull_request_number} ({$task->pull_request_branch}) for this task",
-            TaskStart::Branch => 'Copying the app and checking out '.($task->start_branch ?? "the repository's default branch").' for this task',
-            TaskStart::Task => 'Making a copy of "'.($task->startTask->title ?? 'another task').'" for this task',
-            TaskStart::Main => 'Making a copy of the app for this task',
-        }]);
-        UpdatePullRequestPreview::for($task);
+
+        // Handed out again after a deploy cut the last attempt off (ADMIN-010): it starts over, quietly, without what
+        // that attempt sent up. Its half-made copy is replaced when the copy is made (CreateSandbox).
+        if ($this->attempts() > 1) {
+            $copies->removeLeftoverParts($task);
+        } else {
+            $task->messages()->create(['role' => MessageRole::Activity, 'content' => match ($start) {
+                null => "Copying the app and checking out #{$task->pull_request_number} ({$task->pull_request_branch}) for this task",
+                TaskStart::Branch => 'Copying the app and checking out '.($task->start_branch ?? "the repository's default branch").' for this task',
+                TaskStart::Task => 'Making a copy of "'.($task->startTask->title ?? 'another task').'" for this task',
+                TaskStart::Main => 'Making a copy of the app for this task',
+            }]);
+            UpdatePullRequestPreview::for($task);
+        }
 
         try {
             // A pull request's task gets a copy of Main on the pull request's branch; any other task where it was told to.
@@ -114,10 +122,9 @@ class ForkTaskSandbox implements ShouldQueue
      */
     public function failed(?\Throwable $exception): void
     {
-        // Ran out of time (TimeoutExceededException is one too): the job's own timeout, or the queue handing it to another worker because it outlasted the
-        // queue's visibility timeout (SQS on Laravel Cloud).
+        // Cut off by a deploy or a restart every time it was handed out (ADMIN-010).
         $message = $exception instanceof MaxAttemptsExceededException
-            ? __('Making the copy took longer than the job queue waits for a job. Try again; if it keeps happening, the queue\'s visibility timeout (or retry_after) needs to be longer than :minutes minutes.', ['minutes' => intdiv($this->timeout, 60)])
+            ? __('Making the copy was interrupted too many times (the app was being updated). Try again.')
             : ($exception?->getMessage() ?: __('Something went wrong.'));
 
         $this->task->update(['sync_status' => null]);

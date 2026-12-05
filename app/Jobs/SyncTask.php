@@ -40,6 +40,13 @@ class SyncTask implements ShouldQueue
         $project = $task->project;
         $applying = $this->direction === TaskSyncStatus::Applying;
 
+        // Applied by an attempt a deploy cut off just after (ADMIN-010): nothing's left to do.
+        if ($applying && $this->attempts() > 1 && $task->stage === TaskStage::Done && $task->applied_at !== null) {
+            $task->update(['sync_status' => null]);
+
+            return;
+        }
+
         try {
             $conflicts = $applying ? $copies->apply($task) : $copies->updateFromMain($task);
         } catch (SandboxException $e) {

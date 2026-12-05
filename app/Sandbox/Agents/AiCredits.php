@@ -130,7 +130,9 @@ class AiCredits
         $new = $spent - $organization->ai_credits_charged;
 
         if ($new > 0.000001) {
-            $this->autumn->track($organization, round($new * 100, 4));
+            // Once per amount already charged, so a retry, or a job a deploy cut off between charging and noting it
+            // (ADMIN-010), never charges the same spending twice.
+            $this->autumn->track($organization, round($new * 100, 4), "ai-credits:{$organization->id}:".sprintf('%.6f', $organization->ai_credits_charged));
             $organization->forceFill(['ai_credits_charged' => $spent])->save();
         }
 

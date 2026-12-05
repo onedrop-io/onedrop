@@ -245,7 +245,15 @@ class ProjectSnapshots
             }
         } catch (SandboxException $e) {
             $snapshot->update(['status' => ProjectSnapshot::FAILED]);
-            $this->over($snapshot);
+
+            // What it packed is the size of the app: left in the sandbox, it filled a Main's disk.
+            try {
+                $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)]);
+            } catch (SandboxException) {
+                // The sandbox's next snapshot or copy sweeps it (sweep_work_folders).
+            } finally {
+                $this->over($snapshot);
+            }
 
             throw $e;
         }
