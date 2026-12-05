@@ -30,6 +30,20 @@ class ProjectSnapshots
     /** In the order they're restored: dependencies go into the workspace. */
     public const LAYERS = ['workspace', 'deps', 'home', 'storage'];
 
+    /** The reason a move's snapshot (SBX-005) is taken under. */
+    public const MOVE = 'update';
+
+    /**
+     * Whether snapshots taken for $reason run as root: a move's carries everything, a container's own data folder
+     * included (a compose stack's database, owned by its user), with the app's containers paused, and its restore keeps
+     * each file's owner. Others leave out what the sandbox user can't read, so a restore never hands it files it can't
+     * change.
+     */
+    public static function asRoot(?string $reason): bool
+    {
+        return $reason === self::MOVE;
+    }
+
     /** How long a signed upload or download link lasts. */
     protected const LINK_MINUTES = 30;
 
@@ -109,14 +123,17 @@ class ProjectSnapshots
     public function begin(Sandbox $sandbox, string $reason, ?ProjectSnapshot $basis = null): ?ProjectSnapshot
     {
         $transport = $this->transportFor($sandbox);
+        $root = self::asRoot($reason);
 
         if (! $this->isRunning($sandbox) || $transport === null || ! $this->hasScript($sandbox)) {
             return null;
         }
 
         // Held awake while it's packed, and while it uploads in the background, until check() says it's over (SBX-014).
-        return $sandbox->holding('snapshot', fn () => Cache::lock("project-snapshot:{$sandbox->project_id}", self::LOCK_SECONDS)->block(60, function () use ($sandbox, $transport, $reason, $basis) {
-            $pending = ProjectSnapshot::query()->where('external_id', $sandbox->external_id)->where('status', ProjectSnapshot::PENDING)->latest('id')->first();
+        return $sandbox->holding('snapshot', fn () => Cache::lock("project-snapshot:{$sandbox->project_id}", self::LOCK_SECONDS)->block(60, function () use ($sandbox, $transport, $reason, $basis, $root) {
+            // One already under way does, unless this one has to carry what only root can read and that one doesn't.
+            $pending = ProjectSnapshot::query()->where('external_id', $sandbox->external_id)->where('status', ProjectSnapshot::PENDING)
+                ->when($root, fn ($query) => $query->where('reason', self::MOVE))->latest('id')->first();
 
             if ($pending) {
                 return $pending;
@@ -129,7 +146,7 @@ class ProjectSnapshots
                 return $this->snapshot($project, $sandbox, $reason, $basis);
             }
 
-            $fingerprints = $this->fingerprints($sandbox);
+            $fingerprints = $this->fingerprints($sandbox, $root);
             $changed = array_values(array_filter(self::LAYERS, fn (string $layer) => ($basis?->layers[$layer]['fingerprint'] ?? null) !== $fingerprints[$layer]));
 
             if ($changed === [] && $basis !== null) {
@@ -181,11 +198,11 @@ class ProjectSnapshots
 
             try {
                 $directory = $this->workDirectory('snapshot', $snapshot);
-                $this->run($sandbox, [self::SCRIPT, 'begin', $directory], [], "Couldn't start the project's snapshot");
+                $this->run($sandbox, [self::SCRIPT, 'begin', $directory], [], "Couldn't start the project's snapshot", $root);
                 // The sandbox says when it's done (FinishSnapshot); a safety check finds out if it never does.
                 $env['ONEDROP_DONE_URL'] = self::callbackUrl('sandbox-events.snapshots.done', $snapshot);
                 $sandbox->hold(self::hold($snapshot), self::LINK_MINUTES * 60);
-                $this->provider->exec($sandbox->external_id, [self::SCRIPT, 'take', $directory, ...$changed], $env, detach: true);
+                $this->provider->exec($sandbox->external_id, [self::SCRIPT, 'take', $directory, ...$changed], $env, detach: true, root: $root);
                 FinishSnapshot::dispatch($snapshot, 1)->delay(now()->addMinutes(FinishSnapshot::CHECK_MINUTES));
             } catch (SandboxException $e) {
                 $snapshot->update(['status' => ProjectSnapshot::FAILED]);
@@ -248,7 +265,7 @@ class ProjectSnapshots
 
             // What it packed is the size of the app: left in the sandbox, it filled a Main's disk.
             try {
-                $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)]);
+                $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)], root: self::asRoot($snapshot->reason));
             } catch (SandboxException) {
                 // The sandbox's next snapshot or copy sweeps it (sweep_work_folders).
             } finally {
@@ -271,7 +288,7 @@ class ProjectSnapshots
         $snapshot->update(['status' => ProjectSnapshot::READY, 'layers' => $layers, 'size' => array_sum(array_column($layers, 'size'))]);
 
         try {
-            $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)]);
+            $this->provider->exec((string) $snapshot->external_id, ['rm', '-rf', $this->workDirectory('snapshot', $snapshot)], root: self::asRoot($snapshot->reason));
         } finally {
             $this->over($snapshot);
         }
@@ -321,6 +338,8 @@ class ProjectSnapshots
      */
     public function startRestore(Sandbox $sandbox, ProjectSnapshot $snapshot, ?string $doneUrl = null): bool
     {
+        // Taken as root, so unpacked as root, each file keeping its owner (a container's database its own user).
+        $root = self::asRoot($snapshot->reason);
         $layers = collect(self::LAYERS)->filter(fn (string $layer) => isset($snapshot->layers[$layer]));
         $kept = $layers->filter(fn (string $layer) => ComputerTransfers::parsePath($snapshot->layers[$layer]['path']) !== null);
         $links = $this->transport($sandbox->provider) === 'links';
@@ -353,8 +372,8 @@ class ProjectSnapshots
             }
 
             $directory = $this->workDirectory('restore', $snapshot);
-            $this->run($sandbox, [self::SCRIPT, 'begin', $directory], [], "Couldn't start restoring the project's snapshot");
-            $this->provider->exec($sandbox->external_id, [self::SCRIPT, 'unpack', $directory, ...$layers->values()->all()], $env, detach: true);
+            $this->run($sandbox, [self::SCRIPT, 'begin', $directory], [], "Couldn't start restoring the project's snapshot", $root);
+            $this->provider->exec($sandbox->external_id, [self::SCRIPT, 'unpack', $directory, ...$layers->values()->all()], $env, detach: true, root: $root);
 
             return false;
         }
@@ -373,10 +392,10 @@ class ProjectSnapshots
         }
 
         foreach ($layers as $layer) {
-            $this->run($sandbox, [self::SCRIPT, 'restore', $layer, "{$remote}/{$layer}.tar.{$snapshot->layers[$layer]['compression']}"], [], "Couldn't restore the project's {$layer}");
+            $this->run($sandbox, [self::SCRIPT, 'restore', $layer, "{$remote}/{$layer}.tar.{$snapshot->layers[$layer]['compression']}"], [], "Couldn't restore the project's {$layer}", $root);
         }
 
-        $this->provider->exec($sandbox->external_id, ['rm', '-rf', $remote]);
+        $this->provider->exec($sandbox->external_id, ['rm', '-rf', $remote], root: $root);
 
         return true;
     }
@@ -403,7 +422,7 @@ class ProjectSnapshots
             });
         }
 
-        $this->provider->exec((string) $sandbox->external_id, ['rm', '-rf', $directory]);
+        $this->provider->exec((string) $sandbox->external_id, ['rm', '-rf', $directory], root: self::asRoot($snapshot->reason));
 
         return true;
     }
@@ -485,7 +504,8 @@ class ProjectSnapshots
      */
     protected function snapshot(Project $project, Sandbox $sandbox, string $reason, ?ProjectSnapshot $previous): ProjectSnapshot
     {
-        $fingerprints = $this->fingerprints($sandbox);
+        $root = self::asRoot($reason);
+        $fingerprints = $this->fingerprints($sandbox, $root);
         $layers = [];
         $changed = [];
 
@@ -506,7 +526,7 @@ class ProjectSnapshots
         $remote = '/tmp/onedrop-snapshot-'.Str::lower(Str::random(8));
 
         try {
-            $packed = $this->run($sandbox, [self::SCRIPT, 'pack', ...$changed, $remote], [], "Couldn't pack the project's snapshot");
+            $packed = $this->run($sandbox, [self::SCRIPT, 'pack', ...$changed, $remote], [], "Couldn't pack the project's snapshot", $root);
 
             foreach (preg_split('/\R/', trim($packed)) ?: [] as $line) {
                 [$layer, $compression, $size] = explode(' ', $line) + [null, null, null];
@@ -523,7 +543,7 @@ class ProjectSnapshots
 
             $this->store($sandbox, $remote, array_intersect_key($layers, array_flip($changed)));
         } finally {
-            $this->provider->exec($sandbox->external_id, ['rm', '-rf', $remote]);
+            $this->provider->exec($sandbox->external_id, ['rm', '-rf', $remote], root: $root);
         }
 
         return $project->snapshots()->create([
@@ -568,9 +588,9 @@ class ProjectSnapshots
      *
      * @throws SandboxException
      */
-    protected function fingerprints(Sandbox $sandbox): array
+    protected function fingerprints(Sandbox $sandbox, bool $root = false): array
     {
-        $output = $this->run($sandbox, [self::SCRIPT, 'fingerprint'], [], "Couldn't read the project's files");
+        $output = $this->run($sandbox, [self::SCRIPT, 'fingerprint'], [], "Couldn't read the project's files", $root);
         $fingerprints = [];
 
         foreach (preg_split('/\R/', trim($output)) ?: [] as $line) {
@@ -607,9 +627,9 @@ class ProjectSnapshots
      *
      * @throws SandboxException
      */
-    protected function run(Sandbox $sandbox, array $command, array $env, string $failure): string
+    protected function run(Sandbox $sandbox, array $command, array $env, string $failure, bool $root = false): string
     {
-        $result = $this->provider->exec($sandbox->external_id, $command, $env);
+        $result = $this->provider->exec($sandbox->external_id, $command, $env, root: $root);
 
         if (! $result->successful()) {
             throw new SandboxException("{$failure}: ".(strtok(trim($result->errorOutput ?: $result->output), "\n") ?: 'unknown error'));

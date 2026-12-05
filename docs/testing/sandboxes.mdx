@@ -86,6 +86,7 @@ A sandbox is awake only while someone used it in the last half minute, an agent 
 
 - [ ] The project moves to a new sandbox; the preview shows **Updating sandbox…** meanwhile.
 - [ ] Kept: the app's files, uncommitted changes, `node_modules`, App Storage, the agent's conversation (the next message continues it), and anything installed in `/home/sandbox`.
+- [ ] A project whose compose stack keeps a database in its folder (`platform2`'s Mongo in `tmp/mongo`, owned by the container's user) comes back with its data and the same owners (`sudo ls -ln tmp/mongo`), and its start script doesn't seed it again.
 - [ ] A project whose agent is working is skipped, and updates before its next run.
 - [ ] SBX-005: on E2B or Runtime, run `php artisan sandbox:update` for several projects: the provider's dashboard shows exactly one new sandbox per project, and each project's old one is gone once it's done.
 

@@ -18,6 +18,10 @@
 # Layers: workspace (/workspace without dependency folders), deps (node_modules and vendor, keyed by the lockfiles),
 # home (/home/sandbox without caches) and storage (App Storage). Depends only on bash, coreutils, find, tar and curl,
 # so it also runs on sandboxes made from older images; zstd is used where the image has it, gzip otherwise.
+#
+# Run as root (a move's snapshot, SBX-005), it takes everything, a container's own data folder included, with the
+# app's containers paused as well as its processes, and its restore keeps each file's owner. Run as the sandbox user,
+# it leaves out what that user can't read.
 set -euo pipefail
 
 STORAGE="${APP_STORAGE_DIR:-/data/storage}"
@@ -26,10 +30,19 @@ DEPS='-name node_modules -o -path ./vendor'
 HOME_CACHES=(.cache .npm .bun/install/cache .composer/cache .local/share/pnpm/store .yarn/berry/cache)
 LOCKFILES=(package-lock.json pnpm-lock.yaml yarn.lock bun.lockb bun.lock composer.lock)
 
+as_root() {
+    [ "$(id -u)" = 0 ]
+}
+
+# The user the app runs as: this one, or as root the owner of /workspace.
+app_user() {
+    if as_root; then stat -c %U /workspace 2>/dev/null || echo sandbox; else id -un; fi
+}
+
 target() {
     case "$1" in
         workspace | deps) echo /workspace ;;
-        home) echo "$(getent passwd "$(id -un)" | cut -d: -f6)" ;;
+        home) echo "$(getent passwd "$(app_user)" | cut -d: -f6)" ;;
         storage) echo "$STORAGE" ;;
         *) echo "Unknown layer: $1" >&2; exit 2 ;;
     esac
@@ -101,10 +114,13 @@ pack_layer() {
 # tar exits 1 when a file changed while it was read (a log being written); the archive is still good. Files the
 # sandbox user can't read (a container's own data folder) are left out, as readable_find leaves them out.
 tar_layer() {
-    tar -c --ignore-failed-read --warning=no-file-changed --warning=no-file-removed --warning=no-failed-read "$@" || [ $? -eq 1 ]
+    local owners=()
+    as_root && owners=(--numeric-owner)
+    tar -c "${owners[@]}" --ignore-failed-read --warning=no-file-changed --warning=no-file-removed --warning=no-failed-read "$@" || [ $? -eq 1 ]
 }
 
 FROZEN=()
+PAUSED=()
 WATCHDOG=
 
 # This process and every one above it.
@@ -119,20 +135,31 @@ ancestors() {
 # Stop the sandbox user's processes (the app, its database) so their files are at rest; a watchdog thaws them if this
 # never gets to (killed mid-copy).
 freeze() {
-    local pid keep
+    local pid keep container
+    # As root, the app's containers too, before its processes (dockerd may be one of them): a database in one keeps
+    # writing its files as its own user, which only Docker can stop.
+    if as_root && command -v docker >/dev/null 2>&1; then
+        while read -r container; do
+            [ -n "$container" ] && timeout 20 docker pause "$container" >/dev/null 2>&1 && PAUSED+=("$container")
+        done < <(timeout 20 docker ps -q 2>/dev/null || true)
+    fi
     # Never this script or whatever started it (in the background, the provider's process runner may be several up).
     keep=" $(ancestors) $BASHPID "
-    for pid in $(pgrep -u "$(id -u)"); do
+    for pid in $(pgrep -u "$(id -u "$(app_user)")"); do
         [[ "$keep" == *" $pid "* ]] || { kill -STOP "$pid" 2>/dev/null && FROZEN+=("$pid"); } || true
     done
-    (sleep 120; kill -CONT "${FROZEN[@]}" 2>/dev/null) </dev/null >/dev/null 2>&1 &
+    (sleep 120; kill -CONT "${FROZEN[@]}" 2>/dev/null; for container in "${PAUSED[@]}"; do timeout 20 docker unpause "$container"; done) </dev/null >/dev/null 2>&1 &
     WATCHDOG=$!
 }
 
 thaw() {
+    local container
+    # Processes first: dockerd may be one of them, and it unpauses the containers.
     [ "${#FROZEN[@]}" -gt 0 ] && kill -CONT "${FROZEN[@]}" 2>/dev/null || true
+    for container in "${PAUSED[@]}"; do timeout 20 docker unpause "$container" >/dev/null 2>&1 || true; done
     [ -n "$WATCHDOG" ] && kill "$WATCHDOG" 2>/dev/null || true
     FROZEN=()
+    PAUSED=()
 }
 
 # A layer's setting for background work, e.g. ONEDROP_SNAPSHOT_URL_WORKSPACE.
@@ -234,7 +261,9 @@ case "${1:-}" in
             kind="${source##*.}"
         fi
         if [ "$kind" = zst ]; then decompress=(zstd -q -d); else decompress=(gzip -d); fi
-        "${fetch[@]}" | "${decompress[@]}" | tar -x -C "$dir" --no-same-owner
+        owners=(--no-same-owner)
+        as_root && owners=(--same-owner --numeric-owner)
+        "${fetch[@]}" | "${decompress[@]}" | tar -x -C "$dir" "${owners[@]}"
         [ "$source" = url ] || rm -f "$source"
         ;;
     compression)

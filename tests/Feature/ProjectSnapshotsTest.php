@@ -46,7 +46,7 @@ function snapshotProvider(): FakeSandboxProvider
 
         public function exec(string $id, array $command, array $env = [], bool $detach = false, bool $root = false): ExecResult
         {
-            $this->executed[] = ['id' => $id, 'command' => $command, 'env' => $env, 'detach' => $detach];
+            $this->executed[] = ['id' => $id, 'command' => $command, 'env' => $env, 'detach' => $detach, 'root' => $root];
             $tool = SandboxTools::PATH.'/snapshot';
 
             return match (true) {
@@ -227,6 +227,22 @@ test('an update moves the project to a new sandbox through a snapshot, and delet
         ->and($this->project->fresh()->agent_session_id)->toBe('ses_1')
         ->and(collect($this->provider->executed)->where('id', $new)->pluck('command')->all())->toContain(['/opt/onedrop/restart']);
 })->group('SBX-009');
+
+test('a move\'s snapshot is taken and restored as root, so a container\'s own database comes along; others are not', function () {
+    $tool = SandboxTools::PATH.'/snapshot';
+    $snapshotRuns = fn () => collect($this->provider->executed)->filter(fn ($run) => ($run['command'][0] ?? null) === $tool && in_array($run['command'][1] ?? null, ['fingerprint', 'pack', 'restore', 'take', 'unpack', 'begin'], true));
+
+    app(ProjectSnapshots::class)->take($this->project, 'turn');
+    expect($snapshotRuns()->pluck('root')->unique()->all())->toBe([false]);
+
+    $this->provider->executed = [];
+    $this->provider->fingerprints['workspace'] = 'w2';
+    $this->provider->outdated = ['old-ctr'];
+    app(SandboxUpdater::class)->recreate($this->project, keepFiles: true);
+
+    expect($snapshotRuns()->pluck('command.1')->unique()->values()->all())->toContain('fingerprint', 'pack', 'restore')
+        ->and($snapshotRuns()->pluck('root')->unique()->all())->toBe([true]);
+})->group('SBX-009', 'SBX-005');
 
 test('an update whose snapshot can\'t be restored goes back to the old sandbox', function () {
     $this->provider->created['old-ctr'] = new SandboxSpec('old');

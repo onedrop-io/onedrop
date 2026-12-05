@@ -575,7 +575,7 @@ class SandboxMover
         }
 
         try {
-            $snapshot = $this->snapshots->begin($sandbox, 'update');
+            $snapshot = $this->snapshots->begin($sandbox, ProjectSnapshots::MOVE);
         } catch (TemporarySandboxException $e) {
             throw $e;
         } catch (SandboxException $e) {
