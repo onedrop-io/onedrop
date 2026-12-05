@@ -479,20 +479,24 @@
     "build-it-from-your-phone": {
         "styles": [
             "light playful hip hop",
+            "boom bap drums",
             "sunny bouncy beat",
             "plucky synth riff",
             "finger snaps",
-            "friendly clean male rap vocal on the verses",
-            "on-the-go feel-good",
+            "friendly clean male rapper on the verses and hook, rhythmic spoken rap flow, not sung",
+            "feel-good",
             "94 bpm",
-            "a sweet female singer for the opening call and the closing tag"
+            "a sweet female singer only for the opening call and the closing tag"
         ],
         "avoid": [
             "explicit lyrics",
             "aggressive",
             "dark",
             "heavy bass",
-            "autotune"
+            "autotune",
+            "sung verses",
+            "melodic singing on the verses",
+            "pop ballad"
         ],
         "sections": [
             {
@@ -508,7 +512,11 @@
             {
                 "name": "Verse 1",
                 "ms": 14000,
-                "styles": ["rap vocal", "relaxed flow"],
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "relaxed flow"
+                ],
                 "lines": [
                     "Out on the field when the idea hits,",
                     "no laptop around? Your phone is it.",
@@ -519,7 +527,11 @@
             {
                 "name": "Verse 2",
                 "ms": 14000,
-                "styles": ["rap vocal", "a little more energy"],
+                "styles": [
+                    "rapped, not sung",
+                    "rhythmic spoken rap flow",
+                    "a little more energy"
+                ],
                 "lines": [
                     "It thinks, it builds, it tests what it made,",
                     "right there in the chat while you sit in the shade.",
@@ -530,7 +542,11 @@
             {
                 "name": "Hook",
                 "ms": 13000,
-                "styles": ["catchy rap hook", "snaps up front"],
+                "styles": [
+                    "rapped hook, not sung",
+                    "catchy rap hook",
+                    "snaps up front"
+                ],
                 "lines": [
                     "Tap publish, get a link, send it to the team,",
                     "everybody's in, it's as easy as it seems.",
