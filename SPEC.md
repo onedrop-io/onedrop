@@ -733,6 +733,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see a OneDrop banner with the project's name and a few shell tips when a Shell tab (or SSH session) starts, once per terminal.
 - A Shell should start (or, after a reload, reattach to its session) the first time its tab is on screen, so on a phone the banner fits the screen and isn't cut off at the top.
 - User should have modern command-line tools in the Shell tab: `bat` (view files with highlighting), `rg` (search), `fd` (find files), `z` (jump to directories), `jq` (JSON), `btop` (processes), `lazygit` (git), `micro` (editor, also used for commit messages), `vim` and `ncdu` (what's using disk space).
+- User should be able to click a link printed in a Shell, even one long enough to wrap onto several rows (e.g. Claude Code's sign-in URL): hovering any of its rows underlines the whole link, and clicking opens the whole address.
 - User should see file listings (`ls`, `ll`, `la`, `tree`) with folders first, colours, a git column and relative times; `ls` with GNU-only flags (e.g. `-ltr`) should still work.
 - User should see a clear notice when the console or shell isn't available (e.g. sandbox not running, or an older sandbox without a shell).
 
