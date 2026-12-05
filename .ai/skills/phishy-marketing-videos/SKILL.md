@@ -62,6 +62,7 @@ A generated track is a draft until a machine check passes. A take that sounds pl
     - measures how sung the verses are: the share of voiced moments whose pitch holds within half a semitone for 150 ms. Rap is low (about 0.03–0.19), singing is high (0.25 and up).
 
     Run it on the tracks the owner already likes first, and set the bar just above them.
+
 - **Take until it passes.** Make up to five takes. Keep the first that passes every check, and copy each take aside before making the next. If none pass, keep the published track, or the take closest to passing when it beats what's published. Say which, and why.
 - **Credits run out.** Check the account's quota before a batch. When it's empty, the API answers 401 or "quota exceeded". Stop and tell the owner rather than retrying.
 
