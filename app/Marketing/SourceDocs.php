@@ -100,11 +100,10 @@ class SourceDocs
      */
     public function pages(): array
     {
-        return collect(File::allFiles($this->root))
+        return array_values(collect(File::allFiles($this->root))
             ->filter(fn (SplFileInfo $file): bool => $file->getExtension() === 'mdx'
                 && ! Str::startsWith($file->getRelativePathname(), self::PRIVATE_PAGES))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

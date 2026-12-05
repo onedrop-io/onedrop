@@ -116,7 +116,7 @@ class McpServerController extends Controller
         $user = $request->user();
         $organization = $user->currentOrganization();
         $url = trim($validated['url']);
-        $headers = collect($validated['headers'] ?? [])->mapWithKeys(fn (array $header) => [$header['name'] => $header['value']])->all();
+        $headers = collect(is_array($validated['headers'] ?? null) ? $validated['headers'] : [])->mapWithKeys(fn (array $header) => [$header['name'] => $header['value']])->all();
 
         if (! str_starts_with($url, 'https://') && ! config('sandbox.ollama_private_servers')) {
             throw ValidationException::withMessages(['url' => __('Use an https:// address.')]);

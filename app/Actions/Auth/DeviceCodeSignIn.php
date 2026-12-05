@@ -73,9 +73,9 @@ class DeviceCodeSignIn
      */
     public function exchange(string $deviceCode): NewAccessToken|string
     {
-        $data = Cache::get($this->deviceKey($deviceCode));
+        $data = $this->grant(Cache::get($this->deviceKey($deviceCode)));
 
-        if (! is_array($data)) {
+        if ($data === null) {
             return 'expired';
         }
 
@@ -90,7 +90,7 @@ class DeviceCodeSignIn
         }
 
         Cache::forget($this->deviceKey($deviceCode));
-        $user = User::find($data['user_id']);
+        $user = User::query()->whereKey($data['user_id'])->first();
 
         return $user ? $user->createToken($data['name'], [DesktopSignIn::ABILITY]) : 'expired';
     }
@@ -111,9 +111,28 @@ class DeviceCodeSignIn
     protected function grantFor(string $userCode): ?array
     {
         $deviceCode = Cache::get($this->userKey(self::normalise($userCode)));
-        $data = is_string($deviceCode) ? Cache::get($this->deviceKey($deviceCode)) : null;
+        $data = is_string($deviceCode) ? $this->grant(Cache::get($this->deviceKey($deviceCode))) : null;
 
-        return is_array($data) ? [$deviceCode, $data] : null;
+        return $data ? [$deviceCode, $data] : null;
+    }
+
+    /**
+     * A grant as it was cached, or null when there's none (or it isn't one).
+     *
+     * @return array{user_code: string, name: string, user_id: ?int, denied: bool}|null
+     */
+    protected function grant(mixed $data): ?array
+    {
+        if (! is_array($data) || ! is_string($data['user_code'] ?? null) || ! is_string($data['name'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'user_code' => $data['user_code'],
+            'name' => $data['name'],
+            'user_id' => is_int($data['user_id'] ?? null) ? $data['user_id'] : null,
+            'denied' => ($data['denied'] ?? false) === true,
+        ];
     }
 
     protected function userCode(): string

@@ -423,7 +423,7 @@ class Gateway
     /**
      * The user id in a valid hand-off token for this address, or null.
      *
-     * @param  array{kind: string, sandbox_id: int}  $target
+     * @param  array{kind: string, sandbox_id: int, task_id?: int}  $target
      */
     public function userFromToken(string $token, array $target): ?int
     {
@@ -464,7 +464,7 @@ class Gateway
     /**
      * The cookie value that lets a user through to this address.
      *
-     * @param  array{kind: string, sandbox_id: int}  $target
+     * @param  array{kind: string, sandbox_id: int, task_id?: int}  $target
      */
     public function pass(int $userId, array $target, bool $workspace = false): string
     {
@@ -492,7 +492,7 @@ class Gateway
     /**
      * The user id in a valid (already decrypted) pass cookie for this address, or null.
      *
-     * @param  array{kind: string, sandbox_id: int}  $target
+     * @param  array{kind: string, sandbox_id: int, task_id?: int}  $target
      */
     public function userFromPass(?string $pass, array $target): ?int
     {
@@ -504,11 +504,11 @@ class Gateway
     /**
      * Whether a token or pass is unexpired and belongs to this address.
      *
-     * @param  array{kind: string, sandbox_id: int}  $target
+     * @param  array{kind: string, sandbox_id: int, task_id?: int}  $target
      */
     protected function matches(mixed $data, array $target): bool
     {
-        if (is_array($data) && ($target['kind'] ?? null) === self::WORKTREE) {
+        if (is_array($data) && $target['kind'] === self::WORKTREE) {
             // A worktree's pass is for its task, whichever copy serves it (WT-002).
             return isset($data['user'], $data['task'], $data['kind'], $data['expires'])
                 && $data['kind'] === self::WORKTREE

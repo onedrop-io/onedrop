@@ -322,7 +322,7 @@ class Worktrees
             return false;
         }
 
-        RestartWorktreeApp::dispatch($copy, array_values($changed));
+        RestartWorktreeApp::dispatch($copy, $changed);
 
         return true;
     }

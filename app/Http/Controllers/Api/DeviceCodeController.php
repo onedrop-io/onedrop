@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\NewAccessToken;
 
 /**
  * `onedrop login --device` (WT-001): a code to enter in any browser, then a token once it's allowed.
@@ -29,11 +30,14 @@ class DeviceCodeController extends Controller
         $validated = $request->validate(['device_code' => ['required', 'string', 'max:200']]);
         $result = $signIn->exchange($validated['device_code']);
 
+        if ($result instanceof NewAccessToken) {
+            return response()->json(['token' => $result->plainTextToken])->header('Cache-Control', 'no-store');
+        }
+
         return match ($result) {
             'pending' => response()->json(['error' => 'authorization_pending'], 428),
             'denied' => response()->json(['error' => 'access_denied'], 403),
-            'expired' => response()->json(['error' => 'expired_token'], 410),
-            default => response()->json(['token' => $result->plainTextToken])->header('Cache-Control', 'no-store'),
+            default => response()->json(['error' => 'expired_token'], 410),
         };
     }
 }

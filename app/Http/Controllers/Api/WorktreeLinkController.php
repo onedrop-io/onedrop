@@ -89,7 +89,7 @@ class WorktreeLinkController extends Controller
             'main_checkout' => ['boolean'],
         ]);
 
-        $organization = Organization::find($validated['organization_id']);
+        $organization = Organization::query()->whereKey($validated['organization_id'])->first();
         abort_unless($organization && $user->belongsToOrganization($organization->id), 403, __('You\'re not in that organization.'));
 
         $onComputer = $validated['runs_on'] === 'computer';

@@ -115,7 +115,7 @@ class SandboxGatewayController extends Controller
         // A worktree's task (WT-002): its pass is for the task, whichever copy serves it, or none yet.
         if ($target && $target['kind'] === Gateway::WORKTREE) {
             $userId = $gateway->userFromToken((string) $request->query('token'), $target);
-            $task = Task::find($target['task_id']);
+            $task = isset($target['task_id']) ? Task::query()->whereKey($target['task_id'])->first() : null;
 
             if (! $userId || ! $task) {
                 return $this->loginRequired($target, 'expired', $task?->project);
@@ -348,7 +348,7 @@ class SandboxGatewayController extends Controller
     }
 
     /**
-     * @param  array{kind: string, sandbox_id: int}|null  $target
+     * @param  array{kind: string, sandbox_id: int, task_id?: int}|null  $target
      */
     protected function loginRequired(?array $target, string $reason, ?Project $project = null): Response
     {
@@ -357,7 +357,7 @@ class SandboxGatewayController extends Controller
         return response()->view('gateway.login-required', [
             'reason' => $reason,
             'openUrl' => $project && $target
-                ? self::appUrl(route('projects.gateway.open', [$project, $target['kind'], ...($target['kind'] === Gateway::WORKTREE ? ['task' => $target['task_id']] : [])], false))
+                ? self::appUrl(route('projects.gateway.open', [$project, $target['kind'], ...($target['kind'] === Gateway::WORKTREE ? ['task' => $target['task_id'] ?? null] : [])], false))
                 : self::appUrl(route('login', absolute: false)),
         ], 401)->header('X-OneDrop-Gateway', "login-required; reason={$reason}");
     }

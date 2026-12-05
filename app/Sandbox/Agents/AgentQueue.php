@@ -303,9 +303,11 @@ class AgentQueue
             return $reason;
         }
 
-        return $conversation->ownerProject()->local_only
-            ? __('This project is kept on its computer only, so OneDrop\'s agent doesn\'t run on it.')
-            : null;
+        if (! $conversation->ownerProject()->local_only) {
+            return null;
+        }
+
+        return __('This project is kept on its computer only, so OneDrop\'s agent doesn\'t run on it.');
     }
 
     /**

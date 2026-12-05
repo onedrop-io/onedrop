@@ -102,7 +102,7 @@ class McpRegistry
      */
     protected function row(array $server, array $official): ?array
     {
-        $remote = collect($server['remotes'] ?? [])->first(fn ($remote) => is_array($remote)
+        $remote = collect(is_array($server['remotes'] ?? null) ? $server['remotes'] : [])->first(fn ($remote) => is_array($remote)
             && ($remote['type'] ?? null) === 'streamable-http'
             && is_string($remote['url'] ?? null)
             && str_starts_with($remote['url'], 'https://')
@@ -112,7 +112,7 @@ class McpRegistry
             return null;
         }
 
-        $headers = collect($remote['headers'] ?? [])
+        $headers = collect(is_array($remote['headers'] ?? null) ? $remote['headers'] : [])
             ->filter(fn ($header) => is_array($header) && is_string($header['name'] ?? null) && preg_match('/^[A-Za-z0-9-]+$/', $header['name']))
             ->map(fn (array $header) => [
                 'name' => $header['name'],
@@ -125,7 +125,7 @@ class McpRegistry
             ->values()
             ->all();
 
-        $icon = collect($server['icons'] ?? [])->first(fn ($icon) => is_array($icon) && is_string($icon['src'] ?? null) && str_starts_with($icon['src'], 'https://'));
+        $icon = collect(is_array($server['icons'] ?? null) ? $server['icons'] : [])->first(fn ($icon) => is_array($icon) && is_string($icon['src'] ?? null) && str_starts_with($icon['src'], 'https://'));
         $website = is_string($server['websiteUrl'] ?? null) && str_starts_with($server['websiteUrl'], 'https://') ? $server['websiteUrl'] : null;
         $title = is_string($server['title'] ?? null) && trim($server['title']) !== '' ? $server['title'] : Str::afterLast($server['name'], '/');
 

@@ -416,7 +416,7 @@ class ProjectSnapshots
         $used = ProjectSnapshot::query()->whereKeyNot($snapshot->id)->where('project_id', $snapshot->project_id)->get()
             ->flatMap(fn (ProjectSnapshot $other) => collect($other->layers)->pluck('path'));
 
-        $this->deleteLayers(collect($snapshot->layers)->pluck('path')->diff($used)->values()->all());
+        $this->deleteLayers(array_values(collect($snapshot->layers)->pluck('path')->diff($used)->filter(fn (mixed $path) => is_string($path))->all()));
         $snapshot->delete();
     }
 
@@ -446,7 +446,7 @@ class ProjectSnapshots
         $used = $kept->flatMap(fn (ProjectSnapshot $snapshot) => collect($snapshot->layers)->pluck('path'))->unique();
         $unused = $dropped->flatMap(fn (ProjectSnapshot $snapshot) => collect($snapshot->layers)->pluck('path'))->unique()->diff($used);
 
-        $this->deleteLayers($unused->values()->all());
+        $this->deleteLayers(array_values($unused->filter(fn (mixed $path) => is_string($path))->all()));
         ProjectSnapshot::query()->whereKey($dropped->pluck('id'))->delete();
 
         return $dropped->count();

@@ -41,11 +41,10 @@ class Media
      */
     public function translations(string $slug): array
     {
-        return collect(array_keys($this->published()))
+        return array_values(collect(array_keys($this->published()))
             ->map(fn (string $name) => preg_match('/^'.preg_quote($slug, '/').'-([a-z]{2})$/', $name, $match) ? $match[1] : null)
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

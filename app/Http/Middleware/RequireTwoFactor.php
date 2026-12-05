@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Models\Impersonation;
 use App\Models\User;
 use Closure;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -106,7 +105,7 @@ class RequireTwoFactor
      */
     protected function waitingForEmailVerification(User $user): bool
     {
-        return $user instanceof MustVerifyEmail && ! $user->hasVerifiedEmail();
+        return ! $user->hasVerifiedEmail();
     }
 
     /**

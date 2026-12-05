@@ -17,7 +17,6 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -95,14 +94,18 @@ class GitHubAppController extends Controller
      */
     public static function importableFor(User $user, GitHubApp $github): array
     {
-        return $user->githubInstallations()->get()
+        return array_values($user->githubInstallations()->get()
             ->flatMap(fn (GitHubInstallation $installation) => $github->repositories($user, $installation->installation_id))
             ->reject(fn (array $repository) => $repository['empty'])
             ->unique('full_name')
             ->sortByDesc('pushed_at')
-            ->map(fn (array $repository) => Arr::only($repository, ['full_name', 'private', 'html_url', 'pushed_at']))
-            ->values()
-            ->all();
+            ->map(fn (array $repository) => [
+                'full_name' => $repository['full_name'],
+                'private' => $repository['private'],
+                'html_url' => $repository['html_url'],
+                'pushed_at' => $repository['pushed_at'],
+            ])
+            ->all());
     }
 
     /**
