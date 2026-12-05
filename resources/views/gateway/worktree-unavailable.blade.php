@@ -13,13 +13,33 @@
         main { max-width: 26rem; padding: 2rem; text-align: center; line-height: 1.5; }
         h1 { font-size: 1.1rem; margin: 0 0 .5rem; }
         p { margin: 0 0 1rem; opacity: .75; font-size: .9rem; }
+        ol { list-style: none; margin: 0 auto 1rem; padding: 0; display: inline-block; text-align: left; font-size: .9rem; }
+        li { margin: .25rem 0; opacity: .5; }
+        li::before { content: '○'; display: inline-block; width: 1.4em; }
+        li.done { opacity: .75; }
+        li.done::before { content: '✓'; }
+        li.current { opacity: 1; font-weight: 600; }
+        li.current::before { content: '●'; animation: pulse 1.2s ease-in-out infinite; }
+        @keyframes pulse { 50% { opacity: .3; } }
     </style>
 </head>
 <body>
 <main>
     @if ($reason === 'starting')
         <h1>Starting…</h1>
-        <p>OneDrop is starting this worktree's copy of the app and bringing in its latest changes. This page reloads by itself when it's ready.</p>
+        @if (count($steps ?? []) > 1)
+            <p>OneDrop is making this worktree's own copy of the app{{ ($minutes ?? 0) > 0 ? ' ('.$minutes.' min so far)' : '' }}. A large app takes a few minutes.</p>
+        @else
+            <p>OneDrop is starting this worktree's copy of the app and bringing in its latest changes.</p>
+        @endif
+        @if (count($steps ?? []) > 0)
+            <ol>
+                @foreach ($steps as $step)
+                    <li class="{{ $step['state'] }}">{{ $step['label'] }}</li>
+                @endforeach
+            </ol>
+        @endif
+        <p>This page reloads by itself when it's ready.</p>
     @elseif ($reason === 'waiting')
         <h1>Waiting for a free copy</h1>
         <p>The project already runs as many copies of the app as it may. This worktree gets one as soon as another frees up; this page reloads by itself.</p>

@@ -47,6 +47,19 @@ Needs: the `onedrop` command built from `desktop/` (see [Worktrees and the onedr
 - [ ] The extra worktree says **waiting** in `onedrop status` and its page, and gets a copy once another is removed.
 - [ ] The main checkout isn't a task, unless linked with `--main`.
 
+## A new worktree opens in seconds (WT-011)
+
+1. On a project with a large stack (`platform2`), open a new worktree's address while the project has no spare yet (just linked), and watch the page.
+2. Wait for the spare that the first worktree started (as long as the first copy took), then make another worktree and open its address.
+3. Lower the project's task-copy limit to the number of worktrees with copies.
+
+- [ ] While the first copy is made, the page lists the steps, ticks them off (with the services counted, "3 of 7"), and says how many minutes so far; it never shows the app half copied.
+- [ ] The next worktree's address shows the app within seconds, after only "Bringing in this worktree's changes", with the worktree's code.
+- [ ] Taking the spare starts the next one (a new sandbox in the admin page), which then sleeps.
+- [ ] The spare never shows on the board, in the sidebar or in `onedrop status`, and doesn't count toward the limit.
+- [ ] At the limit, the spare is removed.
+- [ ] A project nobody uses keeps its spare asleep; nothing remakes it until a worktree is added, opened or removed.
+
 ## Changes reach the copy (WT-003)
 
 1. With a worktree's address open, change a page's text and save.

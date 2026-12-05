@@ -9,6 +9,7 @@ use App\Enums\TaskSyncStatus;
 use App\Models\Task;
 use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\SandboxException;
+use App\Sandbox\SpareCopies;
 use App\Sandbox\TaskCopies;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -89,6 +90,8 @@ class ForkTaskSandbox implements ShouldQueue
         }
 
         $task->update(['sync_status' => null]);
+        // One more copy running: the project's spare (WT-011) goes if that reached the limit.
+        app(SpareCopies::class)->fill($task->project);
 
         if ($task->isPullRequest()) {
             $task->messages()->create(['role' => MessageRole::Activity, 'content' => "Checked out #{$task->pull_request_number} at ".substr((string) $task->pull_request_head_sha, 0, 7)]);

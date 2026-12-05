@@ -3,10 +3,12 @@
 use App\Actions\Auth\DeviceCodeSignIn;
 use App\Enums\SandboxStatus;
 use App\Enums\TaskStart;
+use App\Enums\TaskSyncStatus;
 use App\Jobs\CreateSandbox;
 use App\Jobs\FlushWorktree;
 use App\Jobs\ForkTaskSandbox;
 use App\Jobs\ImportRepository;
+use App\Jobs\MakeSpareCopy;
 use App\Jobs\MoveSandbox;
 use App\Jobs\RestartWorktreeApp;
 use App\Jobs\RunAgentTask;
@@ -17,12 +19,16 @@ use App\Models\Project;
 use App\Models\Sandbox;
 use App\Models\Task;
 use App\Models\User;
+use App\Sandbox\CopySteps;
 use App\Sandbox\DesktopTunnel;
 use App\Sandbox\Gateway;
 use App\Sandbox\ProjectBackups;
 use App\Sandbox\Providers\FakeSandboxProvider;
 use App\Sandbox\RepositoryImport;
+use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
+use App\Sandbox\SpareCopies;
+use App\Sandbox\TaskCopies;
 use App\Sandbox\Worktrees;
 use Database\Seeders\Scenarios\Scenario;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -36,6 +42,8 @@ beforeEach(function () {
     config(['sandbox.task_copies' => true, 'sandbox.gateway_domain' => 'onedrop.example.com']);
     Http::preventStrayRequests();
     Sleep::fake();
+    // A project with worktrees makes a spare copy of Main (WT-011); the tests about it check it's asked for.
+    Queue::fake([MakeSpareCopy::class]);
     $this->provider = new FakeSandboxProvider;
     app()->instance(SandboxProvider::class, $this->provider);
 
@@ -79,6 +87,19 @@ function worktreeTask(Project $project, array $attributes = [], ?array $copy = [
     }
 
     return $task;
+}
+
+/**
+ * The project's spare, made and asleep.
+ */
+function readySpare(Project $project, array $copy = []): Task
+{
+    $spare = (new Task(['title' => 'Spare copy of Main', 'base_commit' => 'abc123', 'branch' => 'task-spare']))->forceFill(['spare' => true]);
+    $spare->project()->associate($project->fresh())->save();
+    $spare->sandbox()->create(['provider' => 'fake', 'external_id' => 'spare-1', 'status' => SandboxStatus::Running, 'preview_url' => 'http://127.0.0.1:42000'])
+        ->forceFill($copy)->save();
+
+    return $spare;
 }
 
 describe('linking a repository', function () {
@@ -442,7 +463,7 @@ describe('a worktree\'s address', function () {
 
         // Running and sent: passed on to the copy's preview; the pass made before the copy still works.
         $task->sandbox()->update(['status' => SandboxStatus::Running, 'external_id' => 'copy-1', 'preview_url' => 'http://127.0.0.1:41000', 'used_at' => now()]);
-        $task->update(['worktree_flush_until' => null]);
+        $task->update(['worktree_flush_until' => null, 'sync_status' => null]);
         ($this->authorize)($host, $pass)->assertOk()->assertHeader('X-OneDrop-Upstream', '127.0.0.1:41000');
     })->group('WT-002');
 
@@ -532,6 +553,162 @@ describe('what OneDrop leaves to the computer', function () {
             ->where('tasks.0.worktree.folder', 'fix-shares')
             ->where('tasks.0.worktree.computer', 'Ada’s MacBook'));
     })->group('WT-009');
+});
+
+describe('a spare copy of Main', function () {
+    beforeEach(function () {
+        Queue::fake();
+        // Computers have a relay, so the computer is asked for the worktree's files.
+        config(['sandbox.gateway_secret' => 'secret']);
+        $this->spares = app(SpareCopies::class);
+        $this->gateway = app(Gateway::class);
+    });
+
+    test('a project with worktrees gets one, which no task list, page or limit counts', function () {
+        cli('PUT', route('api.projects.worktrees.update', [$this->project, 'wt-1']), ['path' => '/Users/ada/platform/.worktrees/one', 'branch' => 'fix-reports'])->assertCreated();
+
+        $spare = $this->spares->spare($this->project);
+        expect($spare)->not->toBeNull()
+            ->and($spare->sandbox()->first()->status)->toBe(SandboxStatus::Creating)
+            ->and($this->project->tasks()->count())->toBe(1)
+            ->and(Task::find($spare->id))->toBeNull();
+        Queue::assertPushed(MakeSpareCopy::class, fn ($job) => $job->spare->is($spare));
+
+        // Another worktree: still one.
+        cli('PUT', route('api.projects.worktrees.update', [$this->project, 'wt-2']), ['path' => '/Users/ada/platform/.worktrees/two', 'branch' => 'spike'])->assertCreated();
+        Queue::assertPushed(MakeSpareCopy::class, 1);
+
+        $this->project->organization->update(['max_task_copies' => 1]);
+        expect($this->project->taskCopyLimitReached())->toBeFalse();
+
+        $this->actingAs($this->owner)->get(route('projects.board', $this->project))->assertInertia(fn ($page) => $page->has('tasks', 2));
+        cli('GET', route('api.projects.worktrees.index', $this->project))->assertOk()->assertJsonCount(2, 'worktrees');
+    })->group('WT-011');
+
+    test('only a project that has worktrees, a running Main and room for a copy gets one', function () {
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project))->toBeNull();
+
+        worktreeTask($this->project, copy: null);
+        $this->main->update(['status' => SandboxStatus::Failed]);
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project))->toBeNull();
+
+        $this->main->update(['status' => SandboxStatus::Running]);
+        $this->project->update(['local_only' => true]);
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project))->toBeNull();
+
+        $this->project->update(['local_only' => false]);
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project))->not->toBeNull();
+    })->group('WT-011');
+
+    test('a new worktree takes a ready one at once, and the next one starts', function () {
+        $task = worktreeTask($this->project, copy: null);
+        $spare = readySpare($this->project);
+        $copy = $spare->sandbox()->first();
+        $host = $this->gateway->worktreeHost($task);
+        $pass = $this->gateway->pass($this->owner->id, $this->gateway->parse($host));
+
+        // Woken, and the computer asked for the worktree's files: "Starting…" only until they're in.
+        $this->withHeaders([Gateway::SECRET_HEADER => 'secret', Gateway::HOST_HEADER => $host])->withCookie(Gateway::COOKIE, $pass)->get(route('sandbox-gateway.authorize'))
+            ->assertStatus(503)->assertSee('Starting…')->assertSee('Bringing in this worktree&#039;s changes', false);
+
+        expect($task->sandbox()->first()->id)->toBe($copy->id)
+            ->and($task->fresh()->base_commit)->toBe('abc123')
+            ->and($task->fresh()->start_from)->toBe(TaskStart::Main)
+            ->and($copy->fresh()->used_at)->not->toBeNull()
+            ->and(Task::query()->withoutGlobalScope(Task::NOT_SPARE)->find($spare->id))->toBeNull();
+        Queue::assertPushed(FlushWorktree::class);
+        Queue::assertNotPushed(ForkTaskSandbox::class);
+        Queue::assertPushed(MakeSpareCopy::class, fn ($job) => ! $job->spare->is($spare));
+    })->group('WT-011');
+
+    test('`onedrop exec` takes it too, and wakes it', function () {
+        $task = worktreeTask($this->project, copy: null);
+        readySpare($this->project);
+
+        cli('POST', route('api.tasks.wake', $task))->assertOk()->assertJsonPath('state', 'awake');
+        Queue::assertPushed(FlushWorktree::class);
+        Queue::assertNotPushed(ForkTaskSandbox::class);
+    })->group('WT-011');
+
+    test('one still being made, or failed, is left alone and the worktree makes its own copy', function () {
+        $task = worktreeTask($this->project, copy: null);
+        $spare = readySpare($this->project, ['status' => SandboxStatus::Creating, 'external_id' => null]);
+        $spare->update(['sync_status' => TaskSyncStatus::Forking]);
+
+        app(Worktrees::class)->makeCopy($task);
+
+        Queue::assertPushed(ForkTaskSandbox::class, fn ($job) => $job->task->is($task));
+        expect($this->spares->spare($this->project)?->is($spare))->toBeTrue();
+    })->group('WT-011');
+
+    test('an old one is kept and taken, never replaced on its own, and it goes at the copy limit', function () {
+        worktreeTask($this->project);
+        $spare = readySpare($this->project);
+
+        // Weeks unused: the project's worktrees being used again doesn't replace it.
+        $this->travel(30)->days();
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project)->is($spare))->toBeTrue();
+        Queue::assertNotPushed(MakeSpareCopy::class);
+
+        // A task takes the last copy the project may run: the spare goes.
+        $this->project->organization->update(['max_task_copies' => 1]);
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project))->toBeNull()
+            ->and(Sandbox::query()->where('external_id', 'spare-1')->exists())->toBeFalse();
+    })->group('WT-011');
+
+    test('one that can\'t be made stays failed and isn\'t tried again before it\'s a day old', function () {
+        worktreeTask($this->project, copy: null);
+        $this->spares->fill($this->project);
+        $spare = $this->spares->spare($this->project);
+
+        $this->mock(TaskCopies::class)->shouldReceive('fork')->andThrow(new SandboxException('Out of disk'));
+        (new MakeSpareCopy($spare))->handle(app(TaskCopies::class));
+
+        expect($spare->fresh()->sync_status)->toBeNull()
+            ->and($spare->sandbox()->first()->status)->toBe(SandboxStatus::Failed);
+
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project)->is($spare))->toBeTrue();
+        Queue::assertPushed(MakeSpareCopy::class, 1);
+
+        // A day on, the next use of the project's worktrees tries again.
+        $this->travel(SpareCopies::RETRY_FAILED_HOURS + 1)->hours();
+        $this->spares->fill($this->project);
+        expect($this->spares->spare($this->project)->is($spare))->toBeFalse();
+        Queue::assertPushed(MakeSpareCopy::class, 2);
+    })->group('WT-011');
+});
+
+describe('a copy being made', function () {
+    test('its address says Starting with the step it is on until it is fully made', function () {
+        Queue::fake();
+        $task = worktreeTask($this->project, ['sync_status' => TaskSyncStatus::Forking]);
+        $gateway = app(Gateway::class);
+        $host = $gateway->worktreeHost($task);
+        $pass = $gateway->pass($this->owner->id, $gateway->parse($host));
+        $open = fn () => $this->withHeaders(['X-Forwarded-Host' => $host])->withCookie(Gateway::COOKIE, $pass)->get(route('sandbox-gateway.authorize'));
+
+        CopySteps::record($task, CopySteps::SERVICES, 2, 7);
+        $this->travel(4)->minutes();
+        CopySteps::record($task, CopySteps::SERVICES, 3, 7);
+
+        // Its sandbox is running, but Main's files and services aren't all in it yet.
+        $open()->assertStatus(503)
+            ->assertSeeInOrder(['4 min so far', '<li class="done">Copying Main', '<li class="current">Loading the app&#039;s services (4 of 7)', '<li class="next">Starting the app'], false);
+        Queue::assertNotPushed(FlushWorktree::class);
+
+        CopySteps::forget($task);
+        $task->update(['sync_status' => null]);
+        $task->sandbox()->update(['used_at' => now()]);
+        $task->update(['worktree_flush_until' => null]);
+        $open()->assertOk();
+    })->group('WT-011');
 });
 
 test('the worktrees scenario loads a linked project with three worktrees', function () {

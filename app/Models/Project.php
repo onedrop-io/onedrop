@@ -475,7 +475,8 @@ class Project extends Model implements Conversation
     {
         $limit = $this->taskCopyLimit();
 
-        return $limit !== null && $this->sandboxes()->whereNotNull('task_id')->count() >= $limit;
+        // A spare copy (WT-011) doesn't count: the global scope leaves its task out.
+        return $limit !== null && $this->sandboxes()->whereIn('task_id', Task::query()->select('id'))->count() >= $limit;
     }
 
     /**

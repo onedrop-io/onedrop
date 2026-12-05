@@ -10,6 +10,7 @@ use App\Models\ProjectDomain;
 use App\Models\Sandbox;
 use App\Models\Task;
 use App\Models\User;
+use App\Sandbox\CopySteps;
 use App\Sandbox\DesktopTunnel;
 use App\Sandbox\Gateway;
 use App\Sandbox\Providers\DeviceSandboxProvider;
@@ -406,12 +407,17 @@ class SandboxGatewayController extends Controller
             return $this->worktreeUnavailable('failed', 503, $copy->error);
         }
 
-        if (! $copy || $copy->status !== SandboxStatus::Running || $copy->external_id === null) {
-            if (! $copy) {
-                $worktrees->makeCopy($task);
-            }
+        if (! $copy) {
+            // Taking the project's spare (WT-011) gives it a running copy at once, woken just below.
+            $worktrees->makeCopy($task);
+            $copy = $task->sandbox()->first();
+            $task->refresh();
+        }
 
-            return $this->worktreeUnavailable($task->fresh()->worktree_waiting_since ? 'waiting' : 'starting', 503);
+        if (! $copy || $copy->status !== SandboxStatus::Running || $copy->external_id === null || $worktrees->making($task)) {
+            return $task->worktree_waiting_since
+                ? $this->worktreeUnavailable('waiting', 503)
+                : $this->worktreeStarting($task, $worktrees);
         }
 
         // Someone using it: woken if it slept, and then the computer sends what's pending first.
@@ -420,7 +426,7 @@ class SandboxGatewayController extends Controller
         }
 
         if ($worktrees->flushing($task->fresh())) {
-            return $this->worktreeUnavailable('starting', 503);
+            return $this->worktreeStarting($task->fresh(), $worktrees);
         }
 
         if ($gateway->viaWorker()) {
@@ -445,12 +451,42 @@ class SandboxGatewayController extends Controller
     }
 
     /**
+     * "Starting…" at a worktree's address, with the step its copy is on while it's made (WT-011), or that the computer
+     * is sending the worktree's changes once it's running.
+     */
+    protected function worktreeStarting(Task $task, Worktrees $worktrees): Response
+    {
+        $copy = $task->sandbox()->first();
+        $making = $copy === null || $copy->status !== SandboxStatus::Running || $copy->external_id === null || $worktrees->making($task);
+        $current = $making ? CopySteps::current($task) : null;
+        $order = [CopySteps::FILES, CopySteps::SANDBOX, CopySteps::SERVICES, CopySteps::APP, 'changes'];
+        $at = array_search($making ? ($current['step'] ?? CopySteps::FILES) : 'changes', $order, true);
+        $labels = [
+            CopySteps::FILES => __("Copying Main's files"),
+            CopySteps::SANDBOX => __('Starting the copy and unpacking them'),
+            CopySteps::SERVICES => $current !== null && $current['step'] === CopySteps::SERVICES && $current['of'] !== null
+                ? __("Loading the app's services (:done of :of)", ['done' => min($current['done'] + 1, $current['of']), 'of' => $current['of']])
+                : __("Loading the app's services"),
+            CopySteps::APP => __('Starting the app'),
+            'changes' => __("Bringing in this worktree's changes"),
+        ];
+        $steps = array_map(fn (string $step, int $index) => [
+            'label' => $labels[$step],
+            'state' => $index < $at ? 'done' : ($index === $at ? 'current' : 'next'),
+        ], $order, array_keys($order));
+
+        return $this->worktreeUnavailable('starting', 503, steps: $making ? $steps : [end($steps)], minutes: $current !== null ? intdiv(now()->getTimestamp() - $current['started_at'], 60) : null);
+    }
+
+    /**
      * A worktree's address that can't show the app right now: starting (the page reloads itself), waiting for a free
      * copy, failed, gone, or a project kept on its computer only (WT-007).
+     *
+     * @param  list<array{label: string, state: string}>  $steps  where a starting copy is (WT-011)
      */
-    protected function worktreeUnavailable(string $reason, int $status, ?string $error = null): Response
+    protected function worktreeUnavailable(string $reason, int $status, ?string $error = null, array $steps = [], ?int $minutes = null): Response
     {
-        return response()->view('gateway.worktree-unavailable', ['reason' => $reason, 'error' => $error], $status)
+        return response()->view('gateway.worktree-unavailable', ['reason' => $reason, 'error' => $error, 'steps' => $steps, 'minutes' => $minutes], $status)
             ->header('X-OneDrop-Gateway', "worktree-unavailable; reason={$reason}")
             ->header('Cache-Control', 'no-store');
     }

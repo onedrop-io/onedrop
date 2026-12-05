@@ -174,6 +174,8 @@ class TaskCopies
             }
 
             try {
+                CopySteps::record($task, CopySteps::FILES);
+
                 if ($device !== null) {
                     [$transfer, $stored] = $this->sendOnComputer($device, $main);
                 } elseif ($links) {
@@ -182,6 +184,7 @@ class TaskCopies
                     $this->snapshot($main, $local);
                 }
 
+                CopySteps::record($task, CopySteps::SANDBOX);
                 CreateSandbox::dispatchSync($project, $task);
                 $copy = $task->sandbox()->firstOrFail();
 
@@ -202,7 +205,9 @@ class TaskCopies
                 }
 
                 $this->provider->exec($copy->external_id, ['bash', '-c', SandboxUpdater::USE_IMAGE_SHELL_SETUP]);
-                $this->carryImages($project, $main, $copy);
+                CopySteps::record($task, CopySteps::SERVICES);
+                $this->carryImages($project, $main, $copy, $task);
+                CopySteps::record($task, CopySteps::APP);
                 $attributes = $checkOut($copy);
                 // The app's dev server (.onedrop/dev) and its services came with the files; start them.
                 $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
@@ -219,6 +224,7 @@ class TaskCopies
 
                 throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
             } finally {
+                CopySteps::forget($task);
                 File::deleteDirectory($local);
 
                 if ($transfer !== null) {
@@ -950,11 +956,11 @@ class TaskCopies
      * it; the sandboxes upload and download it themselves through signed links when the disk is S3-compatible. Best
      * effort: a copy without them builds them, as before.
      */
-    protected function carryImages(Project $project, Sandbox $main, Sandbox $copy): void
+    protected function carryImages(Project $project, Sandbox $main, Sandbox $copy, ?Task $task = null): void
     {
         // On one computer, each image goes through that computer only (WT-006, WT-007).
         if (($device = ComputerTransfers::sharedDevice($main, $project)) !== null) {
-            $this->carryImagesOnComputer($device, $main, $copy);
+            $this->carryImagesOnComputer($device, $main, $copy, $task);
 
             return;
         }
@@ -981,6 +987,11 @@ class TaskCopies
             $paths = [];
 
             foreach ($images as $id => $tags) {
+                // Its address says how many of the app's services are in (WT-011).
+                if ($task !== null) {
+                    CopySteps::record($task, CopySteps::SERVICES, count($paths), count($images));
+                }
+
                 $path = $paths[] = "{$folder}/".Str::after($id, 'sha256:').'.tar.zst';
 
                 if (! $disk->exists($path)) {
@@ -1000,10 +1011,17 @@ class TaskCopies
     /**
      * Each image Main built, saved to its computer's runner and loaded into the copy from there; nothing is kept.
      */
-    protected function carryImagesOnComputer(int $device, Sandbox $main, Sandbox $copy): void
+    protected function carryImagesOnComputer(int $device, Sandbox $main, Sandbox $copy, ?Task $task = null): void
     {
         try {
-            foreach ($this->builtImages($main) as $tags) {
+            $images = $this->builtImages($main);
+            $loaded = 0;
+
+            foreach ($images as $tags) {
+                if ($task !== null) {
+                    CopySteps::record($task, CopySteps::SERVICES, $loaded++, count($images));
+                }
+
                 $transfer = $this->snapshots->transfers()->open($device, 1, keep: false);
 
                 try {

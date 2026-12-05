@@ -88,6 +88,7 @@ use Illuminate\Support\Str;
  * @property string|null $worktree_sync_error
  * @property Carbon|null $worktree_waiting_since Waiting for a free task copy since then (WT-002).
  * @property Carbon|null $worktree_flush_until Its address says "Starting…" until the computer sends what's pending, or until then (WT-003).
+ * @property bool $spare A project's spare copy of Main, hidden from every task query, for the next new worktree (WT-011).
  * @property string|null $last_reply_at From withLastReply().
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -101,10 +102,13 @@ class Task extends Model implements Conversation
     /** @use HasFactory<TaskFactory> */
     use HasFactory;
 
+    /** The global scope that hides spare copies' tasks (WT-011). */
+    public const NOT_SPARE = 'not-spare';
+
     /**
      * @var array<string, mixed>
      */
-    protected $attributes = ['stage' => 'todo', 'status' => 'idle', 'position' => 0, 'pull_request_fork' => false, 'pull_request_push' => true, 'pull_request_autofix' => false, 'pull_request_fix_attempts' => 0, 'pull_request_address_reviews' => false, 'pull_request_review_rounds' => 0];
+    protected $attributes = ['spare' => false, 'stage' => 'todo', 'status' => 'idle', 'position' => 0, 'pull_request_fork' => false, 'pull_request_push' => true, 'pull_request_autofix' => false, 'pull_request_fix_attempts' => 0, 'pull_request_address_reviews' => false, 'pull_request_review_rounds' => 0];
 
     /**
      * Get the attributes that should be cast.
@@ -143,6 +147,7 @@ class Task extends Model implements Conversation
             'worktree_synced_at' => 'datetime',
             'worktree_waiting_since' => 'datetime',
             'worktree_flush_until' => 'datetime',
+            'spare' => 'boolean',
         ];
     }
 
@@ -152,6 +157,9 @@ class Task extends Model implements Conversation
      */
     protected static function booted(): void
     {
+        // A spare copy's task (WT-011) is never a task anyone sees: SpareCopies finds it without this scope.
+        static::addGlobalScope(self::NOT_SPARE, fn (Builder $query) => $query->where($query->qualifyColumn('spare'), false));
+
         // A new task starts on the agent and model Main uses (TASK-007), unless it was given its own.
         static::creating(function (self $task) {
             if ($task->agent_harness === null && $task->agent_provider === null) {

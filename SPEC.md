@@ -2705,3 +2705,13 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The desktop app should do what `onedrop` does in the background (sync, the computer's projects) whenever it's open, and offer to install the `onedrop` command.
 - Developer should be able to link a repository from the desktop app by choosing its folder.
 - The menu bar should list the linked repositories' worktrees with their addresses and sync state; clicking one opens it, and each can be copied.
+
+## WT-011: A new worktree opens in seconds
+
+- A project with worktrees should keep one spare copy of Main ready and asleep, so the next worktree opened for the first time takes that copy (woken, then given the worktree's files) instead of waiting minutes for a new one to be made.
+- Taking the spare should start making the next one in the background.
+- A spare should never show anywhere: not on the board, in the sidebar, in `onedrop status` or in the task copy limit's count.
+- A spare should be made only while the project has worktrees, isn't kept on its computer only (WT-007), has a running Main, and runs fewer task copies than it may (TASK-003). Reaching the limit should remove the spare.
+- Spares should only be made or replaced when someone uses the project's worktrees (one added, opened or removed), never on a schedule, so a project nobody uses costs no more than its sleeping spare. A spare is taken however old it is; one that couldn't be made is tried again on the next use a day or more later.
+- While a worktree's copy is being made, its address should show which step it's on (copying Main's files, starting the copy, loading the app's services with how many of how many, starting the app, bringing in the worktree's changes) and how long it has taken so far, instead of only "Starting…".
+- Its address should keep saying "Starting…" until the copy is fully made, never showing the app half copied.

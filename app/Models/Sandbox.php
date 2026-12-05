@@ -81,7 +81,7 @@ class Sandbox extends Model
     {
         static::creating(function (self $sandbox) {
             if ($sandbox->task_id !== null && $sandbox->getAttribute('project_id') === null) {
-                $sandbox->project_id = Task::query()->whereKey($sandbox->task_id)->value('project_id');
+                $sandbox->project_id = Task::query()->withoutGlobalScope(Task::NOT_SPARE)->whereKey($sandbox->task_id)->value('project_id');
             }
         });
     }
@@ -93,7 +93,8 @@ class Sandbox extends Model
      */
     public function task(): BelongsTo
     {
-        return $this->belongsTo(Task::class);
+        // A spare copy's too (WT-011), so moving or updating it works as for any copy.
+        return $this->belongsTo(Task::class)->withoutGlobalScope(Task::NOT_SPARE);
     }
 
     /**

@@ -173,6 +173,8 @@ class Worktrees
             'worktree_device_id' => $device,
             'worktree_key' => $key,
         ]);
+        // Its copy is made when it's first opened; a spare ready by then makes that seconds (WT-011).
+        app(SpareCopies::class)->fill($project);
 
         return [$task, true];
     }
@@ -190,9 +192,10 @@ class Worktrees
     }
 
     /**
-     * Make the task's copy when it has none that works: from its branch when the remote has it (TASK-005), else a copy
-     * of Main whose files the computer then replaces. False when the project runs as many copies as it may: it waits,
-     * and gets one as soon as one frees up (serveWaiting).
+     * Make the task's copy when it has none that works: the project's spare copy of Main when one is ready (WT-011),
+     * else from its branch when the remote has it (TASK-005), else a copy of Main whose files the computer then
+     * replaces. False when the project runs as many copies as it may: it waits, and gets one as soon as one frees up
+     * (serveWaiting).
      */
     public function makeCopy(Task $task): bool
     {
@@ -212,6 +215,11 @@ class Worktrees
             return false;
         }
 
+        // A spare is ready: it only needs waking and the worktree's files, which opening it asks for.
+        if (app(SpareCopies::class)->claim($task) !== null) {
+            return true;
+        }
+
         $fromBranch = $task->worktree_pushed && $task->worktree_branch !== null && $project->git_remote_url !== null;
 
         $task->update([
@@ -225,6 +233,8 @@ class Worktrees
         ]);
         $task->sandbox()->updateOrCreate([], ['provider' => $project->sandboxProvider(), 'status' => SandboxStatus::Creating, 'external_id' => null, 'error' => null]);
         ForkTaskSandbox::dispatch($task, checkOutOnly: true);
+        // A new worktree took the project's next copy: make the spare for the one after it.
+        app(SpareCopies::class)->fill($project);
 
         return true;
     }
@@ -251,6 +261,15 @@ class Worktrees
 
         if (! $copy || $copy->status === SandboxStatus::Failed) {
             $this->makeCopy($task);
+            $copy = $task->sandbox()->first();
+
+            // Made from scratch: it says "Starting…" until it's made. A spare it took (WT-011) is woken below.
+            if ($copy === null || $copy->status !== SandboxStatus::Running || $copy->external_id === null) {
+                return true;
+            }
+
+            $copy->used();
+            $this->flush($task);
 
             return true;
         }
@@ -287,6 +306,15 @@ class Worktrees
     public function flushing(Task $task): bool
     {
         return $task->worktree_flush_until?->isFuture() === true && $task->worktree_sync_state !== 'synced';
+    }
+
+    /**
+     * Whether its copy is still being made (WT-011): its sandbox shows as running before Main's files and services are
+     * in it, so its address says "Starting…" until it's done.
+     */
+    public function making(Task $task): bool
+    {
+        return $task->sync_status === TaskSyncStatus::Forking;
     }
 
     /**
@@ -335,5 +363,7 @@ class Worktrees
         $project = $task->project;
         $task->delete();
         $this->serveWaiting($project);
+        // The last worktree gone, or a copy freed below the limit (WT-011).
+        app(SpareCopies::class)->fill($project);
     }
 }
