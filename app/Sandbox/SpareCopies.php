@@ -82,11 +82,18 @@ class SpareCopies
     /**
      * Hand the project's ready spare to $task, which has no working copy: its sandbox becomes the task's, and the next
      * spare starts. Taken however old it is: the worktree's code comes from the computer either way. Null when there's
-     * no ready spare.
+     * no ready spare, or the project's copies are forks (TASK-008): a fork has Main as it is now, its images and
+     * running containers, as fast, so a spare left from before is never taken, and fill() removes it.
      */
     public function claim(Task $task): ?Sandbox
     {
         $project = $task->project;
+        $main = $project->sandbox()->first();
+
+        if ($main !== null && app(TaskCopies::class)->canFork($main, $project)) {
+            return null;
+        }
+
         $spare = $this->spare($project);
         $copy = $spare !== null && $spare->sync_status === null ? $spare->sandbox()->first() : null;
 

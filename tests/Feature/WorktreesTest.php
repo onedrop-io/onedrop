@@ -637,6 +637,19 @@ describe('a spare copy of Main', function () {
         Queue::assertPushed(MakeSpareCopy::class, fn ($job) => ! $job->spare->is($spare));
     })->group('WT-011');
 
+    test('where copies are forks, a new worktree forks Main instead of taking one left from before, which goes', function () {
+        $task = worktreeTask($this->project, copy: null);
+        $spare = readySpare($this->project);
+        $this->provider->forks = true;
+
+        app(Worktrees::class)->makeCopy($task);
+
+        Queue::assertPushed(ForkTaskSandbox::class, fn ($job) => $job->task->is($task));
+        expect($task->sandbox()->first()?->external_id)->not->toBe('spare-1')
+            ->and($this->spares->spare($this->project))->toBeNull()
+            ->and(Task::query()->withoutGlobalScope(Task::NOT_SPARE)->find($spare->id))->toBeNull();
+    })->group('WT-011', 'TASK-008');
+
     test('`onedrop exec` takes it too, and wakes it', function () {
         $task = worktreeTask($this->project, copy: null);
         readySpare($this->project);

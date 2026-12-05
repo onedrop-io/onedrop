@@ -2717,7 +2717,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## WT-011: A new worktree opens in seconds
 
-- A project with worktrees should keep one spare copy of Main ready and asleep, so the next worktree opened for the first time takes that copy (woken, then given the worktree's files) instead of waiting minutes for a new one to be made. A project whose copies are forks (TASK-008) has no spare, since a fork takes seconds; one it had is removed on the next use.
+- A project with worktrees should keep one spare copy of Main ready and asleep, so the next worktree opened for the first time takes that copy (woken, then given the worktree's files) instead of waiting minutes for a new one to be made. A project whose copies are forks (TASK-008) has no spare, since a fork takes seconds: a new worktree forks Main even when a spare is left from before, and that spare is removed.
 - Taking the spare should start making the next one in the background.
 - A spare should never show anywhere: not on the board, in the sidebar, in `onedrop status` or in the task copy limit's count.
 - A spare should be made only while the project has worktrees, isn't kept on its computer only (WT-007), has a running Main, and runs fewer task copies than it may (TASK-003). Reaching the limit should remove the spare.
