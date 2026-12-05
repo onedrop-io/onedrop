@@ -604,6 +604,18 @@ describe('a spare copy of Main', function () {
         expect($this->spares->spare($this->project))->not->toBeNull();
     })->group('WT-011');
 
+    test('a project whose copies are forks has none, and one it had goes on the next use', function () {
+        worktreeTask($this->project, copy: null);
+        $spare = readySpare($this->project);
+        $this->provider->forks = true;
+
+        $this->spares->fill($this->project);
+
+        expect($this->spares->spare($this->project))->toBeNull()
+            ->and(Sandbox::find($spare->sandbox()->first()?->id))->toBeNull();
+        Queue::assertNotPushed(MakeSpareCopy::class);
+    })->group('WT-011', 'TASK-008');
+
     test('a new worktree takes a ready one at once, and the next one starts', function () {
         $task = worktreeTask($this->project, copy: null);
         $spare = readySpare($this->project);
@@ -667,7 +679,9 @@ describe('a spare copy of Main', function () {
         $this->spares->fill($this->project);
         $spare = $this->spares->spare($this->project);
 
-        $this->mock(TaskCopies::class)->shouldReceive('fork')->andThrow(new SandboxException('Out of disk'));
+        $copies = $this->mock(TaskCopies::class);
+        $copies->shouldReceive('canFork')->andReturn(false);
+        $copies->shouldReceive('fork')->andThrow(new SandboxException('Out of disk'));
         (new MakeSpareCopy($spare))->handle(app(TaskCopies::class));
 
         expect($spare->fresh()->sync_status)->toBeNull()
@@ -709,6 +723,21 @@ describe('a copy being made', function () {
         $task->update(['worktree_flush_until' => null]);
         $open()->assertOk();
     })->group('WT-011');
+
+    test("a fork's address lists the fork's steps", function () {
+        $task = worktreeTask($this->project, ['sync_status' => TaskSyncStatus::Forking]);
+        $gateway = app(Gateway::class);
+        $host = $gateway->worktreeHost($task);
+        $pass = $gateway->pass($this->owner->id, $gateway->parse($host));
+        $open = fn () => $this->withHeaders(['X-Forwarded-Host' => $host])->withCookie(Gateway::COOKIE, $pass)->get(route('sandbox-gateway.authorize'));
+
+        CopySteps::record($task, CopySteps::FORK);
+        $open()->assertStatus(503)->assertSeeInOrder(['<li class="current">Copying Main as it runs', '<li class="next">Starting the app'], false)
+            ->assertDontSee('Loading the app&#039;s services', false);
+
+        CopySteps::record($task, CopySteps::APP);
+        $open()->assertStatus(503)->assertSeeInOrder(['<li class="done">Copying Main as it runs', '<li class="current">Starting the app'], false);
+    })->group('WT-011', 'TASK-008');
 });
 
 test('the worktrees scenario loads a linked project with three worktrees', function () {

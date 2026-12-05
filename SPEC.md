@@ -1941,6 +1941,14 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Published to the domain, the project should get https://<name>-<id>.<domain>, with its own certificate. A project whose name reads like a preview address (e.g. "Preview") gets an `app-` prefix so it never takes over a preview.
 - Public should let anyone open it without signing in; Private should let anyone in the project's organization open it (not only the project's people, and without having set up an AI). Someone who isn't signed in should be sent to sign in and then back to the page they asked for.
 - User should see where it's published and who can open it (in the Publish panel, Tools → Publishing, and Developer tools).
+## TASK-008: A task's copy is a fork where the provider can
+
+- Where Main's sandbox provider can copy a whole sandbox (E2B, local Docker), a task's copy of Main (or of another task) should be a fork of that sandbox instead of TASK-003's copy through storage: on E2B a running copy with its memory, the app's containers and databases still running, in under a minute however large the app; on Docker a copy of its files and its own Docker's data, taken while Main is frozen, that starts afresh.
+- The fork should get its own settings (its addresses, Drive, preview and shell ports), and nothing that ran for Main should carry on in it: Main's agent runs, Drive sync, file watcher, desktop tunnel and Shell sessions stop, so nothing reaches Main's chat or files from the copy. Then the task's branch is checked out and the app restarts.
+- A copy made on another provider than Main's, or on a computer (WT-006, WT-007), should be copied as TASK-003 describes.
+- A fork the provider couldn't make should be copied the long way instead, without failing the task; anything that fails after the fork fails the copy as TASK-003 describes, and removes the fork.
+- A task's copy on Docker should be updated and removed like any other: it counts as made from Main's image, and its own image goes with it.
+
 - Moving a published project to the other target should take it down from the first. Unpublishing, or a failed publish, should stop it being served on the domain.
 - With the Cloudflare preview gateway (GW-002, e.g. on Laravel Cloud), the Worker serves published apps the same way: public ones without a cookie (its answer shared for a minute), private ones by passing the sign-in redirect on. Names under the domain that only look like a published app still reach their own origin.
 
@@ -2709,10 +2717,10 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## WT-011: A new worktree opens in seconds
 
-- A project with worktrees should keep one spare copy of Main ready and asleep, so the next worktree opened for the first time takes that copy (woken, then given the worktree's files) instead of waiting minutes for a new one to be made.
+- A project with worktrees should keep one spare copy of Main ready and asleep, so the next worktree opened for the first time takes that copy (woken, then given the worktree's files) instead of waiting minutes for a new one to be made. A project whose copies are forks (TASK-008) has no spare, since a fork takes seconds; one it had is removed on the next use.
 - Taking the spare should start making the next one in the background.
 - A spare should never show anywhere: not on the board, in the sidebar, in `onedrop status` or in the task copy limit's count.
 - A spare should be made only while the project has worktrees, isn't kept on its computer only (WT-007), has a running Main, and runs fewer task copies than it may (TASK-003). Reaching the limit should remove the spare.
 - Spares should only be made or replaced when someone uses the project's worktrees (one added, opened or removed), never on a schedule, so a project nobody uses costs no more than its sleeping spare. A spare is taken however old it is; one that couldn't be made is tried again on the next use a day or more later.
-- While a worktree's copy is being made, its address should show which step it's on (copying Main's files, starting the copy, loading the app's services with how many of how many, starting the app, bringing in the worktree's changes) and how long it has taken so far, instead of only "Starting…".
+- While a worktree's copy is being made, its address should show which step it's on (copying Main's files, starting the copy, loading the app's services with how many of how many, starting the app, bringing in the worktree's changes; for a fork, copying Main as it runs, starting the app, bringing in the changes) and how long it has taken so far, instead of only "Starting…".
 - Its address should keep saying "Starting…" until the copy is fully made, never showing the app half copied.

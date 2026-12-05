@@ -1,5 +1,6 @@
 <?php
 
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\Providers\DockerSandboxProvider;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxGone;
@@ -514,3 +515,68 @@ test('Docker inside sandboxes on a runtime needs that runtime set', function () 
 
     Process::assertNothingRan();
 })->group('SBX-008');
+
+test('a fork is a new container from an image of the source\'s files, with its Docker\'s data copied, while the source is frozen', function () {
+    $ran = [];
+    Process::fake(function (PendingProcess $process) use (&$ran) {
+        $command = $process->command;
+        $ran[] = $command;
+        $format = $command[1] === 'inspect' ? $command[3] : '';
+
+        return match (true) {
+            str_contains($format, DockerSandboxProvider::BASE_IMAGE_LABEL) => Process::result("sha256:base\n"),
+            $format === '{{.State.Status}}' => Process::result("running\n"),
+            str_contains($format, '"volume"') => Process::result(DockerSandboxProvider::DOCKER_MOUNT.' '.($command[4] === 'main123' ? 'vol-main' : 'vol-copy')."\n"),
+            $command[1] === 'create' => Process::result("copy123\n"),
+            default => Process::result(''),
+        };
+    });
+
+    $id = (new DockerSandboxProvider([...$this->dockerConfig, 'nested_docker' => 'privileged']))
+        ->fork('main123', new SandboxSpec('onedrop-project-1-task-7-x', ['APP_FILES_CHANGED_URL' => 'https://app.test/files/9'], 8000));
+
+    $steps = collect($ran)->reject(fn (array $command) => $command[1] === 'inspect')->map(fn (array $command) => $command[1])->values()->all();
+    $commit = collect($ran)->firstWhere(1, 'commit');
+    $create = collect($ran)->firstWhere(1, 'create');
+    $copy = collect($ran)->first(fn (array $command) => $command[1] === 'run');
+
+    expect($id)->toBe('copy123')
+        // Frozen while its files and data are taken, then it carries on; the copy starts after.
+        ->and($steps)->toBe(['pause', 'commit', 'create', 'run', 'unpause', 'start', 'exec'])
+        ->and($commit[4])->toStartWith(DockerSandboxProvider::FORK_IMAGE.':')
+        ->and(end($create))->toBe($commit[4])
+        ->and($create)->toContain('--name', 'onedrop-project-1-task-7-x', DockerSandboxProvider::BASE_IMAGE_LABEL.'=sha256:base', 'APP_FILES_CHANGED_URL')
+        ->and($copy)->toContain('type=volume,source=vol-main,target=/from,readonly', 'type=volume,source=vol-copy,target=/to')
+        ->and(collect($ran)->firstWhere(1, 'exec'))->toContain('root', ForksSandboxes::AFTER_FORK);
+})->group('TASK-008');
+
+test('a fork that fails leaves no image or container, and its source running', function () {
+    $ran = [];
+    Process::fake(function (PendingProcess $process) use (&$ran) {
+        $ran[] = $process->command;
+
+        return match (true) {
+            $process->command[1] === 'inspect' && $process->command[3] === '{{.State.Status}}' => Process::result("running\n"),
+            $process->command[1] === 'commit' => Process::result('', 'no space left on device', 1),
+            default => Process::result(''),
+        };
+    });
+
+    expect(fn () => $this->docker->fork('main123', new SandboxSpec('copy')))->toThrow(SandboxException::class, 'no space left on device');
+    expect(collect($ran)->pluck(1)->all())->toContain('unpause', 'rmi')
+        ->and(collect($ran)->firstWhere(1, 'unpause'))->toBe(['docker', 'unpause', 'main123']);
+})->group('TASK-008');
+
+test("a fork's image goes with it, and a fork counts as made from its source's image", function () {
+    Process::fake(fn (PendingProcess $process) => match (true) {
+        $process->command[1] === 'inspect' && $process->command[3] === '{{.Config.Image}}' => Process::result(DockerSandboxProvider::FORK_IMAGE.":abc\n"),
+        $process->command[1] === 'inspect' && str_contains($process->command[3], DockerSandboxProvider::BASE_IMAGE_LABEL) => Process::result("sha256:new\n"),
+        $process->command[1] === 'image' => Process::result("sha256:new\n"),
+        default => Process::result(''),
+    });
+
+    $this->docker->destroy('copy123');
+
+    Process::assertRan(fn (PendingProcess $process) => $process->command === ['docker', 'rmi', DockerSandboxProvider::FORK_IMAGE.':abc']);
+    expect($this->docker->isOutdated('copy123'))->toBeFalse();
+})->group('TASK-008');

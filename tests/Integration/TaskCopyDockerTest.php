@@ -24,11 +24,25 @@ beforeEach(function () {
     }
 });
 
+/**
+ * Docker that doesn't fork, so a copy goes through storage as on providers that can't (TASK-003).
+ */
+function copiesTheLongWay(): DockerSandboxProvider
+{
+    return new class(config('sandbox.providers.docker')) extends DockerSandboxProvider
+    {
+        public function canFork(string $id): bool
+        {
+            return false;
+        }
+    };
+}
+
 test("a task's copy has Main's files and a consistent database mid-write, and its work merges back", function () {
     $this->artisan('migrate:fresh');
     $storage = sys_get_temp_dir().'/onedrop-task-copy-'.bin2hex(random_bytes(3));
     config(['sandbox.provider' => 'docker', 'sandbox.providers.docker.storage_path' => $storage, 'sandbox.task_copies' => true]);
-    $docker = new DockerSandboxProvider(config('sandbox.providers.docker'));
+    $docker = copiesTheLongWay();
     app()->instance(SandboxProvider::class, $docker);
 
     $project = Project::factory()->create();
@@ -55,6 +69,9 @@ test("a task's copy has Main's files and a consistent database mid-write, and it
         expect(app(TaskCopies::class)->fork($task))->toBe([]);
 
         $copy = $task->sandbox()->firstOrFail()->external_id;
+        // Both sleep once the copy's work lets go of them (SBX-007).
+        $docker->wake($main);
+        $docker->wake($copy);
 
         expect(trim($sh($copy, 'git branch --show-current')->output))->toBe("task-{$task->id}")
             ->and(trim($sh($copy, 'cat node_modules/left-pad/index.js')->output))->toBe('module.exports=1')
@@ -73,6 +90,7 @@ test("a task's copy has Main's files and a consistent database mid-write, and it
             ->and(trim($sh($main, 'test -e public/dark.css && echo yes || echo no')->output))->toBe('no');
 
         expect(app(TaskCopies::class)->apply($task->fresh()))->toBe([]);
+        $docker->wake($main);
 
         expect(trim($sh($main, 'cat public/dark.css')->output))->toBe('body{background:#000}')
             ->and(trim($sh($main, 'git log -1 --format=%s')->output))->toBe('Apply task: Dark mode')
@@ -95,7 +113,7 @@ test("a task's copy gets the images Main's own Docker built, without building th
         'sandbox.provider' => 'docker', 'sandbox.providers.docker.storage_path' => $storage, 'sandbox.providers.docker.nested_docker' => 'privileged',
         'sandbox.task_copies' => true, 'sandbox.snapshot_disk' => 'local', 'filesystems.disks.local.root' => "{$storage}/disk",
     ]);
-    $docker = new DockerSandboxProvider(config('sandbox.providers.docker'));
+    $docker = copiesTheLongWay();
     app()->instance(SandboxProvider::class, $docker);
 
     $project = Project::factory()->create();
@@ -112,6 +130,7 @@ test("a task's copy gets the images Main's own Docker built, without building th
 
         app(TaskCopies::class)->fork($task);
         $copy = $task->sandbox()->firstOrFail()->external_id;
+        $docker->wake($copy);
 
         expect(trim($docker->exec($copy, ['docker', 'image', 'inspect', '--format', '{{.Id}}', 'acme/app:local'])->output))->toBe(trim($built->output))
             ->and(trim($docker->exec($copy, ['docker', 'run', '--rm', 'acme/app:local', 'cat', '/made'])->output))->toBe('built-in-main')
@@ -159,3 +178,63 @@ test('fork send streams the paths to storage in parts, with no copy on the disk,
         ->and($result->output())->toContain("same\na\nowner 999 600\nhome\n")
         ->and($result->output())->toContain('The app is too big to copy');
 })->group('TASK-003');
+
+test('a fork of Main has its files, data, built images and running database, and goes with its image', function () {
+    $this->artisan('migrate:fresh');
+    $storage = sys_get_temp_dir().'/onedrop-task-fork-'.bin2hex(random_bytes(3));
+    config([
+        'sandbox.provider' => 'docker', 'sandbox.providers.docker.storage_path' => $storage, 'sandbox.providers.docker.nested_docker' => 'privileged',
+        'sandbox.task_copies' => true,
+    ]);
+    $docker = new DockerSandboxProvider(config('sandbox.providers.docker'));
+    app()->instance(SandboxProvider::class, $docker);
+
+    $project = Project::factory()->create();
+    CreateSandbox::dispatchSync($project);
+    $main = $project->sandbox()->firstOrFail()->external_id;
+    $task = Task::factory()->for($project)->create();
+    $task->sandbox()->create(['provider' => 'docker', 'status' => SandboxStatus::Creating]);
+    $copy = null;
+    $sh = fn (string $id, string $script) => $docker->exec($id, ['bash', '-c', "cd /workspace && {$script}"]);
+
+    try {
+        retry(30, fn () => $docker->exec($main, ['docker', 'info'])->exitCode === 0 ?: throw new RuntimeException('Docker not up yet'), 1000);
+        $built = $docker->exec($main, ['bash', '-c', 'printf "FROM busybox\nRUN echo built-in-main > /made\n" | docker build -q -t acme/app:local - >/dev/null && docker image inspect --format "{{.Id}}" acme/app:local']);
+        expect($built->exitCode)->toBe(0, $built->errorOutput);
+        $setup = 'echo tmp/ > .gitignore && mkdir -p .onedrop/data && sqlite3 .onedrop/data/app.db "create table hits (id integer primary key, at text)"'
+            .' && echo "Build the app" | /opt/onedrop/checkpoint'
+            .' && (setsid bash -c "while true; do sqlite3 .onedrop/data/app.db \"insert into hits (at) values (datetime())\"; done" >/dev/null 2>&1 &)';
+        expect($sh($main, $setup)->successful())->toBeTrue();
+        expect($docker->exec($main, ['bash', '-c', 'mkdir -p /workspace/tmp/mongo && echo wired > /workspace/tmp/mongo/WiredTiger && chown -R 999:999 /workspace/tmp/mongo && chmod -R go-rwx /workspace/tmp/mongo'], root: true)->successful())->toBeTrue();
+        sleep(2);
+
+        expect(app(TaskCopies::class)->canFork($project->sandbox()->firstOrFail(), $project))->toBeTrue();
+        app(TaskCopies::class)->fork($task);
+        $copy = $task->sandbox()->firstOrFail()->external_id;
+        $image = trim(Process::run(['docker', 'inspect', '--format', '{{.Config.Image}}', $copy])->output());
+        // Both sleep once the copy's work lets go of them (SBX-007).
+        $docker->wake($main);
+        $docker->wake($copy);
+        retry(30, fn () => $docker->exec($copy, ['docker', 'info'])->exitCode === 0 ?: throw new RuntimeException('Docker not up yet'), 1000);
+
+        expect($image)->toStartWith(DockerSandboxProvider::FORK_IMAGE.':')
+            ->and(trim($sh($copy, 'git branch --show-current')->output))->toBe("task-{$task->id}")
+            ->and(trim($docker->exec($copy, ['stat', '-c', '%u', '/workspace/tmp/mongo/WiredTiger'], root: true)->output))->toBe('999')
+            ->and(trim($sh($copy, 'sqlite3 .onedrop/data/app.db "pragma integrity_check"')->output))->toBe('ok')
+            ->and(trim($docker->exec($copy, ['docker', 'image', 'inspect', '--format', '{{.Id}}', 'acme/app:local'])->output))->toBe(trim($built->output))
+            ->and($docker->isOutdated($copy))->toBeFalse();
+
+        $docker->destroy($copy);
+        $copy = null;
+
+        expect(Process::run(['docker', 'image', 'inspect', $image])->failed())->toBeTrue();
+    } finally {
+        $docker->destroy($main);
+
+        if ($copy) {
+            $docker->destroy($copy);
+        }
+
+        File::deleteDirectory($storage);
+    }
+})->group('TASK-008');

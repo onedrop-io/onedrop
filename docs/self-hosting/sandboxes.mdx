@@ -60,6 +60,18 @@ Each Docker sandbox gets its own volume at `/var/lib/docker`, deleted with the s
 
 Turning it on or off updates existing sandboxes, with their files, the next time their projects are opened.
 
+## Task copies
+
+A task's copy of the app (and a worktree's) is a fork of Main's sandbox where its provider can fork one, and the copy is made on the same provider:
+
+| Provider | A task's copy |
+| --- | --- |
+| E2B | E2B's fork: the running sandbox with its memory, in under a minute. Main keeps running. |
+| Docker | Main's container frozen (`docker pause`) while its files go into an image of their own (`onedrop-fork:<random>`) and its Docker volume and App Storage folder are copied; the copy starts afresh from them. The image is removed with the copy. |
+| Runtime Cloud, Blaxel, people's computers | Main's files go through the snapshot disk (signed links on S3) or the computer, and the Docker images Main built are loaded into the copy one at a time. |
+
+A fork that the provider can't make is copied the long way instead, and the error is reported. Where copies aren't forks, a project with worktrees keeps one spare copy of Main asleep for the next new worktree.
+
 ## When sandboxes sleep
 
 A sandbox is awake only while one of these holds, and sleeps, with its memory kept, as soon as none does:

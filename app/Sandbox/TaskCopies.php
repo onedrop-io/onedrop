@@ -146,8 +146,9 @@ class TaskCopies
     }
 
     /**
-     * A copy of $main's sandbox (its files, dependencies, data and Docker images), with $checkOut putting the task's
-     * code in place before its app starts; $checkOut returns what to record on the task.
+     * A copy of $main's sandbox (its files, dependencies, data and Docker images), forked where the provider can
+     * (TASK-008), with $checkOut putting the task's code in place before its app starts; $checkOut returns what to
+     * record on the task.
      *
      * @param  callable(Sandbox): array<string, mixed>  $checkOut
      * @return list<string> the data services the app's settings point at outside the sandbox
@@ -158,6 +159,13 @@ class TaskCopies
     {
         return $this->held(function () use ($task, $main, $checkOut) {
             $project = $task->project;
+
+            $forked = $this->canFork($main, $project) ? $this->forkFrom($task, $main, $checkOut) : null;
+
+            if ($forked !== null) {
+                return $forked;
+            }
+
             $local = storage_path('framework/task-copy-'.uniqid());
             $copy = null;
             // With signed links, the files go from Main to storage to the copy, never through the platform: a large app
@@ -234,6 +242,70 @@ class TaskCopies
                 }
             }
         });
+    }
+
+    /**
+     * Whether a copy of $main for a task of $project is made by forking it (TASK-008): its provider forks it, and the
+     * copy would be made on that provider too, not on a computer (WT-006, WT-007), whose copies go through it.
+     */
+    public function canFork(Sandbox $main, Project $project): bool
+    {
+        try {
+            return $main->external_id !== null
+                && ! $project->local_only
+                && ComputerTransfers::sharedDevice($main, $project) === null
+                && $main->provider === $project->sandboxProvider()
+                && $this->provider instanceof ForksSandboxes
+                && $this->provider->canFork($main->external_id);
+        } catch (SandboxException $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    /**
+     * The task's copy as a fork of $main's sandbox (TASK-008): the provider copies the whole sandbox in one step, its
+     * Docker images, containers and data included, and the copy gets its own settings; then $checkOut puts the task's
+     * code in place and the app restarts on it. Null when the provider couldn't fork it, so it's copied the long way
+     * instead, slower but not depending on the provider's fork; whatever fails after that fails the copy.
+     *
+     * @param  callable(Sandbox): array<string, mixed>  $checkOut
+     * @return list<string>|null the data services the app's settings point at outside the sandbox
+     *
+     * @throws SandboxException
+     */
+    protected function forkFrom(Task $task, Sandbox $main, callable $checkOut): ?array
+    {
+        CopySteps::record($task, CopySteps::FORK);
+        CreateSandbox::dispatchSync($task->project, $task, $main->external_id);
+        $copy = $task->sandbox()->firstOrFail();
+
+        if ($copy->status !== SandboxStatus::Running || $copy->external_id === null) {
+            report(new SandboxException("Couldn't fork sandbox {$main->external_id} for task {$task->id}: ".($copy->error ?: 'it didn\'t start.')));
+            // Still being made, the long way, not failed.
+            $copy->update(['status' => SandboxStatus::Creating, 'error' => null]);
+
+            return null;
+        }
+
+        try {
+            $this->awake($copy);
+            CopySteps::record($task, CopySteps::APP);
+            $attributes = $checkOut($copy);
+            $this->provider->exec($copy->external_id, ['/opt/onedrop/restart']);
+
+            $task->update(['applied_at' => null, ...$attributes]);
+
+            return $this->externalServices($copy);
+        } catch (Throwable $e) {
+            $this->destroy($copy->external_id);
+            $copy->update(['status' => SandboxStatus::Failed, 'error' => $e->getMessage(), 'external_id' => null]);
+
+            throw $e instanceof SandboxException ? $e : new SandboxException($e->getMessage(), previous: $e);
+        } finally {
+            CopySteps::forget($task);
+        }
     }
 
     /**

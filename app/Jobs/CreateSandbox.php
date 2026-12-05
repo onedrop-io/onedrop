@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Sandbox;
 use App\Models\Task;
 use App\Sandbox\Drive\DriveSync;
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\GitOrigin;
 use App\Sandbox\OrganizationSecrets;
 use App\Sandbox\SandboxCallback;
@@ -27,10 +28,11 @@ class CreateSandbox implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(public Project $project, public ?Task $task = null) {}
+    public function __construct(public Project $project, public ?Task $task = null, public ?string $forkOf = null) {}
 
     /**
-     * Start the project's sandbox (or, with a task, the task's own copy's; TASK-003) with the owner's AI credential injected.
+     * Start the project's sandbox (or, with a task, the task's own copy's; TASK-003) with the owner's AI credential
+     * injected: a new one, or with $forkOf a fork of that sandbox (TASK-008).
      */
     public function handle(SandboxProvider $provider, WorkspaceSsh $ssh): void
     {
@@ -51,7 +53,11 @@ class CreateSandbox implements ShouldQueue
         $spec = $this->spec($sandbox);
 
         try {
-            $id = $provider->create($spec);
+            $id = match (true) {
+                $this->forkOf === null => $provider->create($spec),
+                $provider instanceof ForksSandboxes => $provider->fork($this->forkOf, $spec),
+                default => throw new SandboxException("This install's sandboxes can't be forked."),
+            };
             // Saved at once, so if this attempt is cut off the next one finds it and removes it.
             $sandbox->update(['provider' => $providerName, 'external_id' => $id]);
 

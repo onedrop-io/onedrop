@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Cache;
  */
 class CopySteps
 {
+    /** The provider copies Main's whole sandbox in one step (TASK-008), in place of FILES, SANDBOX and SERVICES. */
+    public const FORK = 'fork';
+
     /** Main's files are packed and sent to storage. */
     public const FILES = 'files';
 
@@ -31,9 +34,12 @@ class CopySteps
      */
     public static function record(Task $task, string $step, ?int $done = null, ?int $of = null): void
     {
-        $started = self::current($task)['started_at'] ?? now()->getTimestamp();
+        $previous = self::current($task);
+        $started = $previous['started_at'] ?? now()->getTimestamp();
+        // Forked, unless the fork failed and it went on the long way (FILES).
+        $forked = $step === self::FORK || ($step === self::APP && ($previous['forked'] ?? false));
 
-        Cache::put(self::key($task), ['step' => $step, 'done' => $done, 'of' => $of, 'started_at' => $started], self::TTL_SECONDS);
+        Cache::put(self::key($task), ['step' => $step, 'done' => $done, 'of' => $of, 'started_at' => $started, 'forked' => $forked], self::TTL_SECONDS);
     }
 
     /**
@@ -45,7 +51,7 @@ class CopySteps
     }
 
     /**
-     * @return array{step: string, done: ?int, of: ?int, started_at: int}|null
+     * @return array{step: string, done: ?int, of: ?int, started_at: int, forked: bool}|null
      */
     public static function current(Task $task): ?array
     {
@@ -57,6 +63,7 @@ class CopySteps
                 'done' => is_int($step['done'] ?? null) ? $step['done'] : null,
                 'of' => is_int($step['of'] ?? null) ? $step['of'] : null,
                 'started_at' => $step['started_at'],
+                'forked' => ($step['forked'] ?? false) === true,
             ]
             : null;
     }

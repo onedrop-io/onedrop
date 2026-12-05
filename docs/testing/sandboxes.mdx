@@ -149,6 +149,23 @@ In a project connected to a GitHub repository (with the GitHub App), with Main a
 - [ ] Pick a branch no task uses (e.g. a feature branch): the task works on it directly ("Working on …"), and **Push** sends to that branch.
 - [ ] Pick that same branch for a second task: the picker says the first task works on it; the second task works on its own branch off it.
 - [ ] Pick **Main**: the task's copy has Main's uncommitted changes and data, as before.
+## Task copies as forks (TASK-008)
+
+On E2B, in a project with Docker Compose and a database (Pixwel/platform), with Main's agent working on something:
+
+- [ ] A new task's copy is made in under a minute: its bar shows the copy running, and its Shell's `docker ps` lists the stack's containers already up, with Main's data in the database.
+- [ ] Main's chat gets nothing from the copy: no second reply, no "stopped" message, and Main's agent finishes its turn as usual.
+- [ ] In the copy's Shell, `pgrep -af forwarder.mjs` finds nothing and `cat ~/.onedrop-env` shows the copy's own addresses (its sandbox's id in `APP_FILES_CHANGED_URL`), not Main's.
+- [ ] A file added in the copy shows in the task's Files panel, not Main's; Main's Shell sessions aren't in the copy's Shell.
+- [ ] The task's branch is checked out (`git branch --show-current` says `task-<id>`) and its preview shows the app.
+- [ ] With an E2B key that can't fork (or E2B's fork failing), the copy is still made, the long way, and the error is in the logs.
+
+Locally, with `SANDBOX_PROVIDER=docker` and Docker inside sandboxes on:
+
+- [ ] A task's copy has Main's files and its stack's data; Main's containers carry on afterwards (`docker ps` on the host shows Main **Up**, not **Paused**).
+- [ ] `docker images onedrop-fork` lists one image per copy; deleting the task removes its image.
+- [ ] Settings → Sandboxes doesn't list the copy as needing an update.
+
 - [ ] Pick another task: the copy has that task's files and changes.
 - [ ] With a repository connected by token (e.g. GitLab), a branch start still checks out the branch (fetched on the platform).
 

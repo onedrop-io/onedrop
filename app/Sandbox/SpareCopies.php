@@ -35,7 +35,8 @@ class SpareCopies
 
     /**
      * Whether the project should have a spare: it has worktrees, isn't kept on its computer only (WT-007), has a
-     * running Main to copy, and runs fewer task copies than it may.
+     * running Main to copy, runs fewer task copies than it may, and its copies aren't forks, which take seconds anyway
+     * (TASK-008).
      */
     public function wanted(Project $project): bool
     {
@@ -44,7 +45,8 @@ class SpareCopies
         return ! $project->local_only
             && $main !== null && $main->status === SandboxStatus::Running && $main->external_id !== null
             && $project->tasks()->reorder()->whereNotNull('worktree_device_id')->exists()
-            && ! $project->taskCopyLimitReached();
+            && ! $project->taskCopyLimitReached()
+            && ! app(TaskCopies::class)->canFork($main, $project);
     }
 
     /**

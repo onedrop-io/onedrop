@@ -3,6 +3,7 @@
 namespace App\Sandbox\Providers;
 
 use App\Sandbox\ExecResult;
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxGone;
 use App\Sandbox\SandboxProvider;
@@ -14,7 +15,7 @@ use Illuminate\Support\Str;
 /**
  * In-memory provider for tests: every sandbox "runs" instantly.
  */
-class FakeSandboxProvider implements SandboxProvider
+class FakeSandboxProvider implements ForksSandboxes, SandboxProvider
 {
     /** @var array<string, SandboxSpec> */
     public array $created = [];
@@ -44,6 +45,32 @@ class FakeSandboxProvider implements SandboxProvider
         $this->created[$id] = $spec;
 
         return $id;
+    }
+
+    /** Whether canFork() says yes (TASK-008); off by default, so task copies are made as on providers that can't. */
+    public bool $forks = false;
+
+    /** @var array<string, string> each fork's id => the id it was forked from */
+    public array $forked = [];
+
+    /** What fork() fails with, when set: canFork() said yes but the provider couldn't. */
+    public ?string $forkFails = null;
+
+    public function canFork(string $id): bool
+    {
+        return $this->forks;
+    }
+
+    public function fork(string $id, SandboxSpec $spec): string
+    {
+        if (! $this->forks || $this->forkFails !== null) {
+            throw new SandboxException($this->forkFails ?? "This sandbox can't be forked.");
+        }
+
+        $copy = $this->create($spec);
+        $this->forked[$copy] = $id;
+
+        return $copy;
     }
 
     /** @var list<string> ids paused, in order */

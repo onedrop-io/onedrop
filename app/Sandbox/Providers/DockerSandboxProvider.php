@@ -3,6 +3,7 @@
 namespace App\Sandbox\Providers;
 
 use App\Sandbox\ExecResult;
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxGone;
 use App\Sandbox\SandboxProvider;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 /**
  * Local Docker containers, for development and laptop demos.
  */
-class DockerSandboxProvider implements SandboxProvider
+class DockerSandboxProvider implements ForksSandboxes, SandboxProvider
 {
     /**
      * Label put on every container so they can be found and cleaned up.
@@ -43,6 +44,15 @@ class DockerSandboxProvider implements SandboxProvider
     /** Copies a host folder ($1) into a running container ($2) at a path ($3) as root, owned by root. */
     public const INSTALL = 'set -o pipefail; tar -c -C "$1" . | docker exec -i -u root "$2" tar -x --no-same-owner -C "$3"';
 
+    /** The images forks run from (TASK-008), one per fork. */
+    public const FORK_IMAGE = 'onedrop-fork';
+
+    /** On a fork's container: the id of the sandbox image its source was made from. */
+    public const BASE_IMAGE_LABEL = 'onedrop.base_image';
+
+    /** Longest copying a container's files or its Docker's data may take. */
+    public const FORK_SECONDS = 1800;
+
     /** Seconds a stopping container gets to exit by itself before it's killed. */
     public const STOP_SECONDS = 5;
 
@@ -53,8 +63,23 @@ class DockerSandboxProvider implements SandboxProvider
 
     public function create(SandboxSpec $spec): string
     {
+        $id = $this->container($spec, $this->config['image']);
+        $this->ownStorage($id, $spec);
+
+        return $id;
+    }
+
+    /**
+     * A new container for $spec from $image, started unless $start is false.
+     *
+     * @param  array<string, string>  $labels  more labels, after $spec's
+     *
+     * @throws SandboxException
+     */
+    protected function container(SandboxSpec $spec, string $image, array $labels = [], bool $start = true): string
+    {
         $command = [
-            'docker', 'run', '--detach',
+            'docker', ...($start ? ['run', '--detach'] : ['create']),
             '--name', $spec->name,
             '--label', self::LABEL.'=1',
             // A real init as PID 1 passes `docker stop` on, so the container stops at once instead of being killed.
@@ -66,6 +91,11 @@ class DockerSandboxProvider implements SandboxProvider
             // Linux Docker doesn't define host.docker.internal; sandboxes use it to report agent events.
             '--add-host', 'host.docker.internal:host-gateway',
         ];
+
+        // A fork's own (TASK-008).
+        foreach ($labels as $name => $value) {
+            array_push($command, '--label', "{$name}={$value}");
+        }
 
         if (filled($this->config['runtime'] ?? null)) {
             array_push($command, '--runtime', $this->config['runtime']);
@@ -103,7 +133,7 @@ class DockerSandboxProvider implements SandboxProvider
             array_push($command, '--env', $name);
         }
 
-        $command[] = $this->config['image'];
+        $command[] = $image;
 
         $result = Process::env($spec->env)->timeout(60)->run($command);
 
@@ -111,15 +141,175 @@ class DockerSandboxProvider implements SandboxProvider
             throw new SandboxException($this->explain($result));
         }
 
-        $id = trim($result->output());
+        return trim($result->output());
+    }
 
-        // A new host folder is owned by the platform's user; let the sandbox user write to it. Best effort:
-        // if this fails the sandbox still runs, and App Storage reports that it can't write.
-        if ($storage !== null) {
+    /**
+     * A new host folder is owned by the platform's user; let the sandbox user write to it. Best effort: if this fails
+     * the sandbox still runs, and App Storage reports that it can't write.
+     */
+    protected function ownStorage(string $id, SandboxSpec $spec): void
+    {
+        if ($this->hostFolder($spec->storageKey, 'storage', 'App Storage') !== null) {
             Process::timeout(30)->run(['docker', 'exec', '-u', 'root', $id, 'chown', 'sandbox:sandbox', self::STORAGE_MOUNT]);
         }
+    }
 
-        return $id;
+    /**
+     * Any container here can be forked, running or not.
+     */
+    public function canFork(string $id): bool
+    {
+        return Process::timeout(15)->run(['docker', 'inspect', '--format', '{{.Id}}', $id])->successful();
+    }
+
+    /**
+     * A copy of the container's files (TASK-008): Docker can't copy memory, so its files go into an image (`docker
+     * commit`), its own Docker's data into the copy's volume and its App Storage folder into the copy's, all while it's
+     * frozen (`docker pause`), so a database in it is copied at one instant, as after a power cut; then it carries on.
+     * The copy starts afresh from those files with $spec's settings, as after a restart. The image is the copy's
+     * (removed with it); BASE_IMAGE_LABEL keeps the image the source was made from, for isOutdated().
+     */
+    public function fork(string $id, SandboxSpec $spec): string
+    {
+        $image = self::FORK_IMAGE.':'.Str::lower(Str::random(12));
+        $base = $this->baseImage($id);
+        $frozen = false;
+        $copy = null;
+
+        try {
+            if ($this->state($id) === 'running') {
+                $this->docker(['pause', $id]);
+                $frozen = true;
+            }
+
+            $this->longDocker(['commit', '--pause=false', $id, $image]);
+            $copy = $this->container($spec, $image, [self::BASE_IMAGE_LABEL => $base], start: false);
+            $from = $this->volume($id, self::DOCKER_MOUNT);
+            $to = $this->volume($copy, self::DOCKER_MOUNT);
+
+            if ($from !== null && $to !== null) {
+                $this->longDocker(['run', '--rm', '--user', 'root', '--entrypoint', 'cp',
+                    '--mount', "type=volume,source={$from},target=/from,readonly",
+                    '--mount', "type=volume,source={$to},target=/to",
+                    $this->config['image'], '-a', '/from/.', '/to/']);
+            }
+
+            $this->copyStorage($id, $spec);
+        } catch (SandboxException $e) {
+            if ($copy !== null) {
+                $this->destroy($copy);
+            } else {
+                Process::timeout(60)->run(['docker', 'rmi', $image]);
+            }
+
+            throw $e;
+        } finally {
+            if ($frozen) {
+                Process::timeout(60)->run(['docker', 'unpause', $id]);
+            }
+        }
+
+        try {
+            $this->docker(['start', $copy]);
+            $this->ownStorage($copy, $spec);
+            // The source's agents' pid files came along in /tmp; nothing of it runs here.
+            $this->exec($copy, ['bash', '-c', ForksSandboxes::AFTER_FORK], root: true);
+        } catch (SandboxException $e) {
+            $this->destroy($copy);
+
+            throw $e;
+        }
+
+        return $copy;
+    }
+
+    /**
+     * The sandbox image a container was made from, through any forks.
+     */
+    protected function baseImage(string $id): string
+    {
+        $result = Process::timeout(15)->run(['docker', 'inspect', '--format', '{{with index .Config.Labels "'.self::BASE_IMAGE_LABEL.'"}}{{.}}{{else}}{{.Image}}{{end}}', $id]);
+
+        if ($result->failed()) {
+            throw new SandboxException($this->explain($result));
+        }
+
+        return trim($result->output());
+    }
+
+    /**
+     * The container's state (running, paused, exited…).
+     */
+    protected function state(string $id): string
+    {
+        $result = Process::timeout(15)->run(['docker', 'inspect', '--format', '{{.State.Status}}', $id]);
+
+        if ($result->failed()) {
+            throw new SandboxException($this->explain($result));
+        }
+
+        return trim($result->output());
+    }
+
+    /**
+     * The name of the volume mounted at $path in the container, if one is.
+     */
+    protected function volume(string $id, string $path): ?string
+    {
+        $result = Process::timeout(15)->run(['docker', 'inspect', '--format', '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Destination .Name}}{{end}}{{end}}', $id]);
+
+        foreach (explode("\n", trim($result->output())) as $line) {
+            [$mount, $name] = array_pad(explode(' ', $line, 2), 2, '');
+
+            if ($mount === $path && $name !== '') {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The source's App Storage host folder into the copy's, when both have one.
+     *
+     * @throws SandboxException
+     */
+    protected function copyStorage(string $id, SandboxSpec $spec): void
+    {
+        $result = Process::timeout(15)->run(['docker', 'inspect', '--format', '{{range .Mounts}}{{if eq .Type "bind"}}{{println .Destination .Source}}{{end}}{{end}}', $id]);
+        $from = null;
+
+        foreach (explode("\n", trim($result->output())) as $line) {
+            [$mount, $source] = array_pad(explode(' ', $line, 2), 2, '');
+            $from = $mount === self::STORAGE_MOUNT ? $source : $from;
+        }
+
+        $to = $this->hostFolder($spec->storageKey, 'storage', 'App Storage');
+
+        if ($from === null || $to === null || ! is_dir($from)) {
+            return;
+        }
+
+        $copied = Process::timeout(self::FORK_SECONDS)->run(['cp', '-Rp', rtrim($from, '/').'/.', $to]);
+
+        if ($copied->failed()) {
+            throw new SandboxException("Couldn't copy App Storage: ".strtok(trim($copied->errorOutput()), "\n"));
+        }
+    }
+
+    /**
+     * Run a docker command that may take as long as copying a large app, throwing on failure.
+     *
+     * @param  list<string>  $args
+     */
+    protected function longDocker(array $args): void
+    {
+        $result = Process::timeout(self::FORK_SECONDS)->run(['docker', ...$args]);
+
+        if ($result->failed()) {
+            throw new SandboxException($this->explain($result));
+        }
     }
 
     public function start(string $id): void
@@ -289,7 +479,8 @@ class DockerSandboxProvider implements SandboxProvider
     public function isOutdated(string $id): bool
     {
         $current = Process::timeout(15)->run(['docker', 'image', 'inspect', '--format', '{{.Id}}', $this->config['image']]);
-        $used = Process::timeout(15)->run(['docker', 'inspect', '--format', '{{.Image}}', $id]);
+        // A fork runs from an image of its source's files, so the image the source was made from counts.
+        $used = Process::timeout(15)->run(['docker', 'inspect', '--format', '{{with index .Config.Labels "'.self::BASE_IMAGE_LABEL.'"}}{{.}}{{else}}{{.Image}}{{end}}', $id]);
 
         // No image or no container: nothing to update to (or from).
         if ($current->failed() || $used->failed()) {
@@ -359,11 +550,17 @@ class DockerSandboxProvider implements SandboxProvider
 
     public function destroy(string $id): void
     {
+        $image = trim(Process::timeout(15)->run(['docker', 'inspect', '--format', '{{.Config.Image}}', $id])->output());
         // --volumes deletes the sandbox's own Docker data with it (SBX-008).
         $result = Process::timeout(30)->run(['docker', 'rm', '--force', '--volumes', $id]);
 
         if ($result->failed() && ! str_contains($result->errorOutput(), 'No such container')) {
             throw new SandboxException($this->explain($result));
+        }
+
+        // A fork's own image goes with it; one a fork of it still uses stays until that one goes too.
+        if (str_starts_with($image, self::FORK_IMAGE.':')) {
+            Process::timeout(60)->run(['docker', 'rmi', $image]);
         }
     }
 

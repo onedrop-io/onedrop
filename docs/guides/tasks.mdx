@@ -23,7 +23,11 @@ Until a new task has its copy, its workspace says so rather than showing Main's 
 
 ## Each task's own copy of the app
 
-When a task starts from Main (or another task), OneDrop copies that sandbox for it: the code, installed packages, and any databases, caches or uploaded files kept in the sandbox. It works for any stack, since everything is copied as it was at one instant, the way a database expects after a power cut. Main keeps running while it's copied; its processes, and any Docker containers it runs, pause for about a second. If your app runs on Docker Compose, the images Main built for it come along too, so the task's copy doesn't build them again. Images from a registry, like `postgres` or `redis`, are downloaded again in the copy.
+When a task starts from Main (or another task), OneDrop copies that sandbox for it: the code, installed packages, and any databases, caches or uploaded files kept in the sandbox. It works for any stack, since everything is copied as it was at one instant, the way a database expects after a power cut. Main keeps running while it's copied.
+
+The whole sandbox is copied in one step as it runs, so a copy takes under a minute even for a large app: if your app runs on Docker Compose, its containers and databases are already running in the copy. Nothing that was running for Main carries on there: Main's agent, Shell sessions and file syncing stay Main's. Then the task's branch is checked out and the app restarts in the copy.
+
+When that one-step copy isn't possible, the files are copied instead: Main's processes, and any Docker containers it runs, pause for about a second, and the images Main built for your Docker Compose stack come along, so the task's copy doesn't build them again. Images from a registry, like `postgres` or `redis`, are downloaded again in the copy. This takes a few minutes for a large app.
 
 Copying doesn't need room for a second copy of your app on Main's disk: the files go out compressed, a piece at a time. If a sandbox does run out of disk space, the task's bar says so; free some in its **Shell** (`du -sh * | sort -h` shows what takes the most), then click **Try again**.
 

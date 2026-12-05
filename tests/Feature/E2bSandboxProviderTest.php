@@ -4,6 +4,7 @@ use App\Jobs\BuildSandboxTemplate;
 use App\Models\Sandbox;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\Gateway;
 use App\Sandbox\GitHubActionsToken;
 use App\Sandbox\Providers\E2bSandboxProvider;
@@ -146,6 +147,56 @@ test('the spec\'s tags go into E2B\'s metadata, without overriding the app\'s ow
         && $request['metadata']['name'] === 'onedrop-project-1-x'
         && $request['metadata'][E2bSandboxProvider::BUILD_METADATA] === 'build-7');
 })->group('SBX-017');
+
+test('a fork is E2B\'s copy of the running sandbox, given its own settings, rid of what ran for its source, and restarted', function () {
+    Http::fake([
+        E2B_API.'/sandboxes/main-sandbox/fork' => Http::response([['sandbox' => e2bConnected(), 'error' => null]], 201),
+        E2B_ENVD.'/files*' => Http::response([['path' => E2bSandboxProvider::ENV_FILE]]),
+        E2B_ENVD.'/process.Process/Start' => Http::response(envdRan()),
+    ]);
+
+    $id = $this->e2b->fork('main-sandbox', new SandboxSpec('onedrop-project-1-task-7-x', ['APP_FILES_CHANGED_URL' => 'https://app.test/files/9'], 8000));
+
+    expect($id)->toBe(E2B_ID)
+        ->and($this->e2b->canFork('main-sandbox'))->toBeTrue();
+    Http::assertSent(fn (Request $request) => $request->url() === E2B_API.'/sandboxes/main-sandbox/fork'
+        && $request['count'] === 1 && $request['timeout'] === E2bSandboxProvider::START_SECONDS);
+    Http::assertSent(fn (Request $request) => str_starts_with($request->url(), E2B_ENVD.'/files')
+        && $request->hasHeader('X-Access-Token', 'envd-secret')
+        && str_contains($request->body(), "APP_FILES_CHANGED_URL='https://app.test/files/9'")
+        && str_contains($request->body(), "PORT='8000'"));
+
+    $started = collect(Http::recorded())->map(fn (array $pair) => $pair[0])
+        ->filter(fn (Request $request) => str_ends_with($request->url(), '/process.Process/Start'))
+        ->map(fn (Request $request) => [array_slice(envdProcess($request)['args'], 2), $request->header('Authorization')[0] ?? null])
+        ->values();
+
+    // Settings first, so what start.sh starts again reads the fork's; then the source's agents and reporters go, as root.
+    expect($started->pluck(0)->all())->toBe([
+        ['chmod', '600', E2bSandboxProvider::ENV_FILE],
+        ['bash', '-c', ForksSandboxes::AFTER_FORK],
+        ['/opt/onedrop/restart'],
+    ])->and($started[1][1])->toBe('Basic '.base64_encode('root:'));
+})->group('TASK-008');
+
+test("a fork E2B couldn't make says why", function () {
+    Http::fake([
+        E2B_API.'/sandboxes/main-sandbox/fork' => Http::response([['sandbox' => null, 'error' => 'sandbox is paused']], 201),
+    ]);
+
+    expect(fn () => $this->e2b->fork('main-sandbox', new SandboxSpec('copy')))->toThrow(SandboxException::class, 'sandbox is paused');
+})->group('TASK-008');
+
+test("a fork that fails once it's made is deleted", function () {
+    Http::fake([
+        E2B_API.'/sandboxes/main-sandbox/fork' => Http::response([['sandbox' => e2bConnected(), 'error' => null]], 201),
+        E2B_ENVD.'/files*' => Http::response(['message' => 'disk full'], 507),
+        E2B_API.'/sandboxes/'.E2B_ID => Http::response(),
+    ]);
+
+    expect(fn () => $this->e2b->fork('main-sandbox', new SandboxSpec('copy')))->toThrow(SandboxException::class);
+    Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && $request->url() === E2B_API.'/sandboxes/'.E2B_ID);
+})->group('TASK-008');
 
 test('a template without a finished build says to build it, and makes no sandbox', function (array $templates, string $message) {
     Http::fake([E2B_API.'/templates' => Http::response($templates)]);

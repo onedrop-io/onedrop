@@ -19,15 +19,18 @@ use App\Models\User;
 use App\Sandbox\Agents\AgentQueue;
 use App\Sandbox\Agents\AgentRunner;
 use App\Sandbox\Agents\FakeAgentRunner;
+use App\Sandbox\CopySteps;
 use App\Sandbox\ExecResult;
 use App\Sandbox\GitException;
 use App\Sandbox\GitRemote;
 use App\Sandbox\Providers\FakeSandboxProvider;
+use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\TaskCopies;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
@@ -121,6 +124,67 @@ test('a Main stopped for sitting idle is woken before its copy is made, before a
         ->and($this->main->fresh()->only('suspended_at', 'stopped_at'))->toBe(['suspended_at' => null, 'stopped_at' => null])
         ->and($task->sandbox()->first()->status)->toBe(SandboxStatus::Running);
 })->group('TASK-003', 'SBX-007');
+
+describe('where the provider forks sandboxes', function () {
+    beforeEach(function () {
+        $this->provider->forks = true;
+        $this->task = Task::factory()->for($this->project)->create();
+        $this->task->sandbox()->create(['provider' => 'fake', 'status' => SandboxStatus::Creating]);
+    });
+
+    test('the copy is a fork of Main, on its own branch, with its own settings, and nothing goes through storage', function () {
+        (new ForkTaskSandbox($this->task))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+        $copy = $this->task->sandbox()->first();
+        $mainCommands = collect(commandsIn($this->provider, 'main-1'))->reject(fn (array $command) => str_contains($command[2] ?? '', 'ONEDROP_TOOL_PATHS'));
+
+        expect($copy->status)->toBe(SandboxStatus::Running)
+            ->and($this->provider->forked)->toBe([$copy->external_id => 'main-1'])
+            ->and($this->provider->created[$copy->external_id]->storageKey)->toBe("project-{$this->project->id}-task-{$this->task->id}")
+            ->and(commandsIn($this->provider, $copy->external_id))->toContain(['/opt/onedrop/fork', 'branch', "task-{$this->task->id}"], ['/opt/onedrop/restart'])
+            // No snapshot of Main, no files copied in, no images carried.
+            ->and($mainCommands->filter(fn (array $command) => $command[0] === '/opt/onedrop/fork')->all())->toBe([])
+            ->and($this->provider->copied)->toBe([])
+            ->and($this->task->fresh()->base_commit)->toBe('abc123')
+            ->and(CopySteps::current($this->task))->toBeNull();
+    })->group('TASK-008');
+
+    test("a fork the provider couldn't make is copied the long way instead, and reported", function () {
+        Exceptions::fake();
+        $this->provider->forkFails = 'E2B is down';
+
+        (new ForkTaskSandbox($this->task))->handle(app(TaskCopies::class), app(AgentQueue::class));
+
+        $copy = $this->task->sandbox()->first();
+
+        expect($copy->status)->toBe(SandboxStatus::Running)
+            ->and($copy->error)->toBeNull()
+            ->and($this->provider->forked)->toBe([])
+            ->and(collect($this->provider->copied)->where(0, 'in')->where(1, $copy->external_id)->pluck(2)->all())->toBe(['/workspace', '/data/storage', '/home/sandbox']);
+        Exceptions::assertReported(fn (SandboxException $e) => str_contains($e->getMessage(), 'E2B is down'));
+    })->group('TASK-008');
+
+    test('a copy made on another provider than Main\'s is copied, not forked', function () {
+        $this->main->update(['provider' => 'docker']);
+
+        expect(app(TaskCopies::class)->canFork($this->main->fresh(), $this->project))->toBeFalse();
+    })->group('TASK-008');
+
+    test("a fork whose branch can't be checked out fails the copy and is deleted, not copied again the long way", function () {
+        $this->provider->execUsing = fn (array $command) => $command[0] === '/opt/onedrop/fork' && $command[1] === 'branch'
+            ? new ExecResult(1, '', 'not a git repository')
+            : new ExecResult(0, '');
+
+        expect(fn () => app(TaskCopies::class)->fork($this->task))->toThrow(SandboxException::class);
+
+        $copy = $this->task->sandbox()->first();
+
+        expect($copy->status)->toBe(SandboxStatus::Failed)
+            ->and($copy->external_id)->toBeNull()
+            ->and($this->provider->created)->toHaveCount(0)
+            ->and($this->provider->copied)->toBe([]);
+    })->group('TASK-008');
+});
 
 test('a copy a deploy cut off starts over by itself, without a second step in the chat or the half-made copy', function () {
     Queue::fake([DestroySandbox::class]);

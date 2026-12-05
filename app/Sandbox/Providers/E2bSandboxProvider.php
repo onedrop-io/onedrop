@@ -4,6 +4,7 @@ namespace App\Sandbox\Providers;
 
 use App\Sandbox\AppProcesses;
 use App\Sandbox\ExecResult;
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
@@ -31,7 +32,7 @@ use Throwable;
  * shortening it too; commands and file transfers never do, so a read can't keep a sandbox up. A sandbox woken by a
  * request gets at least five minutes from E2B (its autoResume floor), so reads check Sandbox::isAwake() first.
  */
-class E2bSandboxProvider implements SandboxProvider
+class E2bSandboxProvider implements ForksSandboxes, SandboxProvider
 {
     /** Metadata naming the template build a sandbox was made from (for isOutdated()). */
     public const BUILD_METADATA = 'onedrop_build';
@@ -83,6 +84,9 @@ class E2bSandboxProvider implements SandboxProvider
      */
     public const START_SECONDS = 300;
 
+    /** Longest E2B may take to copy a sandbox (TASK-008): about 25 seconds for one with 9 GB of files and 7 GB of data. */
+    public const FORK_SECONDS = 180;
+
     /** The furthest deadline E2B takes: its longest continuous run on its free plan. */
     public const MAX_SECONDS = 3600;
 
@@ -126,15 +130,7 @@ class E2bSandboxProvider implements SandboxProvider
         $this->tokens[$id] = ['envd' => (string) $sandbox['envdAccessToken'], 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
 
         try {
-            $this->writeEnvironment($id, [
-                'PORT' => (string) $spec->port,
-                ...($spec->proxyPort ? ['PROXY_PORT' => (string) $spec->proxyPort] : []),
-                ...($spec->shellPort ? ['SHELL_PORT' => (string) $spec->shellPort] : []),
-                ...($spec->sshPort ? ['SSH_PORT' => (string) $spec->sshPort] : []),
-                // start.sh starts the sandbox's own Docker when it reads this (SBX-008).
-                ...($this->runsDocker() ? ['ONEDROP_DOCKER' => '1'] : []),
-                ...$spec->env,
-            ]);
+            $this->writeEnvironment($id, $this->settings($spec));
 
             // The template's start.sh is already serving the placeholder; restart it so it reads the settings.
             $this->exec($id, ['/opt/onedrop/restart']);
@@ -145,6 +141,72 @@ class E2bSandboxProvider implements SandboxProvider
         }
 
         return $id;
+    }
+
+    /**
+     * Every sandbox here can be forked: E2B copies it, memory included, while it keeps running.
+     */
+    public function canFork(string $id): bool
+    {
+        return true;
+    }
+
+    /**
+     * E2B's fork (TASK-008): a checkpoint of the sandbox with its memory, so the copy carries on where it was, the app's
+     * Docker containers and databases running, while the source resumes. The copy keeps the source's E2B settings and
+     * metadata (its build, Docker and private previews, so isOutdated() reads it as the source's); it gets $spec's own
+     * settings, then stops what still runs for the source (ForksSandboxes::AFTER_FORK) and restarts its app on them.
+     */
+    public function fork(string $id, SandboxSpec $spec): string
+    {
+        // Not sent again when the answer is lost: the first may have made a copy, and a second would make another.
+        $forks = $this->throwUnlessOk($this->call(
+            $this->client(),
+            fn (PendingRequest $client) => $client->asJson()->post("sandboxes/{$id}/fork", ['timeout' => self::START_SECONDS, 'count' => 1]),
+            self::FORK_SECONDS,
+            retryLostAnswers: false,
+        ))->json() ?? [];
+        $sandbox = $forks[0]['sandbox'] ?? null;
+
+        if (! is_array($sandbox) || blank($sandbox['sandboxID'] ?? null)) {
+            $error = $forks[0]['error'] ?? null;
+
+            throw new SandboxException("E2B didn't copy the sandbox".(is_string($error) && $error !== '' ? ": {$error}" : '.'));
+        }
+
+        $copy = (string) $sandbox['sandboxID'];
+        $this->tokens[$copy] = ['envd' => (string) ($sandbox['envdAccessToken'] ?? ''), 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
+
+        try {
+            // Settings first: start.sh's loops read them as they start what AFTER_FORK stops.
+            $this->writeEnvironment($copy, $this->settings($spec));
+            $this->exec($copy, ['bash', '-c', ForksSandboxes::AFTER_FORK], root: true);
+            $this->exec($copy, ['/opt/onedrop/restart']);
+        } catch (SandboxException $e) {
+            $this->destroy($copy);
+
+            throw $e;
+        }
+
+        return $copy;
+    }
+
+    /**
+     * What start.sh, the shell and the app read from ENV_FILE.
+     *
+     * @return array<string, string>
+     */
+    protected function settings(SandboxSpec $spec): array
+    {
+        return [
+            'PORT' => (string) $spec->port,
+            ...($spec->proxyPort ? ['PROXY_PORT' => (string) $spec->proxyPort] : []),
+            ...($spec->shellPort ? ['SHELL_PORT' => (string) $spec->shellPort] : []),
+            ...($spec->sshPort ? ['SSH_PORT' => (string) $spec->sshPort] : []),
+            // start.sh starts the sandbox's own Docker when it reads this (SBX-008).
+            ...($this->runsDocker() ? ['ONEDROP_DOCKER' => '1'] : []),
+            ...$spec->env,
+        ];
     }
 
     /**

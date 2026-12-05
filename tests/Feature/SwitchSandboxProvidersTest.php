@@ -49,6 +49,22 @@ test('new sandboxes are created on the configured provider and remembered there'
         ->and($this->blaxel->created)->toBe([]);
 })->group('SBX-005');
 
+test('a sandbox is forked on its own provider, only when new sandboxes are made there too', function () {
+    $this->runtime->forks = true;
+    Sandbox::factory()->for($this->project)->create(['provider' => 'runtime', 'external_id' => 'rt-1']);
+    $route = ($this->route)('runtime');
+
+    $copy = $route->fork('rt-1', new SandboxSpec('copy'));
+
+    expect($this->runtime->forked)->toBe([$copy => 'rt-1'])
+        // Driven by the provider it was forked on, before it has a record.
+        ->and($route->previewUrl($copy, 8000))->toBe($this->runtime->previewUrl($copy, 8000))
+        // A copy that would go to another provider, or to a computer (DESK-010), isn't a fork.
+        ->and(($this->route)('blaxel')->canFork('rt-1'))->toBeFalse()
+        ->and($route->canFork('rt-1', deviceId: 3))->toBeFalse()
+        ->and(fn () => ($this->route)('blaxel')->fork('rt-1', new SandboxSpec('copy')))->toThrow(SandboxException::class);
+})->group('TASK-008');
+
 test('a sandbox on a provider that is not set up says so', function () {
     Sandbox::factory()->for($this->project)->create(['provider' => 'e2b', 'external_id' => 'e2b-1']);
 

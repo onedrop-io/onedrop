@@ -459,9 +459,13 @@ class SandboxGatewayController extends Controller
         $copy = $task->sandbox()->first();
         $making = $copy === null || $copy->status !== SandboxStatus::Running || $copy->external_id === null || $worktrees->making($task);
         $current = $making ? CopySteps::current($task) : null;
-        $order = [CopySteps::FILES, CopySteps::SANDBOX, CopySteps::SERVICES, CopySteps::APP, 'changes'];
-        $at = array_search($making ? ($current['step'] ?? CopySteps::FILES) : 'changes', $order, true);
+        // A fork copies the whole sandbox in one step (TASK-008).
+        $order = ($current['forked'] ?? false)
+            ? [CopySteps::FORK, CopySteps::APP, 'changes']
+            : [CopySteps::FILES, CopySteps::SANDBOX, CopySteps::SERVICES, CopySteps::APP, 'changes'];
+        $at = array_search($making ? ($current['step'] ?? $order[0]) : 'changes', $order, true);
         $labels = [
+            CopySteps::FORK => __('Copying Main as it runs'),
             CopySteps::FILES => __("Copying Main's files"),
             CopySteps::SANDBOX => __('Starting the copy and unpacking them'),
             CopySteps::SERVICES => $current !== null && $current['step'] === CopySteps::SERVICES && $current['of'] !== null

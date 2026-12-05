@@ -5,6 +5,7 @@ namespace App\Sandbox\Providers;
 use App\Models\Sandbox;
 use App\Models\SandboxMove;
 use App\Sandbox\ExecResult;
+use App\Sandbox\ForksSandboxes;
 use App\Sandbox\SandboxException;
 use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
@@ -16,7 +17,7 @@ use Closure;
  * configured provider, so switching SANDBOX_PROVIDER never breaks existing projects and several providers can
  * run side by side. SandboxUpdater moves projects to the configured provider.
  */
-class RoutingSandboxProvider implements SandboxProvider
+class RoutingSandboxProvider implements ForksSandboxes, SandboxProvider
 {
     /** @var array<string, SandboxProvider> */
     protected array $providers = [];
@@ -51,6 +52,33 @@ class RoutingSandboxProvider implements SandboxProvider
         $this->owners[$id] = $name;
 
         return $id;
+    }
+
+    /**
+     * Whether the sandbox's own provider forks it, and new sandboxes are made there too: a fork stays on its source's
+     * provider, so one moving to another provider is copied instead (TASK-003).
+     */
+    public function canFork(string $id, ?int $deviceId = null): bool
+    {
+        $owner = $this->owner($id);
+        $provider = $this->provider($owner);
+
+        return $owner === ($deviceId !== null ? 'device' : $this->default) && $provider instanceof ForksSandboxes && $provider->canFork($id);
+    }
+
+    public function fork(string $id, SandboxSpec $spec): string
+    {
+        $name = $this->owner($id);
+        $provider = $this->provider($name);
+
+        if (! $provider instanceof ForksSandboxes || ! $this->canFork($id, $spec->deviceId)) {
+            throw new SandboxException("This sandbox can't be forked where its copy would be made.");
+        }
+
+        $copy = $provider->fork($id, $spec);
+        $this->owners[$copy] = $name;
+
+        return $copy;
     }
 
     public function start(string $id): void
