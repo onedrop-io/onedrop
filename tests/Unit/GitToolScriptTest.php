@@ -13,6 +13,8 @@ beforeEach(function () {
     putenv('GIT_CONFIG_VALUE_0=0');
 
     $this->workspace = sys_get_temp_dir().'/onedrop-git-tool-'.uniqid();
+    // Its own name, so test runs at the same time (parallel processes, other checkouts) don't take each other's.
+    $this->bundle = '/tmp/onedrop-test-pull-'.uniqid().'.bundle';
     File::ensureDirectoryExists($this->workspace);
     $sandbox = dirname(__DIR__, 2).'/docker/sandbox';
 
@@ -34,6 +36,7 @@ beforeEach(function () {
 
 afterEach(function () {
     File::deleteDirectory($this->workspace);
+    File::delete($this->bundle);
     putenv('GIT_CONFIG_COUNT');
     putenv('GIT_CONFIG_KEY_0');
     putenv('GIT_CONFIG_VALUE_0');
@@ -292,20 +295,20 @@ test('a pull refused for uncommitted changes names the files in the way', functi
 
     $remote = sys_get_temp_dir().'/onedrop-git-remote-'.uniqid();
     Process::run(['git', 'clone', '-q', $this->workspace, $remote])->throw();
-    Process::path($remote)->run('echo A > a.txt && echo B > b.txt && echo N > new.txt && git add -A && git -c user.name=Me -c user.email=me@example.com commit -q -m "From the remote" && git bundle create -q /tmp/onedrop-test-pull.bundle main')->throw();
+    Process::path($remote)->run('echo A > a.txt && echo B > b.txt && echo N > new.txt && git add -A && git -c user.name=Me -c user.email=me@example.com commit -q -m "From the remote" && git bundle create -q '.$this->bundle.' main')->throw();
 
     ($this->write)('a.txt', 'mine');
     ($this->write)('b.txt', 'mine too');
 
-    expect(($this->tool)(['op' => 'pulled', 'branch' => 'main', 'bundle' => '/tmp/onedrop-test-pull.bundle'])['error'])
+    expect(($this->tool)(['op' => 'pulled', 'branch' => 'main', 'bundle' => $this->bundle])['error'])
         ->toBe('Your uncommitted changes to a.txt and b.txt would be overwritten. Commit or discard them, then pull again.');
 
     // A new file of the same name, not yet committed, is in the way too.
     ($this->data)(['op' => 'discard']);
     ($this->write)('new.txt', 'mine');
-    Process::path($remote)->run('git bundle create -q /tmp/onedrop-test-pull.bundle main')->throw();
+    Process::path($remote)->run('git bundle create -q '.$this->bundle.' main')->throw();
 
-    expect(($this->tool)(['op' => 'pulled', 'branch' => 'main', 'bundle' => '/tmp/onedrop-test-pull.bundle'])['error'])
+    expect(($this->tool)(['op' => 'pulled', 'branch' => 'main', 'bundle' => $this->bundle])['error'])
         ->toBe('Your uncommitted changes to new.txt would be overwritten. Commit or discard them, then pull again.');
 
     File::deleteDirectory($remote);
@@ -323,20 +326,20 @@ test('what the platform pushed and pulled is tracked, and pulls only fast-forwar
     // The remote gains a commit on top of what we have: a fast-forward.
     $remote = sys_get_temp_dir().'/onedrop-git-remote-'.uniqid();
     Process::run(['git', 'clone', '-q', $this->workspace, $remote])->throw();
-    Process::path($remote)->run('echo c > c.txt && git add c.txt && git -c user.name=Me -c user.email=me@example.com commit -q -m "From the remote" && git bundle create -q /tmp/onedrop-test-pull.bundle main')->throw();
+    Process::path($remote)->run('echo c > c.txt && git add c.txt && git -c user.name=Me -c user.email=me@example.com commit -q -m "From the remote" && git bundle create -q '.$this->bundle.' main')->throw();
 
-    $status = ($this->data)(['op' => 'pulled', 'branch' => 'main', 'bundle' => '/tmp/onedrop-test-pull.bundle']);
+    $status = ($this->data)(['op' => 'pulled', 'branch' => 'main', 'bundle' => $this->bundle]);
 
     expect(File::get("{$this->workspace}/c.txt"))->toBe("c\n")
         ->and($status['tracking'])->toBe(['ahead' => 0, 'behind' => 0])
-        ->and(File::exists('/tmp/onedrop-test-pull.bundle'))->toBeFalse();
+        ->and(File::exists($this->bundle))->toBeFalse();
 
     // Both sides move on: refused, for the agent to merge.
     ($this->write)('a.txt', 'local again');
     ($this->data)(['op' => 'commit', 'message' => 'Local again']);
-    Process::path($remote)->run('echo d > d.txt && git add d.txt && git -c user.name=Me -c user.email=me@example.com commit -q -m "Remote again" && git bundle create -q /tmp/onedrop-test-pull.bundle main')->throw();
+    Process::path($remote)->run('echo d > d.txt && git add d.txt && git -c user.name=Me -c user.email=me@example.com commit -q -m "Remote again" && git bundle create -q '.$this->bundle.' main')->throw();
 
-    expect(($this->tool)(['op' => 'pulled', 'branch' => 'main', 'bundle' => '/tmp/onedrop-test-pull.bundle'])['error'])
+    expect(($this->tool)(['op' => 'pulled', 'branch' => 'main', 'bundle' => $this->bundle])['error'])
         ->toBe('This branch and the remote both have new commits. Ask the agent to merge them.');
 
     File::deleteDirectory($remote);
@@ -394,10 +397,10 @@ test('a pull brings in every branch and tag the platform fetched, keeping a tag 
     ($this->git)('tag', 'v1');
     $remote = sys_get_temp_dir().'/onedrop-git-remote-'.uniqid();
     Process::run(['git', 'clone', '-q', $this->workspace, $remote])->throw();
-    Process::path($remote)->run('git tag -f v1 HEAD && git switch -q -c feature && echo f > f.txt && git add f.txt && git -c user.name=Me -c user.email=me@example.com commit -q -m Feature && git tag v2 && git bundle create -q /tmp/onedrop-test-pull.bundle --branches --tags')->throw();
+    Process::path($remote)->run('git tag -f v1 HEAD && git switch -q -c feature && echo f > f.txt && git add f.txt && git -c user.name=Me -c user.email=me@example.com commit -q -m Feature && git tag v2 && git bundle create -q '.$this->bundle.' --branches --tags')->throw();
     Process::path($remote)->run('git commit -q --allow-empty -m x')->output();
 
-    ($this->data)(['op' => 'pulled', 'branch' => 'main', 'bundle' => '/tmp/onedrop-test-pull.bundle']);
+    ($this->data)(['op' => 'pulled', 'branch' => 'main', 'bundle' => $this->bundle]);
 
     expect(($this->git)('for-each-ref', '--format=%(refname)', 'refs/remotes/origin'))->toBe("refs/remotes/origin/feature\nrefs/remotes/origin/main")
         ->and(($this->git)('rev-parse', 'v2'))->toBe(trim(Process::path($remote)->run(['git', 'rev-parse', 'v2'])->output()))
