@@ -2827,9 +2827,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## LOCAL-007: Coding agents know how to use a local stack
 
 - The first `onedrop up` in a terminal should offer to tell the coding agents on the computer (Claude Code, Codex, Cursor) how to work with it, with no account (`onedrop agents` does it any time).
-- An agent's session in a repository that has run `onedrop up` should hear the worktree's address and to use `onedrop exec` and `onedrop logs`; while the repository has no `.onedrop/dev`, it should hear that it's missing and how to write one (`onedrop context`). Elsewhere it should hear nothing.
+- An agent's session in a repository that has run `onedrop up` should hear the worktree's address and to use `onedrop exec` and `onedrop logs`; it should hear that the copy starts the app by itself the usual way for its kind, as a guess to check at the address, and to write `.onedrop/dev` when onedrop can't tell how or something has to happen that the repository doesn't say (`onedrop context`). Elsewhere it should hear nothing.
 - The agent's tools (`onedrop_url`, `onedrop_status`, `onedrop_exec`, `onedrop_logs`) should answer from the local stack in a repository that isn't linked, and `onedrop_share_link` should say that sharing needs the repository linked.
-- OneDrop's skill should cover both places, say which apps start without `.onedrop/dev`, and how to write one from what the repository has when they don't.
+- OneDrop's skill should cover both places, say which apps start without `.onedrop/dev`, have the agent check a guessed start by using the app, and write `.onedrop/dev` (from what onedrop ran, or from what the repository has) only for what the repository's files don't say: seed data, a worker, a build first, a step from the README.
 
 ## LOCAL-008: Most apps start without `.onedrop/dev`
 

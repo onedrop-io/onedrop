@@ -438,10 +438,9 @@ pub fn context(dir: &Path) -> Option<String> {
     } else {
         // Asking the stack would wake it at every session's start, so the note says what it does (LOCAL-008).
         "started the usual way for its kind of app (Node, Rails, Laravel, Django, Go, Rust, Phoenix, Spring, .NET, \
-         Docker Compose and others); if \
-         the address says onedrop can't tell how to start it, write `.onedrop/dev`, an executable script that \
-         installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT (the onedrop \
-         skill shows how), then run `onedrop up`"
+         Docker Compose and others), a guess from its files: when setting the project up, check the app works at the \
+         address, and write `.onedrop/dev` (an executable script that starts it on $PORT; the onedrop skill shows \
+         how) when it can't tell how to start it or something has to happen that the repository doesn't say"
             .to_string()
     };
 
@@ -555,7 +554,7 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("can't tell how to start it, write `.onedrop/dev`"),
+            text.contains("check the app works at the address, and write `.onedrop/dev`"),
             "{text}"
         );
 

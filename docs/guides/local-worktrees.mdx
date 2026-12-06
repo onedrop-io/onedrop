@@ -44,7 +44,7 @@ Before any of these, the copy starts the repository's own Compose services (data
 
 ### When the app needs `.onedrop/dev`
 
-Write a `.onedrop/dev` script when the app could start more than one way (a Django app that also has a `dev` script, a Go app with several commands, a Cargo workspace, a repository of several packages), is a kind not in the table, or needs steps the usual way leaves out, like seeding its data or a second server. The address then shows a placeholder saying why, and `onedrop up` prints what to ask your agent for. `.onedrop/dev` always wins when the repository has one.
+You never need `.onedrop/dev` for an app that starts on its own. It's for what the repository's files don't say: write one when the app could start more than one way (a Django app that also has a `dev` script, a Go app with several commands, a Cargo workspace, a repository of several packages), is a kind not in the table, or needs steps the usual way leaves out, like seeding its data or a second server. The address then shows a placeholder saying why, and `onedrop up` prints what to ask your agent for. `.onedrop/dev` always wins when the repository has one.
 
 The script installs the app's dependencies, runs its migrations and starts it in the foreground on `$PORT`, the same way every time:
 
@@ -63,7 +63,7 @@ Make it executable (`chmod +x .onedrop/dev`) and commit it, so every worktree ha
 
 The first `onedrop up` offers to tell your coding agents (Claude Code, Codex and Cursor) how to work with it; `onedrop agents` does it any time. They get OneDrop's skill and its tools (`onedrop mcp`), and Claude Code also hears at the start of each session where this worktree's copy is and how to use it.
 
-When the copy can't start the app by itself, your agent reads your Compose file, devcontainer, `Procfile` or README, writes the script, and checks it at the address. Any other agent can do it from what `onedrop up` prints:
+When you ask your agent to set the project up, it checks the app at the address. If the copy couldn't start it, or something's missing (seed data, a worker, a step from the README), it writes the script, starting from what onedrop ran, and checks it again. Any other agent can do it from what `onedrop up` prints:
 
 > onedrop can't tell how to start this repository's app by itself. Write .onedrop/dev so it can: an executable script that installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT, the same way every time. Docker runs inside, for its Compose services. Check it with `onedrop up` and the address it prints.
 
