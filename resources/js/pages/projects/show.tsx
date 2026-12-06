@@ -513,7 +513,7 @@ export default function ShowProject({
                 </HeaderActions>
             )}
 
-            <div className="flex h-[calc(100svh-4rem)] min-h-0 flex-col md:h-[calc(100svh-5rem)] lg:flex-row">
+            <div className="flex h-[calc(100svh-4rem-var(--impersonation-bar))] min-h-0 flex-col md:h-[calc(100svh-5rem)] lg:flex-row">
                 <MobileViewTabs
                     view={mobileView}
                     onChange={setMobileView}

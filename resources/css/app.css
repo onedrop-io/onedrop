@@ -399,6 +399,24 @@
 }
 
 /*
+ * While an admin impersonates someone (USR-003), phones show the banner as a bar across the top that pushes the page
+ * down, rather than a pill floating over it. Pages sized to the screen subtract --impersonation-bar from their height.
+ */
+:root {
+    --impersonation-bar: 0px;
+}
+
+@media (width < 40rem) {
+    html.impersonating {
+        --impersonation-bar: 2.25rem;
+    }
+
+    html.impersonating body {
+        padding-top: var(--impersonation-bar);
+    }
+}
+
+/*
  * Thin, rounded scrollbars on a clear track, the same everywhere in the app: dark in dark mode, light in light mode.
  * Chrome and Safari use the ::-webkit-scrollbar rules (Chrome ignores them once scrollbar-color is set, so that's
  * left to Firefox, which has no ::-webkit-scrollbar). The Shell's terminal gets the same look from shell-keys.js.

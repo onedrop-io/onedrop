@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { UserRoundCog } from 'lucide-react';
+import { useEffect } from 'react';
 import ImpersonationController from '@/actions/App/Http/Controllers/ImpersonationController';
 
 /**
@@ -16,6 +17,17 @@ function stopImpersonating() {
 /** Shown on every page while an admin is signed in as someone else (USR-003). */
 export default function ImpersonationBanner() {
     const { auth, impersonator } = usePage().props;
+    const isImpersonating = Boolean(impersonator && auth?.user);
+
+    // On a phone the banner is a bar across the top; this class makes room for it (app.css).
+    useEffect(() => {
+        document.documentElement.classList.toggle(
+            'impersonating',
+            isImpersonating,
+        );
+
+        return () => document.documentElement.classList.remove('impersonating');
+    }, [isImpersonating]);
 
     if (!impersonator || !auth?.user) {
         return null;
@@ -24,7 +36,7 @@ export default function ImpersonationBanner() {
     return (
         <div
             role="status"
-            className="pointer-events-auto fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-1/2 z-[100] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-amber-500 py-1 pr-1 pl-3 text-xs whitespace-nowrap text-amber-950 shadow-lg sm:top-auto sm:bottom-4 sm:gap-3 sm:py-2 sm:pr-4 sm:pl-4 sm:text-sm"
+            className="pointer-events-auto fixed inset-x-0 top-0 z-[100] flex h-(--impersonation-bar) items-center justify-center gap-2 bg-amber-500 px-3 text-xs whitespace-nowrap text-amber-950 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-1/2 sm:h-auto sm:-translate-x-1/2 sm:gap-3 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm sm:shadow-lg"
             data-test="impersonation-banner"
         >
             <UserRoundCog className="size-4 shrink-0" />
@@ -39,7 +51,7 @@ export default function ImpersonationBanner() {
             <button
                 type="button"
                 onClick={stopImpersonating}
-                className="shrink-0 rounded-full bg-amber-950/10 px-2.5 py-1 font-medium sm:bg-transparent sm:p-0 sm:underline sm:underline-offset-4"
+                className="shrink-0 rounded-full bg-amber-950/10 px-2.5 py-0.5 font-medium sm:bg-transparent sm:p-0 sm:underline sm:underline-offset-4"
                 data-test="stop-impersonating"
             >
                 Stop<span className="hidden sm:inline"> impersonating</span>

@@ -130,7 +130,7 @@ export default function ShellShow({
                 <ShellMenu organization={organization.slug} />
             </HeaderActions>
             <div
-                className="relative flex h-[calc(100svh-4rem)] min-h-0 flex-col bg-well md:h-[calc(100svh-5rem)]"
+                className="relative flex h-[calc(100svh-4rem-var(--impersonation-bar))] min-h-0 flex-col bg-well md:h-[calc(100svh-5rem)]"
                 data-test="shell-page"
             >
                 {url ? (

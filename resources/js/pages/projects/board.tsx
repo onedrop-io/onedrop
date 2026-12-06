@@ -110,7 +110,7 @@ export default function Board({
     return (
         <>
             <Head title={`Board · ${project.name}`} />
-            <div className="flex h-[calc(100svh-4rem)] min-h-0 flex-col md:h-[calc(100svh-5rem)]">
+            <div className="flex h-[calc(100svh-4rem-var(--impersonation-bar))] min-h-0 flex-col md:h-[calc(100svh-5rem)]">
                 <div className="flex items-center justify-between gap-2 px-4 py-3">
                     <h1 className="text-lg font-semibold">Board</h1>
                     <Button asChild size="sm" data-test="board-new-task">
