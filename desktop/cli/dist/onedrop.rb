@@ -1,9 +1,9 @@
 # The Homebrew formula for the `onedrop` command (WT-001), a template for the onedrop-io/homebrew-tap repository
 # (Formula/onedrop.rb): brew install onedrop-io/tap/onedrop.
-# On each desktop release, fill in VERSION and each archive's SHA256 (the onedrop-<target>.tar.gz files on the
-# desktop-v<version> release).
+# formula.sh fills in VERSION and each archive's SHA256 (the onedrop-<target>.tar.gz files on the desktop-v<version>
+# release), and the desktop workflow pushes the result to the tap on each release.
 class Onedrop < Formula
-  desc "Sync your git worktrees to OneDrop: a working address, shell and logs per worktree"
+  desc "A full-stack address for every git worktree, on this computer or on OneDrop"
   homepage "https://onedrop.io"
   version "VERSION"
 

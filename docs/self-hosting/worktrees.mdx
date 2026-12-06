@@ -35,7 +35,7 @@ RUN_DOCKER_TESTS=1 cargo test -p onedrop-local --test docker   # real Docker and
 
 Point it at a local install with `--server http://localhost:8000`. Sandboxes there must reach the app (see [SBX-015's tunnel](/self-hosting/sandboxes) for cloud providers); with `SANDBOX_PROVIDER=docker` they do.
 
-Releases build the command with the desktop app (`.github/workflows/desktop.yml`), for the same systems, and publish it to the Homebrew tap and the install scripts.
+Releases build the command with the desktop app (`.github/workflows/desktop.yml`), for the same systems, and attach it to the release, where the install scripts (`desktop/cli/dist/install.sh`, `install.ps1`) download it. The Homebrew tap, [`onedrop-io/homebrew-tap`](https://github.com/onedrop-io/homebrew-tap), follows each release within the hour: a workflow there fills in `desktop/cli/dist/onedrop.rb` with `formula.sh` and commits it. Change the formula here, not in the tap.
 
 ## The Claude Code plugin from source
 
