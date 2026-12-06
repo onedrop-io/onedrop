@@ -414,6 +414,18 @@
     html.impersonating body {
         padding-top: var(--impersonation-bar);
     }
+
+    /* Screen-high containers leave room for it, so the page doesn't scroll by the bar's height. */
+    html.impersonating .min-h-svh {
+        min-height: calc(100svh - var(--impersonation-bar));
+    }
+
+    /* Side panels (the phone's menu is one) start below the bar instead of under it. */
+    html.impersonating [data-slot='sheet-content'],
+    html.impersonating [data-slot='sidebar'][data-mobile='true'] {
+        top: var(--impersonation-bar);
+        height: auto;
+    }
 }
 
 /*
