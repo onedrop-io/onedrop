@@ -401,6 +401,7 @@
 /*
  * While an admin impersonates someone (USR-003), phones show the banner as a bar across the top that pushes the page
  * down, rather than a pill floating over it. Pages sized to the screen subtract --impersonation-bar from their height.
+ * Dialogs, sheets and the phone's menu (z-50) cover the bar, so their own close buttons stay on their own background.
  */
 :root {
     --impersonation-bar: 0px;
@@ -418,13 +419,6 @@
     /* Screen-high containers leave room for it, so the page doesn't scroll by the bar's height. */
     html.impersonating .min-h-svh {
         min-height: calc(100svh - var(--impersonation-bar));
-    }
-
-    /* Side panels (the phone's menu is one) start below the bar instead of under it. */
-    html.impersonating [data-slot='sheet-content'],
-    html.impersonating [data-slot='sidebar'][data-mobile='true'] {
-        top: var(--impersonation-bar);
-        height: auto;
     }
 }
 

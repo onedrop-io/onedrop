@@ -36,7 +36,7 @@ export default function ImpersonationBanner() {
     return (
         <div
             role="status"
-            className="pointer-events-auto fixed inset-x-0 top-0 z-[100] flex h-(--impersonation-bar) items-center justify-center gap-2 bg-amber-500 px-3 text-xs whitespace-nowrap text-amber-950 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-1/2 sm:h-auto sm:-translate-x-1/2 sm:gap-3 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm sm:shadow-lg"
+            className="pointer-events-auto fixed inset-x-0 top-0 z-40 flex h-(--impersonation-bar) items-center justify-center gap-2 bg-amber-500 px-3 text-xs whitespace-nowrap text-amber-950 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-1/2 sm:h-auto sm:z-[100] sm:-translate-x-1/2 sm:gap-3 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm sm:shadow-lg"
             data-test="impersonation-banner"
         >
             <UserRoundCog className="size-4 shrink-0" />
