@@ -15,7 +15,7 @@ RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https:
 # Postgres's own apt repository, so psql and pg_dump are the newest major and work with any server version (Debian's
 # are 15, and pg_dump refuses newer servers). The -dev libraries build native packages (Ruby's gems: pg, mysql2, psych).
 RUN apt-update \
-    && apt-get install -y --no-install-recommends git curl unzip ca-certificates sqlite3 libsqlite3-dev libpq-dev libzip-dev libyaml-dev libffi-dev default-libmysqlclient-dev procps openssh-server bash-completion vim ncdu rsync inotify-tools tmux zstd \
+    && apt-get install -y --no-install-recommends git curl unzip ca-certificates sqlite3 libsqlite3-dev libpq-dev libzip-dev libyaml-dev libffi-dev default-libmysqlclient-dev libvips42 procps openssh-server bash-completion vim ncdu rsync inotify-tools tmux zstd \
     && docker-php-ext-install pdo_sqlite pdo_pgsql pdo_mysql zip pcntl \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && install -m 0755 -d /etc/apt/keyrings \

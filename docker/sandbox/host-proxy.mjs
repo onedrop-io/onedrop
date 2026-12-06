@@ -160,13 +160,28 @@ function visitorHost(req) {
     );
 }
 
+/** Whether the folder holds a Rails app (its bin/rails and config/application.rb). */
+function isRails() {
+    return (
+        existsSync(`${WORKSPACE_ROOT}/bin/rails`) &&
+        existsSync(`${WORKSPACE_ROOT}/config/application.rb`)
+    );
+}
+
 function rewrite(req, port = appPort) {
     const headers = { ...req.headers };
     const originalHost = visitorHost(req);
 
     delete headers['x-onedrop-host'];
 
-    headers['x-forwarded-host'] = originalHost;
+    // Rails checks X-Forwarded-Host against its own config.hosts (Fizzy lists only its own names) and against the
+    // page's Origin (which is localhost here), so a Rails app sees only localhost; its links come back pointed at
+    // the visitor's address like any other app's.
+    if (isRails()) {
+        delete headers['x-forwarded-host'];
+    } else {
+        headers['x-forwarded-host'] = originalHost;
+    }
     headers['x-forwarded-proto'] = visitorProto(req);
     headers.host = `localhost:${port}`;
 

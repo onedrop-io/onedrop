@@ -29,6 +29,8 @@ Needs the sandbox image built from this checkout (`php artisan sandbox:build-ima
 - [ ] A repository with a Compose file running only Postgres plus a Node app that reads it: `up` names the Compose services, and the app reaches the database.
 - [ ] Laravel Sail (its Compose file runs the app): `up` says `docker compose up` with Sail's port, and the app shows.
 - [ ] A new Rails app (`rails new shop`): the first `up` installs its Ruby and gems (minutes), the welcome page shows, and a second worktree starts without downloading them again (`docker volume ls` shows `onedrop-local-cache`).
+- [ ] [Fizzy](https://github.com/basecamp/fizzy), a Rails app with its own `config.hosts` and Active Storage images: the sign-in page shows at the address (no "Blocked hosts"), and entering an email goes on to "Check your email" (no CSRF error).
+- [ ] [Mastodon](https://github.com/mastodon/mastodon): `up` says its Docker Compose file can't be read (env file .env.production not found) and prints the prompt; your agent's `.onedrop/dev` then starts it.
 - [ ] A Go app and a Rust app that read `$PORT`: each shows at the address, and an edit to a `.go` or `.rs` file restarts it (`onedrop logs`).
 - [ ] A Spring Boot app from start.spring.io, a `dotnet new web` app and a `mix phx.new` app: each installs its language on first use and shows at the address.
 - [ ] A Django app that also has a `dev` script, and a Go app with two commands in `cmd/`: the address shows a placeholder saying why, and `up` prints the prompt for your agent.
