@@ -43,6 +43,7 @@
         "@radix-ui/react-toggle-group": "^1.1.2",
         "@radix-ui/react-tooltip": "^1.1.8",
         "@sentry/react": "^11.21.0",
+        "@streamdown/mermaid": "^1.0.4",
         "@tailwindcss/vite": "^4.1.11",
         "@tauri-apps/api": "^2.12.1",
         "@tauri-apps/plugin-notification": "^2.5.1",
