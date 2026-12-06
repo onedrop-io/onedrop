@@ -85,8 +85,8 @@ test('the agent links to the Database tool when asked about the database, and to
         ->toContain('Questions about the database (its schema, tables, columns or rows) always get a link to `#tool=database`')
         ->toContain('`#tool=secrets`');
 
-    // Every section linked to is one the Tools panel has, so the link opens it.
-    $panel = file_get_contents(dirname(__DIR__, 2).'/resources/js/components/workspace/tools-panel.tsx');
+    // Every section linked to is one the Tools tab has, so the link opens it.
+    $panel = file_get_contents(dirname(__DIR__, 2).'/resources/js/lib/tool-sections.ts');
     preg_match_all('/#tool=([a-z-]+)/', $instructions, $linked);
 
     foreach (array_unique($linked[1]) as $tool) {

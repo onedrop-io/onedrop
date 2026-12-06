@@ -1,3 +1,4 @@
+import { Wrench } from 'lucide-react';
 import { cloneElement, isValidElement, useState } from 'react';
 import type {
     AnchorHTMLAttributes,
@@ -19,6 +20,7 @@ import CodeHighlight from '@/components/code-highlight';
 import PanZoom from '@/components/pan-zoom';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { mermaidDiagrams } from '@/lib/mermaid-diagrams';
+import { toolSection } from '@/lib/tool-sections';
 import { cn } from '@/lib/utils';
 import { openWorkspaceTool, toolFromLink } from '@/lib/workspace-view';
 
@@ -96,8 +98,8 @@ const components: Components = {
 };
 
 /**
- * A link in the agent's reply. One to a Tools section (`#tool=database`, AGT-022) opens it in the workspace;
- * any other opens in a new tab.
+ * A link in the agent's reply. One to a Tools section (`#tool=database`, AGT-022) is a button, with the section's
+ * icon, that opens it in the workspace; any other opens in a new tab.
  */
 function ChatLink({
     node, // eslint-disable-line no-unused-vars
@@ -108,16 +110,18 @@ function ChatLink({
     const tool = toolFromLink(href);
 
     if (tool) {
+        const Icon = toolSection(tool)?.icon ?? Wrench;
+
         return (
-            <a
-                href={href}
-                className={cn(linkClass, className)}
-                onClick={(event) => {
-                    event.preventDefault();
-                    openWorkspaceTool(tool);
-                }}
-                {...props}
-            />
+            <button
+                type="button"
+                data-tool={tool}
+                className="mx-0.5 inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 align-middle text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+                onClick={() => openWorkspaceTool(tool)}
+            >
+                <Icon className="size-3.5 text-muted-foreground" />
+                {props.children}
+            </button>
         );
     }
 

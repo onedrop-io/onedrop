@@ -1251,6 +1251,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - User should get a link to the Database tool when they ask the agent about the app's database (its schema, tables or data), along with the answer.
 - User should get a link to the matching Tools section when the agent answers about something a tool shows (secrets, users, storage, flags, publishing…).
+- User should see the link as a small button with the section's icon, in the line of text.
 - User should see that section open next to the chat when they click the link, without leaving the page.
 
 ## AGT-023: See when things happened in the chat

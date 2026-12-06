@@ -50,7 +50,7 @@ test('a mermaid block in an agent reply is drawn as a diagram', function () {
         ->assertNoJavaScriptErrors();
 })->group('AGT-005');
 
-test('a link to a Tools section in an agent reply opens it next to the chat', function () {
+test('a link to a Tools section in an agent reply is a button that opens it next to the chat', function () {
     $this->project->messages()->create([
         'role' => MessageRole::Assistant,
         'content' => 'You have a `users` table. See it in the [Database](#tool=database) tool.',
@@ -59,7 +59,9 @@ test('a link to a Tools section in an agent reply opens it next to the chat', fu
     $this->actingAs($this->user);
 
     visit("/projects/{$this->project->id}")
-        ->click('Database')
+        ->assertPresent('[data-test="message-assistant"] button[data-tool="database"] svg')
+        ->assertSeeIn('[data-test="message-assistant"] button[data-tool="database"]', 'Database')
+        ->click('[data-test="message-assistant"] button[data-tool="database"]')
         ->assertQueryStringHas('tool', 'database')
         ->assertNoJavaScriptErrors();
 })->group('AGT-022');
