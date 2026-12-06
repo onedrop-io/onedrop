@@ -2836,11 +2836,16 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Developer should get a running app at the address without writing anything when the repository's app starts one clear way; `.onedrop/dev` is only for an app that starts several possible ways or needs special steps.
 - A copy with no `.onedrop/dev` should start, from the repository's top folder:
   - **Docker Compose with the app in it** (a service built from, or mounting, the repository): `docker compose up`, showing the app's web port.
-  - **Laravel** (`artisan`): Composer's packages, a `.env` from `.env.example` with a key, migrations, the assets built as they change, the queue, and `php artisan serve`.
-  - **Django** (`manage.py`): its packages (uv, or `requirements.txt`) in a virtualenv outside the folder, migrations, and `runserver`.
-  - **Node** (`package.json`'s `dev` script, else `start`): its packages with the package manager its lockfile names, then the script on `$PORT` (with `--port` for Vite, Astro, Nuxt, Angular and the like).
-  - Before Laravel, Django or Node, the repository's Compose services (databases, Redis) when it has a Compose file without the app in it.
-- It should not guess when the app could start more than one way (a Django app with a `dev` script, a repository of several packages) or when it's none of these (Ruby, Go and others): the placeholder and `up` say why, and to ask a coding agent for `.onedrop/dev`.
+  - **Node** (`package.json`'s `dev` script, else `start`) and **Deno** (`deno.json`'s `dev` task): its packages with the package manager its lockfile names, then the script on `$PORT` (with `--port` for Vite, Astro, Nuxt, Angular and the like).
+  - **Laravel** (`artisan`): Composer's packages, a `.env` from `.env.example` with a key, migrations, the assets built as they change, the queue, and `php artisan serve`. **Symfony** and other PHP (`public/index.php` or `index.php`): Composer's packages and PHP's server.
+  - **Django** (`manage.py`), **FastAPI**, **Starlette** and **Flask** (the file that makes the app): its packages (uv, Poetry or `requirements.txt`) in a virtualenv outside the folder, Django's migrations, and its server with reload.
+  - **Rails** (`bin/rails`): its Ruby (`.ruby-version`, `.tool-versions` or the Gemfile), its gems, `db:prepare`, `Procfile.dev`'s other processes (CSS and JS watchers), and its server on `$PORT`. **Rack** (`config.ru`) and **Jekyll** too.
+  - **Go** (a main package at the top or a single one in `cmd/`) and **Rust** (a crate with one binary): run again on every change.
+  - **Phoenix** (`mix.exs`): its Erlang and Elixir, packages, migrations and `mix phx.server`. **Spring Boot** (with its `mvnw` or `gradlew`): its Java and `spring-boot:run` or `bootRun`. **.NET** (one project at the top): `dotnet watch run`. **Hugo**: `hugo server`.
+  - A **static site** (only an `index.html`): served as files.
+  - Before any of these, the repository's Compose services (databases, Redis) when it has a Compose file without the app in it.
+- Languages the sandbox doesn't have (Ruby, Rust, Java, Elixir, .NET, Hugo, Go, Deno, Bun) should install on first use at the version the repository names, and local stacks should share them and their packages, so a new worktree doesn't download them again.
+- It should not guess when the app could start more than one way (a Django app with a `dev` script, two kinds of app, a Go app with several commands, a Cargo workspace) or when it's none of these (an Elixir app that isn't Phoenix, a Dockerfile alone): the placeholder and `up` say why, and to ask a coding agent for `.onedrop/dev`. A file for tooling (a Gemfile for CocoaPods) shouldn't stop another app from starting.
 - `.onedrop/dev` should always win when the repository has one.
 - `up` should say how the app was started ("Started with npm run dev (package.json's dev script)"), and the app's output (`onedrop logs`) should start with the same line.
 - OneDrop's previews should start a project the same way when it has no `.onedrop/dev`.

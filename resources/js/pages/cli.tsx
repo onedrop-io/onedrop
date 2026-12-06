@@ -43,7 +43,7 @@ const STEPS: { title: string; body: string; lines: Line[] }[] = [
     },
     {
         title: 'Start your main checkout',
-        body: 'onedrop starts your app the usual way for its kind: Docker Compose, Laravel, Django or package.json’s dev script. Every new worktree starts as a copy of it, its database included. An app that needs special steps gets a .onedrop/dev script, which your coding agent writes.',
+        body: 'onedrop starts your app the usual way for its kind: Node, Rails, Laravel, Django, Go, Rust, Phoenix, Docker Compose and more. Every new worktree starts as a copy of it, its database included. An app that needs special steps gets a .onedrop/dev script, which your coding agent writes.',
         lines: [
             { type: 'command', text: 'cd ~/code/shop' },
             { type: 'command', text: 'onedrop up' },

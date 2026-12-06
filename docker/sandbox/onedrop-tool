@@ -56,6 +56,8 @@ helm=4.3.0
 k9s=0.51.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 kubectl=1.37.1
+# renovate: datasource=github-releases depName=jdx/mise
+mise=2026.12.4
 # renovate: datasource=github-releases depName=mongodb-js/mongosh
 mongosh=2.12.0
 # renovate: datasource=npm depName=neonctl
@@ -90,6 +92,8 @@ tofu=1.13.1
 turso=1.0.33
 # renovate: datasource=npm depName=vercel
 vercel=62.2.0
+# renovate: datasource=github-releases depName=watchexec/watchexec
+watchexec=2.8.0
 # renovate: datasource=npm depName=wrangler
 wrangler=4.147.0
 
@@ -114,6 +118,7 @@ TOOLS=(
     'helm|helm|Helm (Kubernetes)'
     'k9s|k9s|k9s (Kubernetes)'
     'kubectl|kubectl|Kubernetes'
+    'mise|mise|mise (language versions: Ruby, Rust, Java, Elixir, .NET…)'
     'mongosh|mongosh|MongoDB shell'
     'neonctl|neonctl neon|Neon'
     'netlify|netlify ntl|Netlify'
@@ -131,6 +136,7 @@ TOOLS=(
     'tofu|tofu|OpenTofu'
     'turso|turso|Turso'
     'vercel|vercel|Vercel'
+    'watchexec|watchexec|watchexec (runs a command again when files change)'
     'wrangler|wrangler|Cloudflare Workers'
 )
 
@@ -234,6 +240,7 @@ install_go() {
 install_helm() { untar "https://get.helm.sh/helm-v$v-linux-$goarch.tar.gz" --strip-components=1 "linux-$goarch/helm"; }
 install_k9s() { untar "https://github.com/derailed/k9s/releases/download/v$v/k9s_Linux_$goarch.tar.gz" k9s; }
 install_kubectl() { binary "https://dl.k8s.io/release/v$v/bin/linux/$goarch/kubectl" kubectl; }
+install_mise() { binary "https://github.com/jdx/mise/releases/download/v$v/mise-v$v-linux-${node}-musl" mise; }
 install_mongosh() {
     rmdir "$dir/bin"
     fetch "https://github.com/mongodb-js/mongosh/releases/download/v$v/mongosh-$v-linux-$node.tgz" | tar -xz -C "$dir" --strip-components=1
@@ -266,6 +273,7 @@ install_terraform() { unzip_to "https://releases.hashicorp.com/terraform/$v/terr
 install_tofu() { untar "https://github.com/opentofu/opentofu/releases/download/v$v/tofu_${v}_linux_$goarch.tar.gz" tofu; }
 install_turso() { untar "https://github.com/tursodatabase/turso-cli/releases/download/v$v/turso-cli_Linux_${arch/aarch64/arm64}.tar.gz" turso; }
 install_vercel() { npm_tool vercel; }
+install_watchexec() { fetch "https://github.com/watchexec/watchexec/releases/download/v$v/watchexec-$v-$arch-unknown-linux-musl.tar.xz" | tar -xJ -C "$dir/bin" --strip-components=1 "watchexec-$v-$arch-unknown-linux-musl/watchexec"; }
 install_wrangler() { npm_tool wrangler; }
 
 # install TOOL: install the current version once (two shells running it at once wait for each other), then remove

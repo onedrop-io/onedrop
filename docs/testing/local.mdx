@@ -28,7 +28,10 @@ Needs the sandbox image built from this checkout (`php artisan sandbox:build-ima
 - [ ] A Django app (`django-admin startproject shop .` with a `requirements.txt`): the address shows Django's start page.
 - [ ] A repository with a Compose file running only Postgres plus a Node app that reads it: `up` names the Compose services, and the app reaches the database.
 - [ ] Laravel Sail (its Compose file runs the app): `up` says `docker compose up` with Sail's port, and the app shows.
-- [ ] A Django app that also has a `dev` script, and a Rails app without Compose: the address shows a placeholder saying why, and `up` prints the prompt for your agent.
+- [ ] A new Rails app (`rails new shop`): the first `up` installs its Ruby and gems (minutes), the welcome page shows, and a second worktree starts without downloading them again (`docker volume ls` shows `onedrop-local-cache`).
+- [ ] A Go app and a Rust app that read `$PORT`: each shows at the address, and an edit to a `.go` or `.rs` file restarts it (`onedrop logs`).
+- [ ] A Spring Boot app from start.spring.io, a `dotnet new web` app and a `mix phx.new` app: each installs its language on first use and shows at the address.
+- [ ] A Django app that also has a `dev` script, and a Go app with two commands in `cmd/`: the address shows a placeholder saying why, and `up` prints the prompt for your agent.
 - [ ] Adding `.onedrop/dev` to any of them: the next `up` says "Started with .onedrop/dev" and runs it.
 
 ## A new worktree (LOCAL-002, LOCAL-003)

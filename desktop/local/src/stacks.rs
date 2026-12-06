@@ -482,10 +482,12 @@ pub async fn up(
 /// only decides when its server exits, so a script that appeared (or was being written) just after the container
 /// started would leave the placeholder up for good.
 ///
-/// With `fresh` (its processes just started) and an image whose `start.sh` doesn't yet wait for Docker inside before
+/// The shared cache volume's folder is the sandbox user's (an image from before it made the folder leaves a new
+/// volume root's). With `fresh` (its processes just started) and an image whose `start.sh` doesn't yet wait for Docker inside before
 /// starting the app (no `onedrop-docker-ready`), it waits for Docker here and starts the app again: started first, a
 /// script that asks Docker whether it has its images is told no and rebuilds them, which took minutes.
-pub const START_APP: &str = r#"for i in $(seq 1 40); do [ -s /tmp/onedrop-server.pid ] && break; sleep 0.25; done
+pub const START_APP: &str = r#"chown sandbox:sandbox /home/sandbox/.cache/onedrop 2>/dev/null
+for i in $(seq 1 40); do [ -s /tmp/onedrop-server.pid ] && break; sleep 0.25; done
 pid=$(cat /tmp/onedrop-server.pid 2>/dev/null) || exit 0
 if grep -qa placeholder "/proc/$pid/cmdline" 2>/dev/null && { [ -x /workspace/.onedrop/dev ] \
     || { [ -f /opt/onedrop/app-start.mjs ] && node /opt/onedrop/app-start.mjs plan >/dev/null 2>&1; }; }; then
@@ -880,6 +882,10 @@ fn mount(fields: &[(&str, &str)]) -> String {
         .join(",")
 }
 
+/// The volume every stack shares at `CACHE_MOUNT`: tools and languages' packages, never an app's own data.
+pub const CACHE_VOLUME: &str = "onedrop-local-cache";
+pub const CACHE_MOUNT: &str = "/home/sandbox/.cache/onedrop";
+
 /// `docker run`'s arguments for a stack: the worktree at /workspace (and the repository's git folder at its own
 /// path, so git works in a worktree), Docker inside on a volume of its own, the app's port published on 127.0.0.1.
 pub fn run_args(
@@ -918,6 +924,14 @@ pub fn run_args(
             ("type", "bind"),
             ("source", &path),
             ("target", "/workspace"),
+        ]),
+        // Every stack shares the tools that install on first use and languages' packages (Ruby, Rust, Go, Java…), so
+        // a new worktree doesn't download them again (LOCAL-008).
+        "--mount".to_string(),
+        mount(&[
+            ("type", "volume"),
+            ("source", CACHE_VOLUME),
+            ("target", CACHE_MOUNT),
         ]),
     ]);
 
@@ -1119,6 +1133,9 @@ mod tests {
         ));
         assert!(args.contains("--mount type=bind,\"source=/code/zap,wt/fix\",target=/workspace"));
         assert!(args.contains("--mount type=bind,source=/code/zap/.git,target=/code/zap/.git"));
+        assert!(args.contains(
+            "--mount type=volume,source=onedrop-local-cache,target=/home/sandbox/.cache/onedrop"
+        ));
         assert!(args.contains("--publish 127.0.0.1::8000"));
         assert!(args.contains("--publish 127.0.0.1::8081 --env PROXY_PORT=8081"));
         assert!(args.ends_with(" img"));

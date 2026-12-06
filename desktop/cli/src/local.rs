@@ -437,7 +437,8 @@ pub fn context(dir: &Path) -> Option<String> {
         "started by `.onedrop/dev`".to_string()
     } else {
         // Asking the stack would wake it at every session's start, so the note says what it does (LOCAL-008).
-        "started the usual way for its kind of app (Docker Compose, Laravel, Django, or package.json's dev script); if \
+        "started the usual way for its kind of app (Node, Rails, Laravel, Django, Go, Rust, Phoenix, Spring, .NET, \
+         Docker Compose and others); if \
          the address says onedrop can't tell how to start it, write `.onedrop/dev`, an executable script that \
          installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT (the onedrop \
          skill shows how), then run `onedrop up`"

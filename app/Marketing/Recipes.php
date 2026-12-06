@@ -40,7 +40,7 @@ class Recipes
                     ],
                     [
                         'title' => 'Run it in your main checkout',
-                        'body' => 'onedrop starts your app the usual way for its kind: your Docker Compose stack, Laravel, Django or package.json’s dev script, with your Compose services first. If your app could start more than one way, or needs special steps, it says why, and your agent writes .onedrop/dev (the script that starts it) for you. Every new worktree starts as a copy of main, data included, so get main the way new worktrees should start: seeded, migrated, signed in.',
+                        'body' => 'onedrop starts your app the usual way for its kind (Node, Rails, Laravel, Django, Go, Rust, Phoenix, your Docker Compose stack and more), with your Compose services first. If your app could start more than one way, or needs special steps, it says why, and your agent writes .onedrop/dev (the script that starts it) for you. Every new worktree starts as a copy of main, data included, so get main the way new worktrees should start: seeded, migrated, signed in.',
                         'code' => "onedrop up\n# ✓ main is at http://main.shop.localhost:7400\n# › Started with npm run dev (package.json's dev script)",
                     ],
                     [

@@ -13,9 +13,9 @@ RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https:
     && chmod +x /usr/local/bin/apt-update
 
 # Postgres's own apt repository, so psql and pg_dump are the newest major and work with any server version (Debian's
-# are 15, and pg_dump refuses newer servers).
+# are 15, and pg_dump refuses newer servers). The -dev libraries build native packages (Ruby's gems: pg, mysql2, psych).
 RUN apt-update \
-    && apt-get install -y --no-install-recommends git curl unzip ca-certificates sqlite3 libsqlite3-dev libpq-dev libzip-dev procps openssh-server bash-completion vim ncdu rsync inotify-tools tmux zstd \
+    && apt-get install -y --no-install-recommends git curl unzip ca-certificates sqlite3 libsqlite3-dev libpq-dev libzip-dev libyaml-dev libffi-dev default-libmysqlclient-dev procps openssh-server bash-completion vim ncdu rsync inotify-tools tmux zstd \
     && docker-php-ext-install pdo_sqlite pdo_pgsql pdo_mysql zip pcntl \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && install -m 0755 -d /etc/apt/keyrings \
@@ -149,9 +149,12 @@ ARG PLAYWRIGHT_CORE_VERSION=1.63.0
 RUN npm install --prefix /opt/onedrop/computer-node --no-save --no-audit --no-fund "playwright-core@${PLAYWRIGHT_CORE_VERSION}" \
     && rm -rf /root/.npm
 
-# /data/storage holds App Storage buckets: on the sandbox's disk but outside the app's code and git.
+# /data/storage holds App Storage buckets: on the sandbox's disk but outside the app's code and git. ~/.cache/onedrop
+# holds the tools that install on first use, and languages' packages; local stacks share one volume there (LOCAL-008),
+# which takes the folder's owner from here.
 RUN useradd --create-home --shell /bin/bash sandbox \
-    && mkdir -p /workspace /data/storage && chown sandbox:sandbox /workspace /data/storage
+    && mkdir -p /workspace /data/storage /home/sandbox/.cache/onedrop \
+    && chown sandbox:sandbox /workspace /data/storage && chown -R sandbox:sandbox /home/sandbox/.cache
 
 COPY placeholder /opt/onedrop/placeholder
 # shell-entry runs each Shell tab in its own tmux session (tmux.conf, shell-reap), so a reloaded page gets it back (LAYOUT-005). fork copies the app for a task and merges its work back (TASK-003). file-watcher.mjs tells the Files panel when files come and go (FILE-004). inspector.js is the preview's Inspect mode, served by host-proxy.mjs (AGT-014); preview-frame.mjs is its rewrite of apps' frame checks (SBX-001). share-card makes share cards (SHARE-001). db.php backs the Tools → Database panel (SQLite, Postgres and MySQL through PDO, MongoDB through the mongodb extension); auth.php backs Users & Auth; secrets.php backs Secrets; storage.php backs App Storage; git.php backs Git. snapshot packs and restores project snapshots (SBX-009). hosting packs the app for hosting and runs it there (HOST-001); pg-import.php moves a hosted app's SQLite data into Postgres (HOST-009). ask puts a question to the project's AI from the shell (SBX-012). claude-login runs Claude Code's sign-in for the chat's sign-in panel (AI-005). mcp-config.mjs gives each agent the owner's MCP servers for a run (AGT-021).

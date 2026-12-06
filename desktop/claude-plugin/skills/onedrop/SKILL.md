@@ -48,12 +48,14 @@ On OneDrop, a changed lockfile, migration, Docker or Compose file, toolchain ver
 Most apps need nothing: a copy with no `.onedrop/dev` starts the app the usual way for its kind, when there's exactly one:
 
 - **Docker Compose with the app in it** (a service built from, or mounting, the repository): `docker compose up`, showing the app's web port.
-- **Laravel** (`artisan`): Composer's packages, `.env` from `.env.example` with a key, migrations, assets built as they change, the queue, `php artisan serve`.
-- **Django** (`manage.py`): packages (uv, or `requirements.txt`) in a virtualenv outside the folder, migrations, `runserver`.
-- **Node** (`package.json`'s `dev` script, else `start`): packages with the lockfile's package manager, then the script on `$PORT`.
-- Before Laravel, Django or Node, the repository's own Compose services (databases, Redis), when its Compose file doesn't run the app.
+- **Node** (`package.json`'s `dev`, else `start`) and **Deno** (`deno.json`'s `dev` task).
+- **Laravel** (`artisan`), **Symfony** and other PHP (`public/index.php`): Composer's packages, Laravel's `.env`, key, migrations, assets and queue.
+- **Django** (`manage.py`), **FastAPI**, **Starlette**, **Flask**: packages (uv, Poetry, `requirements.txt`) in a virtualenv outside the folder.
+- **Rails** (`bin/rails`, with `db:prepare` and `Procfile.dev`'s watchers), **Rack** (`config.ru`), **Jekyll**.
+- **Go** (one main package) and **Rust** (one binary), restarted on every change; **Phoenix**; **Spring Boot** (with `mvnw`/`gradlew`); **.NET** (one project); **Hugo**; a static `index.html`.
+- Before any of these, the repository's own Compose services (databases, Redis), when its Compose file doesn't run the app.
 
-The app's output (`onedrop logs`) starts with the line saying which it chose, and `onedrop up` prints it. When the app could start more than one way (a Django app with a `dev` script, a repository of several packages), is another kind (Ruby, Go…), or needs steps the usual way leaves out (seeding, a second server, a build first), the address shows a placeholder saying why, and you write `.onedrop/dev`. Don't write one for an app that already starts.
+Languages the copy lacks (Ruby, Rust, Java, Elixir, .NET) install on first use at the version the repository pins. The app's output (`onedrop logs`) starts with the line saying which it chose, and `onedrop up` prints it. When the app could start more than one way (a Django app with a `dev` script, a Go app with several commands, a Cargo workspace), is another kind, or needs steps the usual way leaves out (seeding, a second server, a build first), the address shows a placeholder saying why, and you write `.onedrop/dev`. Don't write one for an app that already starts.
 
 1. Read what the repository already has: a Compose file, a devcontainer, a `Procfile`, `package.json` scripts, its README.
 2. Write `.onedrop/dev`, executable (`chmod +x`): it installs dependencies, runs migrations and starts the app in the foreground on the port in `$PORT`, listening on `0.0.0.0`, the same way every time it runs (so it must cope with being run again). Docker runs inside the copy, so it can `docker compose up -d` the app's services (databases, Redis) before starting the app. To change how onedrop started it, start from its script: `/tmp/onedrop-app-start.sh` in the copy (`onedrop exec -- cat /tmp/onedrop-app-start.sh`).
