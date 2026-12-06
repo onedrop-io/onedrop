@@ -341,7 +341,8 @@ test('the first recipe runs every worktree on your computer at its own URL, with
             ->has('recipe.steps', 6)
             ->where('recipe.steps.0.code', 'brew install onedrop-io/tap/onedrop')
             ->where('recipe.steps.1.code', 'onedrop agents')
-            ->where('recipe.steps.2.title', 'Ask your agent to set it up')
+            ->where('recipe.steps.2.title', 'Run it in your main checkout')
+            ->where('recipe.steps.2.code', fn (string $code) => str_starts_with($code, 'onedrop up'))
             ->where('recipe.steps.4.code', 'onedrop exec -- npm test')
             ->where('recipe.steps.5.code', fn (string $code) => str_contains($code, 'onedrop link'))
             ->where('recipe.guide', 'https://docs.onedrop.io/guides/local-worktrees'));

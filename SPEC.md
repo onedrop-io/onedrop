@@ -2773,9 +2773,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## LOCAL-001: Every worktree gets a full-stack address on this computer
 
 - Developer should be able to run `onedrop up` in any git repository that isn't linked to OneDrop, on a computer with Docker, without a OneDrop account or sign-in, and get the worktree's address: `http://<worktree>.<repository>.localhost:7400` (`main` for the main checkout, which also answers at `http://<repository>.localhost:7400`).
-- Each worktree should run in its own sandbox container (OneDrop's sandbox image) with its folder at `/workspace` and Docker inside, started by the repository's `.onedrop/dev` on `$PORT`, so the app's whole stack (its Compose services, databases, workers) runs per worktree with its usual ports and no clashes between worktrees.
+- Each worktree should run in its own sandbox container (OneDrop's sandbox image) with its folder at `/workspace` and Docker inside, started on `$PORT` the usual way for its kind of app or by the repository's `.onedrop/dev` (LOCAL-008), so the app's whole stack (its Compose services, databases, workers) runs per worktree with its usual ports and no clashes between worktrees.
 - Once a repository has run `onedrop up`, every worktree of it should have an address, including ones made later by any tool.
-- A worktree without `.onedrop/dev` should still get an address, showing a placeholder, and `up` should say the script is missing and print what to ask a coding agent for. Once the script is there, `up` (or the next visit that wakes the stack) should start the app instead of the placeholder.
+- A worktree whose app onedrop can't start by itself (LOCAL-008) should still get an address, showing a placeholder that says why, and `up` should say so and print what to ask a coding agent for. Once `.onedrop/dev` is there, `up` (or the next visit that wakes the stack) should start the app instead of the placeholder.
 - Requests should go through the sandbox's own proxy, as OneDrop's previews do, so `.onedrop/routes.json`'s path prefixes (`/api` → another port) work.
 - The stack should get only what's in the worktree's folder (its `.env` and other ignored files): no OneDrop settings or secrets, and none of this computer's cloud or registry credentials.
 - Local stacks should never touch OneDrop's own sandboxes, and OneDrop should never reach a local stack: the server can't name one through the computer's relay.
@@ -2829,4 +2829,19 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The first `onedrop up` in a terminal should offer to tell the coding agents on the computer (Claude Code, Codex, Cursor) how to work with it, with no account (`onedrop agents` does it any time).
 - An agent's session in a repository that has run `onedrop up` should hear the worktree's address and to use `onedrop exec` and `onedrop logs`; while the repository has no `.onedrop/dev`, it should hear that it's missing and how to write one (`onedrop context`). Elsewhere it should hear nothing.
 - The agent's tools (`onedrop_url`, `onedrop_status`, `onedrop_exec`, `onedrop_logs`) should answer from the local stack in a repository that isn't linked, and `onedrop_share_link` should say that sharing needs the repository linked.
-- OneDrop's skill should cover both places, and say how to write `.onedrop/dev` from what the repository has.
+- OneDrop's skill should cover both places, say which apps start without `.onedrop/dev`, and how to write one from what the repository has when they don't.
+
+## LOCAL-008: Most apps start without `.onedrop/dev`
+
+- Developer should get a running app at the address without writing anything when the repository's app starts one clear way; `.onedrop/dev` is only for an app that starts several possible ways or needs special steps.
+- A copy with no `.onedrop/dev` should start, from the repository's top folder:
+  - **Docker Compose with the app in it** (a service built from, or mounting, the repository): `docker compose up`, showing the app's web port.
+  - **Laravel** (`artisan`): Composer's packages, a `.env` from `.env.example` with a key, migrations, the assets built as they change, the queue, and `php artisan serve`.
+  - **Django** (`manage.py`): its packages (uv, or `requirements.txt`) in a virtualenv outside the folder, migrations, and `runserver`.
+  - **Node** (`package.json`'s `dev` script, else `start`): its packages with the package manager its lockfile names, then the script on `$PORT` (with `--port` for Vite, Astro, Nuxt, Angular and the like).
+  - Before Laravel, Django or Node, the repository's Compose services (databases, Redis) when it has a Compose file without the app in it.
+- It should not guess when the app could start more than one way (a Django app with a `dev` script, a repository of several packages) or when it's none of these (Ruby, Go and others): the placeholder and `up` say why, and to ask a coding agent for `.onedrop/dev`.
+- `.onedrop/dev` should always win when the repository has one.
+- `up` should say how the app was started ("Started with npm run dev (package.json's dev script)"), and the app's output (`onedrop logs`) should start with the same line.
+- OneDrop's previews should start a project the same way when it has no `.onedrop/dev`.
+

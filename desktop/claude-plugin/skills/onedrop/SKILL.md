@@ -1,6 +1,6 @@
 ---
 name: onedrop
-description: Working in a git repository that `onedrop` runs: every worktree has its own running copy of the app's whole stack (database, queues, services, a copy of the data) at its own address, in this computer's Docker or on OneDrop. Use when checking a change in the running app, running tests, migrations or the app's scripts, reading the app's logs or errors, when a page says "Starting…" or shows a placeholder, or when asked to set a project up to run with onedrop (writing `.onedrop/dev`).
+description: Working in a git repository that `onedrop` runs: every worktree has its own running copy of the app's whole stack (database, queues, services, a copy of the data) at its own address, in this computer's Docker or on OneDrop. Use when checking a change in the running app, running tests, migrations or the app's scripts, reading the app's logs or errors, when a page says "Starting…" or shows a placeholder, or when asked to set a project up to run with onedrop (most start by themselves; `.onedrop/dev` when they don't).
 ---
 
 # Working with onedrop
@@ -45,14 +45,22 @@ On OneDrop, a changed lockfile, migration, Docker or Compose file, toolchain ver
 
 ## Setting a project up: `.onedrop/dev`
 
-A copy starts the app with `.onedrop/dev`, a script in the repository. Without it the address shows a placeholder page, and the session's onedrop note says it's missing. Write it when that's so, or when asked to set the project up:
+Most apps need nothing: a copy with no `.onedrop/dev` starts the app the usual way for its kind, when there's exactly one:
+
+- **Docker Compose with the app in it** (a service built from, or mounting, the repository): `docker compose up`, showing the app's web port.
+- **Laravel** (`artisan`): Composer's packages, `.env` from `.env.example` with a key, migrations, assets built as they change, the queue, `php artisan serve`.
+- **Django** (`manage.py`): packages (uv, or `requirements.txt`) in a virtualenv outside the folder, migrations, `runserver`.
+- **Node** (`package.json`'s `dev` script, else `start`): packages with the lockfile's package manager, then the script on `$PORT`.
+- Before Laravel, Django or Node, the repository's own Compose services (databases, Redis), when its Compose file doesn't run the app.
+
+The app's output (`onedrop logs`) starts with the line saying which it chose, and `onedrop up` prints it. When the app could start more than one way (a Django app with a `dev` script, a repository of several packages), is another kind (Ruby, Go…), or needs steps the usual way leaves out (seeding, a second server, a build first), the address shows a placeholder saying why, and you write `.onedrop/dev`. Don't write one for an app that already starts.
 
 1. Read what the repository already has: a Compose file, a devcontainer, a `Procfile`, `package.json` scripts, its README.
-2. Write `.onedrop/dev`, executable (`chmod +x`): it installs dependencies, runs migrations and starts the app in the foreground on the port in `$PORT`, listening on `0.0.0.0`, the same way every time it runs (so it must cope with being run again). Docker runs inside the copy, so it can `docker compose up -d` the app's services (databases, Redis) before starting the app.
+2. Write `.onedrop/dev`, executable (`chmod +x`): it installs dependencies, runs migrations and starts the app in the foreground on the port in `$PORT`, listening on `0.0.0.0`, the same way every time it runs (so it must cope with being run again). Docker runs inside the copy, so it can `docker compose up -d` the app's services (databases, Redis) before starting the app. To change how onedrop started it, start from its script: `/tmp/onedrop-app-start.sh` in the copy (`onedrop exec -- cat /tmp/onedrop-app-start.sh`).
 3. Run `onedrop up` (in this computer's Docker) and open the address it prints; `onedrop logs` shows the script's output when the app doesn't answer.
-4. Commit it, so every worktree's copy runs it.
+4. Commit it, so every worktree's copy runs it. `.onedrop/dev` always wins over the usual way.
 
-A sketch for a Node app with a Postgres service in Compose:
+A sketch for a Node app with a Postgres service in Compose that needs its data seeded:
 
 ```bash
 #!/usr/bin/env bash
@@ -60,6 +68,7 @@ set -euo pipefail
 docker compose up -d db
 npm ci
 npm run migrate
+npm run seed
 exec npm run dev -- --host 0.0.0.0 --port "$PORT"
 ```
 

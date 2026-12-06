@@ -171,8 +171,9 @@ COPY sshd_config /opt/onedrop/sshd_config
 COPY onedrop-tool /opt/onedrop/
 COPY lazy /opt/onedrop/lazy
 # compose runs a project's own Docker Compose stack; dockerd starts Docker for it, as root through the sandbox
-# user's only sudo rule; the docker group lets the sandbox user (and the agent) use it (SBX-008).
-COPY compose dockerd forward.mjs /opt/onedrop/
+# user's only sudo rule; the docker group lets the sandbox user (and the agent) use it (SBX-008). app-start.mjs starts
+# an app with no .onedrop/dev the usual way for its kind (LOCAL-008).
+COPY compose dockerd forward.mjs app-start.mjs /opt/onedrop/
 # tunnel.mjs is the desktop app's way in: its ports on the user's computer, SSH for their editor, and hosts on their
 # network (DESK-007..009), through host-proxy.mjs; and a worktree's files and commands from the developer's computer
 # (WT-003, WT-005: sync.mjs, exec.mjs with pty-exec.py, app-logs). The platform starts it with `tunnel ensure`.

@@ -35,13 +35,13 @@ class Recipes
                     ],
                     [
                         'title' => 'Give your agents the onedrop skill',
-                        'body' => 'It teaches Claude Code, Codex and Cursor how onedrop works: how to set your app up to run, check their work at their worktree’s URL and run its tests there. No sign-in.',
+                        'body' => 'It teaches Claude Code, Codex and Cursor how onedrop works: how to check their work at their worktree’s URL and run its tests there. No sign-in.',
                         'code' => 'onedrop agents',
                     ],
                     [
-                        'title' => 'Ask your agent to set it up',
-                        'body' => 'In your main checkout, ask in your own words. Your agent reads your Compose file and README, writes .onedrop/dev (the script that starts your app), runs onedrop up and checks the app at its URL. Commit the script so every worktree has it. Every new worktree starts as a copy of main, data included, so get main the way new worktrees should start: seeded, migrated, signed in.',
-                        'code' => "> Set this project up to run with onedrop\n\n✓ main is at http://main.shop.localhost:7400",
+                        'title' => 'Run it in your main checkout',
+                        'body' => 'onedrop starts your app the usual way for its kind: your Docker Compose stack, Laravel, Django or package.json’s dev script, with your Compose services first. If your app could start more than one way, or needs special steps, it says why, and your agent writes .onedrop/dev (the script that starts it) for you. Every new worktree starts as a copy of main, data included, so get main the way new worktrees should start: seeded, migrated, signed in.',
+                        'code' => "onedrop up\n# ✓ main is at http://main.shop.localhost:7400\n# › Started with npm run dev (package.json's dev script)",
                     ],
                     [
                         'title' => 'Open any worktree’s URL',

@@ -18,7 +18,18 @@ Needs: the `onedrop` command built from `desktop/` (`cargo build -p onedrop`), D
 - [ ] Both addresses show the app; its hot reload and WebSockets work.
 - [ ] `docker ps` shows `onedrop-local-<repository>-main`, and the app's Compose containers run inside it (`onedrop exec -- docker ps`), not on the host.
 - [ ] `onedrop status` (or `ls`) shows it running; `--json` prints the same as JSON.
-- [ ] Without `.onedrop/dev`, `up` warns and the address shows a placeholder.
+
+## Apps without `.onedrop/dev` (LOCAL-008)
+
+Needs the sandbox image built from this checkout (`php artisan sandbox:build-image`), so it has `app-start.mjs`. Make each repository with `git init` and run `onedrop up` in it.
+
+- [ ] A Vite app (`npm create vite@latest`, then `git init`): `up` says "Started with npm run dev (package.json's dev script)", the address shows the app, and `onedrop logs` starts with the same line.
+- [ ] A new Laravel app (`laravel new`): `up` says it started with `php artisan serve`; the welcome page shows, and its assets load.
+- [ ] A Django app (`django-admin startproject shop .` with a `requirements.txt`): the address shows Django's start page.
+- [ ] A repository with a Compose file running only Postgres plus a Node app that reads it: `up` names the Compose services, and the app reaches the database.
+- [ ] Laravel Sail (its Compose file runs the app): `up` says `docker compose up` with Sail's port, and the app shows.
+- [ ] A Django app that also has a `dev` script, and a Rails app without Compose: the address shows a placeholder saying why, and `up` prints the prompt for your agent.
+- [ ] Adding `.onedrop/dev` to any of them: the next `up` says "Started with .onedrop/dev" and runs it.
 
 ## A new worktree (LOCAL-002, LOCAL-003)
 
@@ -68,10 +79,11 @@ Keep `docker ps -a --filter label=onedrop.local` open in a terminal (`watch -n 2
 
 ## Agents (LOCAL-007)
 
-1. In a repository with no `.onedrop/dev` and agents not yet set up, run `onedrop up` in a terminal.
+1. In a repository whose app onedrop can't start by itself (a Rails app without Compose), with agents not yet set up, run `onedrop up` in a terminal.
 
-- [ ] It prints the address, says the repository has no `.onedrop/dev` with a prompt to give your agent, and offers to tell your coding agents; saying yes sets up Claude Code, Codex and Cursor, whichever are installed.
-- [ ] A new Claude Code session in the repository hears (from `onedrop context`) the address and that `.onedrop/dev` is missing, and writes one when asked to get the app running; `onedrop up` then shows the app at the address.
+- [ ] It prints the address, says why it can't start the app with a prompt to give your agent, and offers to tell your coding agents; saying yes sets up Claude Code, Codex and Cursor, whichever are installed.
+- [ ] A new Claude Code session in the repository hears (from `onedrop context`) the address, that the copy starts usual apps by itself, and to write `.onedrop/dev` when the address says it can't; asked to get the app running, it writes one, and `onedrop up` then shows the app at the address.
+- [ ] In a Vite app's repository, a session asked to get the app running doesn't write `.onedrop/dev`: the app already runs.
 - [ ] Once `.onedrop/dev` exists, a new session hears the address and to use `onedrop exec` and `onedrop logs`; its `onedrop_url`, `onedrop_exec`, `onedrop_logs` and `onedrop_status` tools answer from the local stack, and `onedrop_share_link` says to link the repository.
 - [ ] `onedrop context` in a repository that never ran `onedrop up` (and isn't linked) prints nothing.
 

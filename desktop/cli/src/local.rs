@@ -101,10 +101,11 @@ fn has_dev_script(path: &Path) -> bool {
     path.join(".onedrop/dev").is_file()
 }
 
-/// What to ask any coding agent for when a worktree has no `.onedrop/dev` (OneDrop's skill knows the rest).
-pub const DEV_SCRIPT_PROMPT: &str = "Write .onedrop/dev for this repository so onedrop can run it: an executable \
-    script that installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT, the same \
-    way every time. Docker runs inside, for its Compose services. Check it with `onedrop up` and the address it prints.";
+/// What to ask any coding agent for when the stack can't start the app by itself (OneDrop's skill knows the rest).
+pub const DEV_SCRIPT_PROMPT: &str = "onedrop can't tell how to start this repository's app by itself. Write \
+    .onedrop/dev so it can: an executable script that installs the app's dependencies, runs its migrations and starts it \
+    in the foreground on $PORT, the same way every time. Docker runs inside, for its Compose services. Check it with \
+    `onedrop up` and the address it prints.";
 
 /// The app's output in a stack (what `.onedrop/dev` prints).
 pub const SERVER_LOG: &str = "/tmp/onedrop-server.log";
@@ -130,12 +131,24 @@ pub async fn up() -> Result<(), String> {
         ui::link(&stack.address(registry.port))
     ));
 
-    if !has_dev_script(&stack.path) {
-        ui::warn(
-            "This repository has no `.onedrop/dev`, the script that starts the app, so its address shows a \
-             placeholder until it does. Ask your coding agent:",
-        );
-        println!("\n  {DEV_SCRIPT_PROMPT}\n");
+    // How the stack started the app: the usual way for its kind, `.onedrop/dev`, or why it couldn't (LOCAL-008).
+    match stacks::start_plan(&stack).await {
+        Some(Ok(how)) => ui::note(format!("Started with {how}.")),
+        Some(Err(why)) => {
+            ui::warn(format!(
+                "onedrop can't tell how to start this app: {why}. Its address shows a placeholder until \
+                 `.onedrop/dev` says how. Ask your coding agent:"
+            ));
+            println!("\n  {DEV_SCRIPT_PROMPT}\n");
+        }
+        None if !has_dev_script(&stack.path) => {
+            ui::warn(
+                "This repository has no `.onedrop/dev`, the script that starts the app, so its address shows a \
+                 placeholder until it does. Ask your coding agent:",
+            );
+            println!("\n  {DEV_SCRIPT_PROMPT}\n");
+        }
+        None => {}
     }
 
     // The agents learn how to work here (and to write `.onedrop/dev`) from OneDrop's skill and hook.
@@ -420,21 +433,20 @@ pub fn context(dir: &Path) -> Option<String> {
     let stack = stacks::current(&registry, dir).ok()?;
     let address = stack.address(registry.port);
 
-    if !has_dev_script(&stack.path) {
-        return Some(format!(
-            "This repository runs in this computer's Docker with `onedrop`: every git worktree of it gets its own copy \
-             of the whole app at its own address (this one's is {address}). It has no `.onedrop/dev` yet, the script \
-             that starts the app, so the address shows a placeholder. Before checking work in the app, write it: an \
-             executable script that installs the app's dependencies, runs its migrations and starts it in the \
-             foreground on $PORT, the same way every time (Docker runs inside, for its Compose services). Start from \
-             what the repository has (a Compose file, a devcontainer, a Procfile, its README), then run `onedrop up` \
-             and open the address. The onedrop skill has more."
-        ));
-    }
+    let started = if has_dev_script(&stack.path) {
+        "started by `.onedrop/dev`".to_string()
+    } else {
+        // Asking the stack would wake it at every session's start, so the note says what it does (LOCAL-008).
+        "started the usual way for its kind of app (Docker Compose, Laravel, Django, or package.json's dev script); if \
+         the address says onedrop can't tell how to start it, write `.onedrop/dev`, an executable script that \
+         installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT (the onedrop \
+         skill shows how), then run `onedrop up`"
+            .to_string()
+    };
 
     Some(format!(
         "This worktree runs in this computer's Docker as its own copy of the whole app (database, queues, services and \
-         their data), started by `.onedrop/dev`: {address}. Don't start or install the app's \
+         their data), {started}: {address}. Don't start or install the app's \
          stack here yourself; the copy has it, and it uses this worktree's files as you change them. Check changes at \
          the address (a sleeping copy wakes on the first visit). Run tests, migrations and the app's scripts with \
          `onedrop exec -- <command>`, read its output with `onedrop logs`, and see every worktree with `onedrop \
@@ -521,8 +533,7 @@ mod tests {
     use onedrop_local::git::testing::{repository, run};
 
     #[test]
-    fn an_agent_hears_about_a_repository_only_once_it_has_run_up_and_is_told_to_write_its_dev_script(
-    ) {
+    fn an_agent_hears_about_a_repository_only_once_it_has_run_up_and_how_its_app_starts() {
         let config = tempfile::tempdir().unwrap();
         std::env::set_var("ONEDROP_CONFIG_DIR", config.path());
         let folder = repository();
@@ -538,7 +549,14 @@ mod tests {
 
         let text = context(&main).unwrap();
         assert!(text.contains("http://main.shop.localhost:"), "{text}");
-        assert!(text.contains("no `.onedrop/dev` yet"), "{text}");
+        assert!(
+            text.contains("started the usual way for its kind"),
+            "{text}"
+        );
+        assert!(
+            text.contains("can't tell how to start it, write `.onedrop/dev`"),
+            "{text}"
+        );
 
         std::fs::create_dir(main.join(".onedrop")).unwrap();
         std::fs::write(main.join(".onedrop/dev"), "#!/bin/sh\n").unwrap();

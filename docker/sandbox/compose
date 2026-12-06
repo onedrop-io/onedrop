@@ -2,6 +2,8 @@
 # Runs a project's own Docker Compose stack in its sandbox (SBX-008), with the Docker that start.sh starts here.
 #   compose init [--preview PORT]  pick the compose files and the port the preview shows, write .onedrop/dev
 #                                  (which runs `compose up`), and restart the preview
+#   compose plan                   print, as JSON, the compose files, the port the preview would show and whether the
+#                                  app itself runs in the stack (a service built from, or mounting, the repository)
 #   compose up [--preview PORT]    start the stack and follow its logs (what .onedrop/dev runs), forwarding $PORT
 #                                  to the preview port; stops the stack when the preview restarts
 set -uo pipefail
@@ -117,6 +119,34 @@ EOF
     fi
 }
 
+plan() {
+    local files config errors
+
+    cd "$WORKSPACE" || fail "No workspace at $WORKSPACE."
+    files="$(compose_files)" || fail "No compose file here."
+
+    errors="$(mktemp)"
+    if ! config="$(COMPOSE_FILE="$files" docker compose config --format json 2>"$errors")"; then
+        cat "$errors" >&2
+        rm -f "$errors"
+        fail "The compose files ($files) can't be read."
+    fi
+    rm -f "$errors"
+
+    # The same preview port init picks; "app" when a service is built from the repository's folder or mounts it.
+    jq -c --arg files "$files" --arg root "$(pwd)" --arg real "$(pwd -P)" --argjson web "$WEB_PORTS" '
+        def here: . as $path | any($root, $real; $path == . or $path == (. + "/"));
+        {
+            files: $files,
+            services: (.services | keys),
+            app: any(.services[]; ((.build.context // "") | here) or any(.volumes[]?; .type == "bind" and (.source | here))),
+            preview: ([.services | to_entries[] | .key as $name | (.value.build != null) as $built
+                | .value.ports[]? | select(.published != null) | .target as $target
+                | {name: $name, port: (.published | tonumber), built: $built, rank: ($web | index($target) // 99)}]
+                | sort_by([(if .built then 0 else 1 end), .rank]) | first // null)
+        }' <<<"$config"
+}
+
 up() {
     local preview='' tries=0
 
@@ -162,6 +192,7 @@ up() {
 
 case "${1:-}" in
     init) shift; init "$@" ;;
+    plan) shift; plan "$@" ;;
     up) shift; up "$@" ;;
-    *) fail "Usage: compose init [--preview PORT] | compose up [--preview PORT]" ;;
+    *) fail "Usage: compose init [--preview PORT] | compose plan | compose up [--preview PORT]" ;;
 esac

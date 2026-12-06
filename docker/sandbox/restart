@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restart the preview server (picks up /workspace/.onedrop/dev if it now exists).
+# Restart the preview server (picks up /workspace/.onedrop/dev, or an app it can start by itself, if there's one now).
 set -euo pipefail
 
 if [ -f /tmp/onedrop-server.pid ]; then

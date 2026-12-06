@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Keeps the preview server running: the app's own dev server once the agent has
-# created /workspace/.onedrop/dev, otherwise a placeholder page.
+# Keeps the preview server running: the app's own dev server, started by /workspace/.onedrop/dev or, without one, the
+# usual way for its kind (app-start.mjs, LOCAL-008); otherwise a placeholder page, saying why when there is an app.
 # `/opt/onedrop/restart` kills the current server; this loop starts the right one again.
 # Also keeps a web terminal (ttyd) running on $SHELL_PORT for the Shell tab, and sshd on $SSH_PORT.
 set -uo pipefail
@@ -121,6 +121,9 @@ while true; do
         # The log isn't a terminal, so tools would leave out their colours; the Console tab shows them.
         # The organization's secrets (SECRET-003) are read afresh each start, so a restart picks up a change.
         FORCE_COLOR=1 CLICOLOR_FORCE=1 setsid bash -c '[ -f /opt/onedrop/org-secrets ] && . /opt/onedrop/org-secrets; cd /workspace && exec /workspace/.onedrop/dev' >>/tmp/onedrop-server.log 2>&1 &
+    elif [ -f /opt/onedrop/app-start.mjs ] \
+        && node /opt/onedrop/app-start.mjs script >/tmp/onedrop-app-start.sh 2>/tmp/onedrop-app-start.why; then
+        FORCE_COLOR=1 CLICOLOR_FORCE=1 setsid bash -c '[ -f /opt/onedrop/org-secrets ] && . /opt/onedrop/org-secrets; cd /workspace && exec bash /tmp/onedrop-app-start.sh' >>/tmp/onedrop-server.log 2>&1 &
     else
         setsid php -S "0.0.0.0:${PORT}" /opt/onedrop/placeholder/index.php >>/tmp/onedrop-server.log 2>&1 &
     fi

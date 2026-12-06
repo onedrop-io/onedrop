@@ -91,6 +91,21 @@ test('the preview\'s script is shown whole, with its comments and indentation', 
     expect(json_decode($output, true)['dev'])->toBe($script);
 })->group('SVC-001');
 
+test('without .onedrop/dev the preview shows the script the sandbox wrote to start the app, or nothing for the placeholder', function () {
+    $started = tempnam(sys_get_temp_dir(), 'start');
+    file_put_contents($started, "#!/usr/bin/env bash\nexec npm run dev -- --port \"\$PORT\"\n");
+    $code = (new ReflectionClassConstant(SandboxServices::class, 'SCRIPT'))->getValue();
+    $read = fn (string $path) => json_decode(shell_exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, '-r', $code, '/nonexistent/.onedrop/dev', $path]))), true)['dev'];
+
+    $shown = $read($started);
+    file_put_contents($started, '');
+    $placeholder = $read($started);
+    unlink($started);
+
+    expect($shown)->toContain('exec npm run dev')
+        ->and($placeholder)->toBeNull();
+})->group('SVC-001', 'LOCAL-008');
+
 test('a sandbox without Docker, or whose Docker is down, says so', function (bool $socket, ?array $containers, string $docker) {
     $this->services = [...$this->services, 'docker' => $socket, 'containers' => $containers];
 

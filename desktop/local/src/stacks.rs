@@ -477,16 +477,18 @@ pub async fn up(
     Ok(warnings)
 }
 
-/// Run as root in a stack: when the app's server is the image's placeholder page but `.onedrop/dev` is there now,
-/// restart it so the app starts. `start.sh` only looks for the script when its server exits, so a script that
-/// appeared (or was being written) just after the container started would leave the placeholder up for good.
+/// Run as root in a stack: when the app's server is the image's placeholder page but the app can start now (`.onedrop/dev`
+/// is there, or the image can start it the usual way for its kind, LOCAL-008), restart it so the app starts. `start.sh`
+/// only decides when its server exits, so a script that appeared (or was being written) just after the container
+/// started would leave the placeholder up for good.
 ///
 /// With `fresh` (its processes just started) and an image whose `start.sh` doesn't yet wait for Docker inside before
 /// starting the app (no `onedrop-docker-ready`), it waits for Docker here and starts the app again: started first, a
 /// script that asks Docker whether it has its images is told no and rebuilds them, which took minutes.
 pub const START_APP: &str = r#"for i in $(seq 1 40); do [ -s /tmp/onedrop-server.pid ] && break; sleep 0.25; done
 pid=$(cat /tmp/onedrop-server.pid 2>/dev/null) || exit 0
-if [ -x /workspace/.onedrop/dev ] && grep -qa placeholder "/proc/$pid/cmdline" 2>/dev/null; then
+if grep -qa placeholder "/proc/$pid/cmdline" 2>/dev/null && { [ -x /workspace/.onedrop/dev ] \
+    || { [ -f /opt/onedrop/app-start.mjs ] && node /opt/onedrop/app-start.mjs plan >/dev/null 2>&1; }; }; then
     /opt/onedrop/restart >/dev/null
 elif [ "$1" = fresh ] && [ -x /workspace/.onedrop/dev ] && [ -x /opt/onedrop/dockerd ] \
     && ! grep -q onedrop-docker-ready /opt/onedrop/start.sh; then
@@ -495,7 +497,33 @@ elif [ "$1" = fresh ] && [ -x /workspace/.onedrop/dev ] && [ -x /opt/onedrop/doc
 fi
 true"#;
 
-/// The app's own server, not the placeholder, whenever the worktree has `.onedrop/dev`.
+/// How the stack starts its app (LOCAL-008): `Some(Ok(how))`, `Some(Err(why not))`, or `None` when its image can't say
+/// (one from before `app-start.mjs`, which only runs `.onedrop/dev`).
+pub async fn start_plan(stack: &Stack) -> Option<Result<String, String>> {
+    let output = docker::exec(
+        &stack.container,
+        &[
+            "node".into(),
+            "/opt/onedrop/app-start.mjs".into(),
+            "plan".into(),
+        ],
+        &BTreeMap::new(),
+        false,
+        None,
+        Duration::from_secs(30),
+    )
+    .await
+    .ok()?;
+    let said = output.stdout.trim().to_string();
+
+    match output.code {
+        0 => Some(Ok(said)),
+        3 | 4 => Some(Err(said)),
+        _ => None,
+    }
+}
+
+/// The app's own server, not the placeholder, whenever the worktree has `.onedrop/dev` or an app the image can start.
 async fn start_app(container: &str, fresh: bool) -> Result<(), String> {
     let fresh = if fresh { "fresh" } else { "" };
     let output = docker::exec(

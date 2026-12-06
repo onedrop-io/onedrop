@@ -21,12 +21,14 @@ class SandboxServices
     public const MAX_LOG_LINES = 2000;
 
     /**
-     * The preview server's script (all of .onedrop/dev, up to 64 KB) and whether it's running, and every container
-     * Docker has, if the sandbox has a Docker that answers. Prints JSON: {dev, running, docker, containers}. A path
-     * given as the first argument is read instead of .onedrop/dev (for tests).
+     * The preview server's script (all of .onedrop/dev, up to 64 KB, or without one the script the sandbox wrote to
+     * start the app the usual way for its kind, LOCAL-008) and whether it's running, and every container Docker has,
+     * if the sandbox has a Docker that answers. Prints JSON: {dev, running, docker, containers}. Paths given as the
+     * first and second arguments are read instead of those two (for tests).
      */
     protected const SCRIPT = <<<'PHP'
         $dev = $argv[1] ?? '/workspace/.onedrop/dev';
+        $dev = is_file($dev) ? $dev : ($argv[2] ?? '/tmp/onedrop-app-start.sh');
         $command = is_file($dev) ? rtrim((string) @file_get_contents($dev, false, null, 0, 65536)) : '';
         $command = $command === '' ? null : $command;
         $pid = (int) @file_get_contents('/tmp/onedrop-server.pid');

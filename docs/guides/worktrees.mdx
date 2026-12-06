@@ -136,7 +136,7 @@ For a project whose code and data mustn't leave your computer, link it with `one
 - **Off for the project,** with its page saying why: OneDrop's addresses and share links, pull request preview links, publishing and hosting, OneDrop's agent and chat, and backups to OneDrop. Its preview, Shell and Tools open only in the desktop app on that computer.
 - **OneDrop still knows** the project's name, its tasks and branches, whether each is awake, and which computer they run on, to show them and put them to sleep.
 
-OneDrop's AI doesn't set such a project up. It runs from its own Docker Compose, devcontainer or `.onedrop/dev` when it has one; otherwise ask your own agent to set it up to run on OneDrop, which the OneDrop skill tells it how to do. Turning local-only off asks first, and says what will start passing through OneDrop.
+OneDrop's AI doesn't set such a project up. It runs from its `.onedrop/dev` when it has one, or else the usual way for its kind (Docker Compose, Laravel, Django or `package.json`'s `dev` script); when it can't tell how, ask your own agent to set it up to run on OneDrop, which the OneDrop skill tells it how to do. Turning local-only off asks first, and says what will start passing through OneDrop.
 
 ## The desktop app
 

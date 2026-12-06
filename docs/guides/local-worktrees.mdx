@@ -17,13 +17,32 @@ Use it when your agents work in worktrees and each needs a running app to check 
 
 - The `onedrop` command: `brew install onedrop-io/tap/onedrop`, or the other ways on [onedrop.io/cli](https://onedrop.io/cli) and in [Install the onedrop command](/guides/worktrees#install-the-onedrop-command).
 - Docker: Docker Desktop, OrbStack, Colima or Docker Engine.
-- A `.onedrop/dev` script in the repository that starts the app on `$PORT` ([your agent can write it](#let-your-agent-write-onedrop-dev)). A project set up on OneDrop already has one. For example:
+
+## How the app starts
+
+Most apps start with nothing to write: a worktree's copy starts the app the usual way for its kind, from the repository's top folder.
+
+| The repository has | Its copy runs |
+| --- | --- |
+| A Docker Compose file whose services build or mount the repository | `docker compose up`, showing the app's web port |
+| `artisan` (Laravel) | `composer install`, a `.env` from `.env.example` with a key, migrations, the assets built as they change, the queue and `php artisan serve` |
+| `manage.py` (Django) | its packages (uv, or `requirements.txt`), migrations and `runserver` |
+| `package.json` with a `dev` script (else `start`) | its packages, with the package manager its lockfile names, then the script on the copy's port |
+
+Before Laravel, Django or Node, the copy starts the repository's own Compose services (databases, Redis) when its Compose file doesn't run the app. `onedrop up` says which way it chose ("Started with npm run dev (package.json's dev script)"), and `onedrop logs` starts with the same line.
+
+### When the app needs `.onedrop/dev`
+
+Write a `.onedrop/dev` script when the app could start more than one way (a Django app that also has a `dev` script, a repository of several packages), is another kind (Ruby, Go, Rust and others), or needs steps the usual way leaves out, like seeding its data or a second server. The address then shows a placeholder saying why, and `onedrop up` prints what to ask your agent for. `.onedrop/dev` always wins when the repository has one.
+
+The script installs the app's dependencies, runs its migrations and starts it in the foreground on `$PORT`, the same way every time:
 
 ```bash .onedrop/dev
 #!/usr/bin/env bash
 set -e
 docker compose up -d          # the app's services, inside this worktree's copy
 npm install
+npm run seed
 exec npm run dev -- --port "$PORT" --host 0.0.0.0
 ```
 
@@ -33,9 +52,9 @@ Make it executable (`chmod +x .onedrop/dev`) and commit it, so every worktree ha
 
 The first `onedrop up` offers to tell your coding agents (Claude Code, Codex and Cursor) how to work with it; `onedrop agents` does it any time. They get OneDrop's skill and its tools (`onedrop mcp`), and Claude Code also hears at the start of each session where this worktree's copy is and how to use it.
 
-Until the repository has `.onedrop/dev`, its address shows a placeholder, `onedrop up` prints what to ask for, and your agent is told to write it: the agent reads your Compose file, devcontainer, `Procfile` or README, writes the script, and checks it at the address. Any other agent can do it from what `onedrop up` prints:
+When the copy can't start the app by itself, your agent reads your Compose file, devcontainer, `Procfile` or README, writes the script, and checks it at the address. Any other agent can do it from what `onedrop up` prints:
 
-> Write .onedrop/dev for this repository so onedrop can run it: an executable script that installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT, the same way every time. Docker runs inside, for its Compose services. Check it with `onedrop up` and the address it prints.
+> onedrop can't tell how to start this repository's app by itself. Write .onedrop/dev so it can: an executable script that installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT, the same way every time. Docker runs inside, for its Compose services. Check it with `onedrop up` and the address it prints.
 
 ## Every worktree gets an address
 

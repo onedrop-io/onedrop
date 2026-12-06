@@ -33,31 +33,30 @@ Watch it in another language: [en français](https://onedrop.io/recipes/every-wo
         onedrop agents
         ```
 
-        It teaches Claude Code, Codex and Cursor how `onedrop` works: how to set
-        your app up to run, check their work at their worktree's URL and run its
-        tests there. You don't need to sign in. The first `onedrop up` offers it
+        It teaches Claude Code, Codex and Cursor how `onedrop` works: how to
+        check their work at their worktree's URL, run its tests there, and set
+        your app up when it needs it. You don't need to sign in. The first `onedrop up` offers it
         too.
     </Step>
-    <Step title="Ask your agent to set it up">
-        In your main checkout, ask your agent in your own words:
-
-        ```text
-        Set this project up to run with onedrop
+    <Step title="Run it in your main checkout">
+        ```bash
+        onedrop up
+        # ✓ main is at http://main.shop.localhost:7400
+        # › Started with npm run dev (package.json's dev script)
         ```
 
-        It reads your Compose file and README, writes `.onedrop/dev` (the script
-        that starts your app), runs `onedrop up` and checks the app at its URL:
-
-        ```text
-        ✓ main is at http://main.shop.localhost:7400
-        ```
+        `onedrop` starts your app the usual way for its kind: your Docker
+        Compose stack, Laravel, Django or `package.json`'s `dev` script, with
+        your Compose services first. If your app could start more than one way,
+        or needs special steps, it says why, and your agent writes
+        `.onedrop/dev` (the script that starts it): ask it to "set this project
+        up to run with onedrop", and commit the script so every worktree has it.
 
         Each worktree runs in a container of its own with Docker inside, so
         your app's database and services start on their usual ports without
-        clashing with any other worktree. Commit `.onedrop/dev`, so every
-        worktree has it. Every new worktree starts as a copy of main, its
-        dependencies, `.env` and data included, so get main the way you want
-        new worktrees to start: seeded, migrated, signed in.
+        clashing with any other worktree. Every new worktree starts as a copy
+        of main, its dependencies, `.env` and data included, so get main the
+        way you want new worktrees to start: seeded, migrated, signed in.
     </Step>
     <Step title="Open any worktree's URL">
         Every worktree of the repository now has a URL, even those your agents

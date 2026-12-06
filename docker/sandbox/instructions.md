@@ -21,6 +21,11 @@ on Docker inside sandboxes in Settings → Sandboxes, add values in Tools → Se
 wait. Don't switch to a different way of running it (only part of the app, a staging backend, mocked services)
 unless the user agrees; if they do, say plainly what the workaround leaves out.
 
+Without .onedrop/dev, the preview starts an app the usual way for its kind when there's exactly one: Docker Compose
+with the app in it, Laravel (`artisan`), Django (`manage.py`) or package.json's `dev` script (the first line of
+/tmp/onedrop-server.log says which; /tmp/onedrop-app-start.sh is what it runs). When it can't tell, the placeholder says
+why. Write .onedrop/dev when it can't, or when the app needs more than that; it always wins:
+
 1. Create an executable script /workspace/.onedrop/dev that starts the app's dev server bound to 0.0.0.0 on $PORT,
    e.g. `#!/usr/bin/env bash` then `exec npm run dev -- --host 0.0.0.0 --port "$PORT"`.
 2. Run `/opt/onedrop/restart`. The preview switches from the placeholder to your server.
