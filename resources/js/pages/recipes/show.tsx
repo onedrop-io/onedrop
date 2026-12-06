@@ -245,9 +245,23 @@ export default function RecipePage({
                                         >
                                             Read the full guide
                                         </a>
+                                        <Link
+                                            href={
+                                                isLoggedIn
+                                                    ? dashboard()
+                                                    : register()
+                                            }
+                                            className="inline-flex items-center justify-center rounded-xl px-6 py-3.5 font-semibold text-[#F5EFEA] ring-1 ring-[#3A302B] hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none"
+                                            data-test="recipe-cloud"
+                                        >
+                                            {isLoggedIn
+                                                ? 'Open your dashboard'
+                                                : 'Try OneDrop’s cloud'}
+                                        </Link>
                                         <span className="text-sm text-[#7D7068]">
-                                            No account needed. The guide covers
-                                            the rest.
+                                            No account needed to start. Your
+                                            team can join you on the cloud
+                                            later.
                                         </span>
                                     </>
                                 ) : (

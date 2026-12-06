@@ -34,14 +34,14 @@ class Recipes
                         'code' => 'brew install onedrop-io/tap/onedrop',
                     ],
                     [
-                        'title' => 'Start your main checkout',
-                        'body' => 'Every new worktree starts as a copy of it, its database and dependencies included. The first time, onedrop offers to tell your coding agents (Claude Code, Codex, Cursor) how to work with it.',
-                        'code' => "cd ~/code/shop\nonedrop up\n# ✓ main is at http://main.shop.localhost:7400",
+                        'title' => 'Give your agents the onedrop skill',
+                        'body' => 'It teaches Claude Code, Codex and Cursor how onedrop works: how to set your app up to run, check their work at their worktree’s URL and run its tests there. No sign-in.',
+                        'code' => 'onedrop agents',
                     ],
                     [
-                        'title' => 'Let your agent write .onedrop/dev',
-                        'body' => 'The address shows a placeholder until the repository has .onedrop/dev, the script that starts your app on $PORT. Ask your agent to write it: it reads your Compose file and README, and checks it at the address. Each worktree runs in a container of its own with Docker inside, so docker compose starts that worktree’s own database on its usual ports. Commit it, then get main the way new worktrees should start: seeded, migrated, signed in.',
-                        'code' => "#!/usr/bin/env bash\nset -e\ndocker compose up -d\nnpm install\nexec npm run dev -- --port \"\$PORT\" --host 0.0.0.0",
+                        'title' => 'Ask your agent to set it up',
+                        'body' => 'In your main checkout, ask in your own words. Your agent reads your Compose file and README, writes .onedrop/dev (the script that starts your app), runs onedrop up and checks the app at its URL. Commit the script so every worktree has it. Every new worktree starts as a copy of main, data included, so get main the way new worktrees should start: seeded, migrated, signed in.',
+                        'code' => "> Set this project up to run with onedrop\n\n✓ main is at http://main.shop.localhost:7400",
                     ],
                     [
                         'title' => 'Open any worktree’s URL',
@@ -50,8 +50,13 @@ class Recipes
                     ],
                     [
                         'title' => 'Let your agent check its own work',
-                        'body' => 'In its worktree, your agent runs tests, migrations and scripts in its own stack. To share one with your team, put the repository on OneDrop’s cloud with onedrop link: the same commands keep working.',
+                        'body' => 'In its worktree, your agent runs tests, migrations and scripts in its own stack.',
                         'code' => 'onedrop exec -- npm test',
+                    ],
+                    [
+                        'title' => 'Share it on OneDrop’s cloud',
+                        'body' => 'When your team needs to see a worktree, link the repository to OneDrop’s cloud. Its worktrees get addresses anyone on the project can open, from any computer or phone, and the same commands keep working.',
+                        'code' => "onedrop login\nonedrop link",
                     ],
                 ],
                 guide: 'https://docs.onedrop.io/guides/local-worktrees',

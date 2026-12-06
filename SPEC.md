@@ -1098,7 +1098,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 ## RECIPE-008: Recipe: everything your app needs, already built in
 
 - Visitor should see, in plain words, that every app already has what a real app needs around it, in the Tools tab: its own domain with HTTPS (DOM-001), visitor numbers (MON-001), its data like a spreadsheet (DB-001), its customers' accounts (APPAUTH-001), switches for features (FLAG-001) and a place for photos and files (STORE-001), with nothing more to sign up for.
-- Visitor should see the command to type under a step that has one; a recipe that needs no account should send them to its full guide in the docs instead of to sign up.
+- Visitor should see the command to type under a step that has one; a recipe that needs no account should send them to its full guide in the docs instead of to sign up, with OneDrop's cloud offered beside it (sign up, or their dashboard).
 - Visitor should be told it needs an app in OneDrop, plus a domain and its DNS settings for the domain part.
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), each tool running for real against a sandbox the test fakes.
 
@@ -1116,8 +1116,8 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## RECIPE-011: Recipe: every worktree, running at its own URL
 
-- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop up`, with no account: install the `onedrop` command, run `onedrop up` in a worktree, have their agent write `.onedrop/dev` (its stack a copy of the main checkout's, data included), see every worktree's URL with `onedrop local ls`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop local exec` (LOCAL-001..006).
-- Visitor should see, briefly at the end, that OneDrop's cloud shares a worktree with their team (WT-002).
+- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop up`, with no account: install the `onedrop` command, give their coding agents OneDrop's skill with `onedrop agents`, ask their agent to set the project up (it writes `.onedrop/dev`, runs `onedrop up` and checks the app; new worktrees' stacks are copies of the main checkout's, data included), see every worktree's URL with `onedrop local ls`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop local exec` (LOCAL-001..006).
+- Visitor should see, at the end, that the next step is OneDrop's cloud: `onedrop login` and `onedrop link` put the repository's worktrees on it, at addresses their team can open, with the same commands (WT-002); the page's buttons offer it beside the full guide.
 - Visitor should be told it needs a git repository, Docker, and a Mac, Linux or Windows computer, and no account.
 - Visitor should find it first on the Recipes page and on the home page.
 - Visitor should see it in a video of under a minute and a picture: the terminal scenes show what 1.0.71's `onedrop local` printed (those spellings still work) and the browser shows its own starting page; the last scene's address is the `worktrees` scenario's (VIDEO-001).
@@ -1160,7 +1160,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to choose which agent works on a project, OpenCode or Claude Code, next to the model picker when starting a project and in the project's chat.
 - User should only be offered Claude Code once they've connected Claude (an Anthropic API key or their Claude subscription), and only Claude models while it's chosen.
 - User should be able to pick Claude Code right after connecting Claude in Settings → AI, without reloading the page.
-- Visitor should see each step's command (the install, `onedrop up` in the main checkout first, the `.onedrop/dev` their agent writes, `status`, `exec`), and the page's button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up.
+- Visitor should see each step's command (the install, `onedrop agents`, what to ask their agent, `status`, `exec`, `link`), and the page's button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up.
 - User should be able to build on their Claude Pro/Max subscription with Claude Code (AI-005); OpenCode can't use a Claude subscription.
 - New projects should start on the agent and model the user last chose (when starting a project or in a project's chat), while they can still run it.
 - Until the user chooses one, new projects should start on their AI subscription: Claude Code for a Claude subscription, OpenCode with Codex for a ChatGPT sign-in (their default connection first if they have both).
