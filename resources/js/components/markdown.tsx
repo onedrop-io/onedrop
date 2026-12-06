@@ -1,23 +1,14 @@
-import { cloneElement, isValidElement } from 'react';
-import type {
-    AnchorHTMLAttributes,
-    ComponentProps,
-    ElementType,
-    HTMLAttributes,
-} from 'react';
+import type { ComponentProps, ElementType, HTMLAttributes } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { Components, ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
-    defaultComponents,
     defaultRehypePlugins,
     defaultUrlTransform,
     Streamdown,
 } from 'streamdown';
 import CodeHighlight from '@/components/code-highlight';
-import { mermaidDiagrams } from '@/lib/mermaid-diagrams';
 import { cn } from '@/lib/utils';
-import { openWorkspaceTool, toolFromLink } from '@/lib/workspace-view';
 
 /**
  * A markdown element with our classes, minus react-markdown's `node` prop (not a DOM attribute).
@@ -63,16 +54,17 @@ function Code({
     );
 }
 
-const linkClass =
-    'font-medium underline underline-offset-2 hover:text-foreground/80';
-
 const components: Components = {
     h1: styled('h1', 'mt-4 mb-2 text-lg font-semibold first:mt-0'),
     h2: styled('h2', 'mt-4 mb-2 text-base font-semibold first:mt-0'),
     h3: styled('h3', 'mt-3 mb-1 font-semibold first:mt-0'),
     h4: styled('h4', 'mt-3 mb-1 font-semibold first:mt-0'),
     p: styled('p', 'my-2 first:mt-0 last:mb-0'),
-    a: styled('a', linkClass, { target: '_blank', rel: 'noreferrer' }),
+    a: styled(
+        'a',
+        'font-medium underline underline-offset-2 hover:text-foreground/80',
+        { target: '_blank', rel: 'noreferrer' },
+    ),
     ul: styled('ul', 'my-2 list-disc space-y-1 pl-5'),
     ol: styled('ol', 'my-2 list-decimal space-y-1 pl-5'),
     blockquote: styled(
@@ -90,82 +82,6 @@ const components: Components = {
     table: styled('table', 'my-2 block w-full overflow-x-auto text-left'),
     th: styled('th', 'border-b px-2 py-1 font-semibold'),
     td: styled('td', 'border-b px-2 py-1'),
-};
-
-/**
- * A link in the agent's reply. One to a Tools section (`#tool=database`, AGT-022) opens it in the workspace;
- * any other opens in a new tab.
- */
-function ChatLink({
-    node, // eslint-disable-line no-unused-vars
-    className,
-    href,
-    ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & ExtraProps) {
-    const tool = toolFromLink(href);
-
-    if (tool) {
-        return (
-            <a
-                href={href}
-                className={cn(linkClass, className)}
-                onClick={(event) => {
-                    event.preventDefault();
-                    openWorkspaceTool(tool);
-                }}
-                {...props}
-            />
-        );
-    }
-
-    return (
-        <a
-            href={href}
-            className={cn(linkClass, className)}
-            target="_blank"
-            rel="noreferrer"
-            {...props}
-        />
-    );
-}
-
-const isMermaid = (className: unknown) =>
-    typeof className === 'string' && className.includes('language-mermaid');
-
-/**
- * Code in the agent's reply; a ```mermaid block is drawn as a diagram by Streamdown's own code block (AGT-005).
- */
-function ChatCode(props: HTMLAttributes<HTMLElement> & ExtraProps) {
-    const StreamdownCode = defaultComponents.code as ElementType;
-
-    return isMermaid(props.className) ? (
-        <StreamdownCode {...props} />
-    ) : (
-        <Code {...props} />
-    );
-}
-
-const Pre = components.pre as ElementType;
-
-/** A code block's frame; a diagram gets none, as Streamdown draws its own. */
-function ChatPre(props: HTMLAttributes<HTMLElement> & ExtraProps) {
-    const child = props.children;
-
-    if (
-        isValidElement<{ className?: string }>(child) &&
-        isMermaid(child.props.className)
-    ) {
-        return cloneElement(child, { 'data-block': 'true' } as object);
-    }
-
-    return <Pre {...props} />;
-}
-
-const chatComponents: Components = {
-    ...components,
-    a: ChatLink,
-    code: ChatCode,
-    pre: ChatPre,
 };
 
 /**
@@ -218,8 +134,7 @@ export function ChatMarkdown({
                 urlTransform={defaultUrlTransform}
                 controls={false}
                 linkSafety={{ enabled: false }}
-                components={chatComponents}
-                plugins={{ mermaid: mermaidDiagrams }}
+                components={components}
             >
                 {content}
             </Streamdown>

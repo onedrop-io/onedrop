@@ -170,6 +170,13 @@ import {
     useFilesVersion,
     useWorkspaceFiles,
 } from '@/hooks/use-workspace-files';
+import {
+    chatDivider,
+    durationLabel,
+    finishedTurn,
+    fullLabel,
+    timeLabel,
+} from '@/lib/chat-times';
 import { useLiveReload, useProjectChannel } from '@/lib/realtime';
 import { shellUrlWith } from '@/lib/shell-url';
 import { terminalTheme } from '@/lib/themes';
@@ -626,6 +633,8 @@ function ChatPanel({
 }) {
     const bottom = useRef<HTMLDivElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
+    // "Today" and "Yesterday" on the chat's dividers (AGT-023) are counted from when it last changed.
+    const now = new Date();
     const [draft, setDraft] = useState<string | undefined>(undefined);
     // Work that lives on someone's computer is changed there, not from this chat (WT-007, WT-009).
     const lockedReason =
@@ -832,17 +841,55 @@ function ChatPanel({
                         }
                     />
                 )}
-                {messages.map((message, index) => (
-                    <MessageItem
-                        key={message.id}
-                        projectId={project.id}
-                        message={message}
-                        working={working}
-                        live={
-                            working && !stream && index === messages.length - 1
-                        }
-                    />
-                ))}
+                {messages.map((message, index) => {
+                    const divider = chatDivider(
+                        messages[index - 1],
+                        message,
+                        now,
+                    );
+                    const turn = finishedTurn(messages, index, working);
+
+                    return (
+                        <Fragment key={message.id}>
+                            {divider && (
+                                <p
+                                    className="text-center text-xs text-muted-foreground"
+                                    data-test="chat-divider"
+                                >
+                                    <time
+                                        dateTime={divider.iso}
+                                        title={divider.title}
+                                    >
+                                        {divider.label}
+                                    </time>
+                                </p>
+                            )}
+                            <MessageItem
+                                projectId={project.id}
+                                message={message}
+                                working={working}
+                                live={
+                                    working &&
+                                    !stream &&
+                                    index === messages.length - 1
+                                }
+                            />
+                            {turn && (
+                                <p
+                                    className="text-xs text-muted-foreground"
+                                    data-test="turn-duration"
+                                >
+                                    <time
+                                        dateTime={turn.finished.toISOString()}
+                                        title={`Finished ${fullLabel(turn.finished)}`}
+                                    >
+                                        Worked for {durationLabel(turn.ms)}
+                                    </time>
+                                </p>
+                            )}
+                        </Fragment>
+                    );
+                })}
                 {stream && <StreamingBlock stream={stream} />}
                 {working && !stream && (
                     <p
@@ -1027,22 +1074,7 @@ function MessageItem({
     working?: boolean;
 }) {
     if (message.role === 'user') {
-        return (
-            <div
-                className="flex flex-col items-end gap-2"
-                data-test="message-user"
-            >
-                <MessageAttachments
-                    attachments={sentAttachments(message.attachments)}
-                    className="max-w-[85%] justify-end"
-                />
-                {message.content !== '' && (
-                    <p className="max-w-[85%] rounded-2xl bg-muted px-4 py-2 text-sm whitespace-pre-wrap">
-                        {message.content}
-                    </p>
-                )}
-            </div>
-        );
+        return <UserMessage message={message} />;
     }
 
     if (message.role === 'activity') {
@@ -1062,6 +1094,47 @@ function MessageItem({
             className="text-sm leading-relaxed"
             data-test="message-assistant"
         />
+    );
+}
+
+/** The user's message, with when they sent it on hover, or on a tap on a phone (AGT-023). */
+function UserMessage({ message }: { message: ChatMessage }) {
+    const [timeShown, setTimeShown] = useState(false);
+    const sent = message.created_at ? new Date(message.created_at) : null;
+
+    return (
+        <div
+            className="group flex flex-col items-end gap-2"
+            data-test="message-user"
+            onClick={(event) => {
+                if (!(event.target as HTMLElement).closest('a, button')) {
+                    setTimeShown((shown) => !shown);
+                }
+            }}
+        >
+            <MessageAttachments
+                attachments={sentAttachments(message.attachments)}
+                className="max-w-[85%] justify-end"
+            />
+            {message.content !== '' && (
+                <p className="max-w-[85%] rounded-2xl bg-muted px-4 py-2 text-sm whitespace-pre-wrap">
+                    {message.content}
+                </p>
+            )}
+            {sent && (
+                <time
+                    dateTime={sent.toISOString()}
+                    title={fullLabel(sent)}
+                    className={cn(
+                        '-mt-1 text-xs text-muted-foreground transition-opacity group-hover:opacity-100',
+                        timeShown ? 'opacity-100' : 'opacity-0',
+                    )}
+                    data-test="message-time"
+                >
+                    {timeLabel(sent)}
+                </time>
+            )}
+        </div>
     );
 }
 

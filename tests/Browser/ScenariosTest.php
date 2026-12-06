@@ -34,11 +34,13 @@ test('the chat scenario shows the agent\'s finished run, whose steps expand', fu
     visitForDocs("/projects/{$project->id}", 'project-chat', fn ($page) => $page
         ->assertSee('Your time tracker is ready.')
         ->assertSee('Editing app/Models/Timer.php')
+        ->assertSeeIn('@chat-divider', 'Yesterday · 4:00 PM')
+        ->assertSeeIn('@turn-duration', 'Worked for 4m 12s')
         ->click('Running Run the tests')
         ->assertSeeIn('@step-detail', 'php artisan test')
         ->assertSeeIn('@step-detail', '2 passed')
         ->assertNoJavaScriptErrors());
-})->group('FIXTURE-001', 'FIXTURE-002', 'AGT-017');
+})->group('FIXTURE-001', 'FIXTURE-002', 'AGT-017', 'AGT-023');
 
 test('the tasks scenario fills every column of the board', function () {
     $project = (new TaskBoard)->load($this->dev);

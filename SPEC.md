@@ -1224,16 +1224,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - User should see the agent's replies formatted as markdown: headings, bold and italic text, lists, links, tables, inline code, and code blocks.
 - Code blocks tagged with a language (e.g. ```php) should have syntax highlighting, in light and dark mode.
-- User should see a ```mermaid block (a diagram of the database, a flow) drawn as a diagram, in light and dark mode.
-- Links in replies should open in a new tab, except links to a Tools section (AGT-022).
+- Links in replies should open in a new tab.
 - HTML in a reply should be shown as text, never run or rendered.
 - User's own messages should stay plain text, as typed.
-
-## AGT-022: The agent links to the Tools it talks about
-
-- User should get a link to the Database tool when they ask the agent about the app's database (its schema, tables or data), along with the answer.
-- User should get a link to the matching Tools section when the agent answers about something a tool shows (secrets, users, storage, flags, publishing…).
-- User should see that section open next to the chat when they click the link, without leaving the page.
 
 ## AGT-023: See when things happened in the chat
 

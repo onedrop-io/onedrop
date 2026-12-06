@@ -9,7 +9,7 @@ use App\Models\User;
 
 /**
  * A project whose agent finished its first run: the prompt, its thinking, the files it read and changed, the tests it
- * ran and its reply (AGT-017).
+ * ran and its reply (AGT-017), yesterday afternoon (AGT-023).
  */
 class ChatHistory extends Scenario
 {
@@ -46,9 +46,14 @@ class ChatHistory extends Scenario
             [MessageRole::Assistant, "Your time tracker is ready.\n\n- **Start and stop** a timer from each client's card.\n- **This week** shows the hours per client, with a total.\n\nTry starting a timer in the preview.", null, null],
         ];
 
+        // Yesterday at a fixed time of day, so the chat's divider and "Worked for 4m 12s" (AGT-023) look the same in
+        // every screenshot.
+        $started = now()->subDay()->setTime(16, 0);
+        $secondsIn = [0, 8, 40, 95, 160, 252];
+
         foreach ($messages as $index => [$role, $content, $meta, $detail]) {
             $message = $project->messages()->create(['role' => $role, 'content' => $content, 'meta' => $meta, 'detail' => $detail]);
-            $this->at($message, now()->subMinutes(12 - $index * 2));
+            $this->at($message, $started->copy()->addSeconds($secondsIn[$index]));
         }
 
         return $project;

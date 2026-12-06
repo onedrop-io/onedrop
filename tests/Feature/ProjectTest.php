@@ -110,6 +110,18 @@ test('the workspace shows the project and its chat', function () {
             ->where('messages.0.content', 'hello'));
 })->group('PRJ-002');
 
+test('the chat gets when each message was sent with its offset, so the browser shows it in the user\'s own time zone', function () {
+    $project = Project::factory()->for($this->user)->create();
+    Sandbox::factory()->for($project)->create();
+    $message = $project->messages()->create(['role' => MessageRole::User, 'content' => 'hello']);
+    $message->forceFill(['created_at' => '2026-12-01 15:42:07'])->saveQuietly();
+
+    $this->actingAs($this->user)
+        ->get(route('projects.show', $project))
+        ->assertInertia(fn ($page) => $page
+            ->where('messages.0.created_at', '2026-12-01T15:42:07+00:00'));
+})->group('AGT-023');
+
 test('users can send follow-up messages', function () {
     Queue::fake();
     $project = Project::factory()->for($this->user)->create();
