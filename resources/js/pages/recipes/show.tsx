@@ -176,7 +176,7 @@ export default function RecipePage({
                         </div>
                     </section>
 
-                    <section className="mx-auto grid max-w-5xl gap-14 px-6 py-20 lg:grid-cols-[1fr_1.6fr]">
+                    <section className="mx-auto grid max-w-5xl grid-cols-1 gap-14 px-6 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
                         <div className="space-y-8">
                             <p className="text-lg leading-relaxed text-[#D9CFC7]">
                                 {recipe.description}
@@ -218,7 +218,7 @@ export default function RecipePage({
                                         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#FF4D1C] font-display text-lg font-bold text-[#0A0807]">
                                             {index + 1}
                                         </span>
-                                        <div>
+                                        <div className="min-w-0">
                                             <h3 className="font-display text-xl font-bold">
                                                 {step.title}
                                             </h3>
