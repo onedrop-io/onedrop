@@ -171,6 +171,16 @@ test('Compose services without the app start first, then the app', function () {
         ->and(strpos($script, 'docker compose up --detach --wait'))->toBeLessThan(strpos($script, 'exec npm run dev'));
 })->group('LOCAL-008');
 
+test('a Compose file that needs a file the repository lacks says which, in the folder\'s own paths', function () {
+    ($this->needsCompose)();
+    ($this->write)(['docker-compose.yml' => "services:\n  web:\n    image: nginx\n    env_file: .env.production\n"]);
+
+    $plan = ($this->run)();
+
+    expect($plan->exitCode())->toBe(3)
+        ->and(trim($plan->output()))->toBe("its Docker Compose file can't be read (env file .env.production not found)");
+})->group('LOCAL-008');
+
 test('the placeholder says why the app could not start, and keeps its usual words when there is no app', function () {
     $why = '/tmp/onedrop-app-start.why';
     $kept = File::exists($why) ? File::get($why) : null;

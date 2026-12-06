@@ -126,11 +126,15 @@ function composeStack() {
             }),
         );
     } catch (error) {
+        // Docker Compose's own words (a missing env file), not `compose plan`'s closing line, and paths from the
+        // folder rather than the sandbox's.
         const said = String(error.stderr ?? '')
             .trim()
             .split('\n')
-            .filter(Boolean)
-            .at(-1);
+            .filter((line) => line && !/^The compose files .* can't be read\.$/.test(line))
+            .at(-1)
+            ?.replaceAll(`${workspace}/`, '')
+            .replace(/: stat [^:]+: no such file or directory$/, '');
 
         throw new CantStart(
             `its Docker Compose file can't be read${said ? ` (${said})` : ''}`,
