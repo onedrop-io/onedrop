@@ -883,7 +883,8 @@ function ChatPanel({
                                         dateTime={turn.finished.toISOString()}
                                         title={`Finished ${fullLabel(turn.finished)}`}
                                     >
-                                        Worked for {durationLabel(turn.ms)}
+                                        {timeLabel(turn.finished)} · Worked for{' '}
+                                        {durationLabel(turn.ms)}
                                     </time>
                                 </p>
                             )}
@@ -1097,21 +1098,12 @@ function MessageItem({
     );
 }
 
-/** The user's message, with when they sent it on hover, or on a tap on a phone (AGT-023). */
+/** The user's message, with the time they sent it under it (AGT-023). */
 function UserMessage({ message }: { message: ChatMessage }) {
-    const [timeShown, setTimeShown] = useState(false);
     const sent = message.created_at ? new Date(message.created_at) : null;
 
     return (
-        <div
-            className="group flex flex-col items-end gap-2"
-            data-test="message-user"
-            onClick={(event) => {
-                if (!(event.target as HTMLElement).closest('a, button')) {
-                    setTimeShown((shown) => !shown);
-                }
-            }}
-        >
+        <div className="flex flex-col items-end gap-2" data-test="message-user">
             <MessageAttachments
                 attachments={sentAttachments(message.attachments)}
                 className="max-w-[85%] justify-end"
@@ -1125,10 +1117,7 @@ function UserMessage({ message }: { message: ChatMessage }) {
                 <time
                     dateTime={sent.toISOString()}
                     title={fullLabel(sent)}
-                    className={cn(
-                        '-mt-1 text-xs text-muted-foreground transition-opacity group-hover:opacity-100',
-                        timeShown ? 'opacity-100' : 'opacity-0',
-                    )}
+                    className="-mt-1 text-xs text-muted-foreground"
                     data-test="message-time"
                 >
                     {timeLabel(sent)}

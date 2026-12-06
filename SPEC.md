@@ -1241,8 +1241,8 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - User should see a divider with the day ("Today", "Yesterday", "Mon, Dec 1", with the year when it isn't this year) and the time where the chat starts and wherever the day changes, in their own time zone and their browser's language.
 - User should see the time on a divider wherever 10 minutes or more passed between two messages.
-- User should see when they sent a message by hovering over it (or tapping it on a phone), and the full date and time in its tooltip.
-- User should see how long the agent worked on each finished turn under it ("Worked for 4m 12s"), counted from when it took the message (a queued message counts from when the run before it ended), with the time it finished in its tooltip.
+- User should see the time they sent each message under it, on every screen, with the full date and time in its tooltip.
+- User should see when the agent finished each turn and how long it worked under it ("3:44 PM · Worked for 4m 12s"), counted from when it took the message (a queued message counts from when the run before it ended), with the full date and time in its tooltip.
 - Times should be written in the user's time zone, never the server's.
 
 ## AGT-006: Attach images and files to a message
