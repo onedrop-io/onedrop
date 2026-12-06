@@ -1226,6 +1226,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Code blocks tagged with a language (e.g. ```php) should have syntax highlighting, in light and dark mode.
 - User should see a ```mermaid block (a diagram of the database, a flow) drawn as a diagram, in light and dark mode.
 - User should be able to click or tap a diagram to see it full screen, and close it again.
+- User should be able to pinch or scroll to zoom a full-screen diagram, drag it around with one finger or the mouse once zoomed, and double-tap to zoom in or back out.
 - Links in replies should open in a new tab, except links to a Tools section (AGT-022).
 - HTML in a reply should be shown as text, never run or rendered.
 - User's own messages should stay plain text, as typed.

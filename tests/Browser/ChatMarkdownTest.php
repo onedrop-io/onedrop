@@ -80,3 +80,48 @@ test('a diagram in an agent reply opens full screen when tapped', function () {
         ->assertPresent('[data-test="chat-diagram-full-screen"] svg[id^="mermaid"]')
         ->assertNoJavaScriptErrors();
 })->group('AGT-005');
+
+test('a full-screen diagram zooms in on a double tap and moves with one finger', function () {
+    $this->project->messages()->create([
+        'role' => MessageRole::Assistant,
+        'content' => "```mermaid\nflowchart LR\n  users --> posts\n```",
+    ]);
+
+    $this->actingAs($this->user);
+
+    $page = visit("/projects/{$this->project->id}")
+        ->on()->mobile()
+        ->assertSeeIn('[data-test="chat-diagram"] [data-streamdown="mermaid"]', 'posts')
+        ->click('@chat-diagram')
+        ->assertSeeIn('@chat-diagram-full-screen', 'posts');
+
+    // One finger, as touch events arrive: two quick taps, then a drag.
+    $transform = fn (): string => $page->script(<<<'JS'
+        () => document.querySelector('[data-test="pan-zoom-content"]').style.transform
+    JS);
+    $finger = fn (string $type, int $x, int $y) => $page->script(<<<JS
+        () => document.querySelector('[data-test="pan-zoom"]').dispatchEvent(new PointerEvent('{$type}', {
+            bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: {$x}, clientY: {$y},
+        }))
+    JS);
+
+    $finger('pointerdown', 150, 300);
+    $finger('pointerup', 150, 300);
+    $finger('pointerdown', 150, 300);
+    $finger('pointerup', 150, 300);
+
+    $zoomed = $transform();
+
+    expect($zoomed)->toContain('scale(2.5)');
+
+    $finger('pointerdown', 150, 300);
+    $finger('pointermove', 100, 250);
+    $finger('pointerup', 100, 250);
+
+    // The diagram followed the finger: 50px left and up.
+    preg_match('/translate\(([-\d.]+)px, ([-\d.]+)px\)/', $zoomed, $before);
+    preg_match('/translate\(([-\d.]+)px, ([-\d.]+)px\)/', $transform(), $after);
+
+    expect(round($after[1] - $before[1]))->toEqual(-50)
+        ->and(round($after[2] - $before[2]))->toEqual(-50);
+})->group('AGT-005');

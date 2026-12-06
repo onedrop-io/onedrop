@@ -16,6 +16,7 @@ import {
     Streamdown,
 } from 'streamdown';
 import CodeHighlight from '@/components/code-highlight';
+import PanZoom from '@/components/pan-zoom';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { mermaidDiagrams } from '@/lib/mermaid-diagrams';
 import { cn } from '@/lib/utils';
@@ -153,7 +154,8 @@ const Pre = components.pre as ElementType;
 
 /**
  * A diagram in the agent's reply. A click or tap shows it full screen (AGT-005): drawn to fit a chat bubble, a
- * large one is too small to read, on a phone most of all. The full-screen copy is the diagram already drawn.
+ * large one is too small to read, on a phone most of all. The full-screen copy is the diagram already drawn, and it
+ * pinches, scrolls and drags to zoom and move around (`PanZoom`).
  * Streamdown's dragging to pan is off in the chat: it caught the tap, and a finger on a diagram couldn't scroll.
  */
 function ChatDiagram({ children }: { children: ReactNode }) {
@@ -195,10 +197,12 @@ function ChatDiagram({ children }: { children: ReactNode }) {
                     className="flex h-dvh w-screen max-w-none flex-col rounded-none border-0 p-4 pt-12 sm:max-w-none"
                 >
                     <DialogTitle className="sr-only">Diagram</DialogTitle>
-                    <div
-                        className="flex min-h-0 flex-1 items-center justify-center overflow-auto [&_svg]:h-full [&_svg]:max-h-full [&_svg]:w-full [&_svg]:!max-w-full"
-                        dangerouslySetInnerHTML={{ __html: svg ?? '' }}
-                    />
+                    <PanZoom className="min-h-0 flex-1">
+                        <div
+                            className="flex size-full items-center justify-center [&_svg]:h-full [&_svg]:max-h-full [&_svg]:w-full [&_svg]:!max-w-full"
+                            dangerouslySetInnerHTML={{ __html: svg ?? '' }}
+                        />
+                    </PanZoom>
                 </DialogContent>
             </Dialog>
         </>
