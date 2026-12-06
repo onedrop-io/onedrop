@@ -117,6 +117,14 @@ export function onOpenWorkspaceTool(open: (tool: string) => void): () => void {
     return () => window.removeEventListener(OPEN_TOOL_EVENT, listener);
 }
 
+/**
+ * The Tools section a chat link points to (AGT-022): the agent links to one as `#tool=database`, and clicking it
+ * opens that section instead of leaving the page.
+ */
+export function toolFromLink(href: string | undefined): string | null {
+    return /^#tool=([a-z-]+)$/.exec(href ?? '')?.[1] ?? null;
+}
+
 const ASK_AGENT_EVENT = 'workspace:ask-agent';
 
 type AskAgent = { text: string; files: AttachedFile[] };
