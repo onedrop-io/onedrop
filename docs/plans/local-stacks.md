@@ -1,40 +1,43 @@
-# `onedrop local`: a full-stack address for every worktree, on this computer
+# Local stacks: a full-stack address for every worktree, on this computer
 
-LOCAL-001..006. Decisions in REQ.md, "Local stacks".
+LOCAL-001..007. Decisions in REQ.md, "Local stacks".
 
 ## The idea
 
 OneDrop gives each git worktree a running copy of the app (WT-001..011), on OneDrop's cloud or this computer's
-Docker, through an account, a project and a server. `onedrop local` is the minimal form of the same thing: one URL per
+Docker, through an account, a project and a server. `onedrop up` is the minimal form of the same thing: one URL per
 worktree, each a full stack with a copy of the main checkout's data, asleep when nobody uses it, run entirely on this
 computer with no account and nothing sent anywhere.
 
 ```
-onedrop local up      # in any worktree: its stack, and its address
+onedrop up            # in any worktree: its stack, and its address
 → http://fix-shares.platform.localhost:7400
 ```
 
 ## The rule
 
-**OneDrop's own `onedrop` command and desktop app keep working exactly as before.** `onedrop local` lives beside them:
-its own subcommands, its own containers (`onedrop-local-…`), registry (`stacks.json`), lock (`stacks.lock`) and port
+**Where a worktree runs is its repository's, not the command's.** A repository linked to OneDrop runs there, exactly as
+before; any other runs here. The commands are the same (`url`, `open`, `status`, `exec`, `shell`, `logs`), so people and
+agents learn one set, and linking a repository moves it to OneDrop without new commands. `up`, `stop` and `down` are this
+computer's only (OneDrop starts and stops its copies itself). 1.0.71's `onedrop local <command>` stays as a hidden alias.
+Local stacks keep their own containers (`onedrop-local-…`), registry (`stacks.json`), lock (`stacks.lock`) and port
 (7400). The relay never reaches a local stack, and OneDrop's lists never show one.
 
 ## Pieces
 
 `desktop/local` (crate `onedrop-local`) holds everything that runs sandboxes on this computer without OneDrop's API:
 
-| Module              | What it does                                                                              | Used by                             |
-| ------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------- |
-| `docker`            | the `docker` CLI: finding it, creating, waking, freezing, stopping, exec, ports           | OneDrop (relay) and `onedrop local` |
-| `idle`              | the clock that freezes then stops unused containers                                       | both                                |
-| `git`               | a repository's worktrees with git's stable ids                                            | both                                |
-| `runner`            | one runner of OneDrop's projects per computer (`runner.lock`)                             | OneDrop                             |
-| `backoff`, `config` | retry timing; the OneDrop folder (`ONEDROP_CONFIG_DIR`)                                   | both                                |
-| `stacks`            | registry, names, addresses, making a stack (a copy of the main checkout's for a worktree) | `onedrop local`                     |
-| `copy`              | cloning the main checkout's ignored files into a new worktree                             | `onedrop local`                     |
-| `proxy`             | the address server: Host → stack, starting pages, wake on visit, sleep sweep              | `onedrop local`, `onedrop daemon`   |
-| `watch`             | edits to a worktree's tracked files, which count as using its stack                       | `onedrop local`                     |
+| Module              | What it does                                                                              | Used by                          |
+| ------------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
+| `docker`            | the `docker` CLI: finding it, creating, waking, freezing, stopping, exec, ports           | OneDrop (relay) and local stacks |
+| `idle`              | the clock that freezes then stops unused containers                                       | both                             |
+| `git`               | a repository's worktrees with git's stable ids                                            | both                             |
+| `runner`            | one runner of OneDrop's projects per computer (`runner.lock`)                             | OneDrop                          |
+| `backoff`, `config` | retry timing; the OneDrop folder (`ONEDROP_CONFIG_DIR`)                                   | both                             |
+| `stacks`            | registry, names, addresses, making a stack (a copy of the main checkout's for a worktree) | local stacks                     |
+| `copy`              | cloning the main checkout's ignored files into a new worktree                             | local stacks                     |
+| `proxy`             | the address server: Host → stack, starting pages, wake on visit, sleep sweep              | local stacks, `onedrop daemon`   |
+| `watch`             | edits to a worktree's tracked files, which count as using its stack                       | local stacks                     |
 
 `desktop/core` re-exports `docker`, `git`, `idle`, `runner` and `backoff` under their old paths, so OneDrop's code
 didn't change. `desktop/cli/src/local.rs` has the commands.
@@ -78,7 +81,7 @@ ioctls. Anything else (ext4, Windows, a failed call) copies.
 ### Docker inside, ready first
 
 `start.sh` waits for Docker inside to answer before starting `.onedrop/dev` (`onedrop-docker-ready`). On an image
-without that, `onedrop local` waits after a container starts and restarts the app (`START_APP`).
+without that, `onedrop up` waits after a container starts and restarts the app (`START_APP`).
 
 The main checkout's stack is made fresh. A worktree whose repository's main checkout never ran still gets the files.
 
@@ -100,12 +103,20 @@ the folders git tracks files in; an edit unfreezes a frozen stack). Holds are `e
 Docker's list and brings the clock in line (`idle::observed`: a stack woken by `up`, a command or `docker` sleeps
 again), renews held stacks, updates the watched worktrees and removes stacks whose worktree has been gone 10 minutes.
 
-Whoever holds `stacks.lock` serves: `onedrop local serve` (foreground; `up` and `open` start it detached, logging to
+Whoever holds `stacks.lock` serves: `onedrop serve` (hidden, foreground; `up` and `open` start it detached, logging to
 `local.log`), or `onedrop daemon` once `stacks.json` lists a repository.
 
 ## Commands
 
-`up`, `down [--yes]`, `stop`, `ls|status [--json]`, `url`, `open`, `exec -- …`, `shell`, `logs [-f] [-n N]`, `serve`.
+In a repository that isn't linked (`desktop/cli/src/local.rs`): `up`, `down [--yes]`, `stop`, `status|ls [--json]`,
+`url`, `open`, `exec -- …`, `shell`, `logs [-f] [-n N]`, and the hidden `serve`. `commands::linked()` decides.
+
+## Agents
+
+`onedrop up` offers to set up the agents (`onedrop agents`: the skill, `onedrop mcp`, Claude Code's session-start hook)
+once, with no account. `onedrop context` speaks in a repository that has run `onedrop up`: the worktree's address, and,
+until there is one, that `.onedrop/dev` is missing and how to write it. The MCP tools answer from the local stack the same
+way. The CLI never guesses the script itself: the agent reading the repository does it better, for any language.
 
 ## Tests
 

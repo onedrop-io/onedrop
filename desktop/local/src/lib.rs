@@ -1,4 +1,4 @@
-//! A full-stack address for every git worktree on this computer (LOCAL-001..006): `onedrop local`. Each worktree runs
+//! A full-stack address for every git worktree on this computer (LOCAL-001..007): what `onedrop` runs in a repository not linked to OneDrop. Each worktree runs
 //! in its own sandbox container (the OneDrop sandbox image, with Docker inside for the app's own Compose stack), at
 //! `http://<worktree>.<repository>.localhost:<port>`, started by a visit and asleep when nobody uses it. A new one
 //! starts as a copy of the main checkout's: its ignored files (dependencies, settings, data) cloned in, and its Docker

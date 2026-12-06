@@ -1,8 +1,8 @@
-//! `onedrop local` (LOCAL-001..006): a full-stack address for every git worktree, run in this computer's Docker,
-//! with no OneDrop account. Separate from the rest of `onedrop` (linking, the daemon's sync): nothing here signs in or
-//! talks to a server. See docs/plans/local-stacks.md.
+//! The commands in a repository that isn't linked to OneDrop (LOCAL-001..007): a full-stack address for every git
+//! worktree, run in this computer's Docker, with no OneDrop account. Nothing here signs in or talks to a server. See
+//! docs/plans/local-stacks.md.
 
-use crate::ui;
+use crate::{agents, prompt, ui};
 use onedrop_local::stacks::{self, Registry, Stack};
 use onedrop_local::{docker, proxy};
 use serde::Serialize;
@@ -16,7 +16,7 @@ fn here() -> Result<PathBuf, String> {
 
 fn docker_present() -> Result<(), String> {
     docker::find().map(|_| ()).ok_or_else(|| {
-        "Docker isn't installed on this computer: `onedrop local` runs each worktree in it.".into()
+        "Docker isn't installed on this computer: `onedrop` runs each worktree in it (or link the repository to OneDrop with `onedrop link`).".into()
     })
 }
 
@@ -62,7 +62,7 @@ fn ensure_serving() -> Result<(), String> {
     command
         // Not this folder: a worktree that may be removed while the server runs.
         .current_dir(dirs::home_dir().unwrap_or_else(|| dir.clone()))
-        .args(["local", "serve"])
+        .arg("serve")
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(|error| error.to_string())?)
         .stderr(log);
@@ -101,7 +101,15 @@ fn has_dev_script(path: &Path) -> bool {
     path.join(".onedrop/dev").is_file()
 }
 
-/// `onedrop local up`: this worktree's stack, made (a copy of the main checkout's for a worktree) or woken.
+/// What to ask any coding agent for when a worktree has no `.onedrop/dev` (OneDrop's skill knows the rest).
+pub const DEV_SCRIPT_PROMPT: &str = "Write .onedrop/dev for this repository so onedrop can run it: an executable \
+    script that installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT, the same \
+    way every time. Docker runs inside, for its Compose services. Check it with `onedrop up` and the address it prints.";
+
+/// The app's output in a stack (what `.onedrop/dev` prints).
+pub const SERVER_LOG: &str = "/tmp/onedrop-server.log";
+
+/// `onedrop up`: this worktree's stack, made (a copy of the main checkout's for a worktree) or woken.
 pub async fn up() -> Result<(), String> {
     docker_present()?;
     let (registry, stack) = register_here()?;
@@ -116,23 +124,36 @@ pub async fn up() -> Result<(), String> {
         ui::warn(format!("Not copied: {warning}"));
     }
 
-    if !has_dev_script(&stack.path) {
-        ui::warn(
-            "This worktree has no `.onedrop/dev`, the script that starts the app: its address shows a placeholder \
-             until there is one.",
-        );
-    }
-
     ui::ok(format!(
         "{} is at {}",
         ui::bold(&stack.worktree),
         ui::link(&stack.address(registry.port))
     ));
 
+    if !has_dev_script(&stack.path) {
+        ui::warn(
+            "This repository has no `.onedrop/dev`, the script that starts the app, so its address shows a \
+             placeholder until it does. Ask your coding agent:",
+        );
+        println!("\n  {DEV_SCRIPT_PROMPT}\n");
+    }
+
+    // The agents learn how to work here (and to write `.onedrop/dev`) from OneDrop's skill and hook.
+    if prompt::interactive() && !agents::installed() {
+        if prompt::confirm(
+            "Tell your coding agents (Claude Code, Codex, Cursor) how to use this?",
+            true,
+        ) {
+            agents::install(false)?;
+        }
+    } else if !agents::installed() {
+        ui::note("Run `onedrop agents` to tell your coding agents how to use this.");
+    }
+
     Ok(())
 }
 
-/// `onedrop local down`: remove this worktree's stack and its Docker data (the files stay).
+/// `onedrop down`: remove this worktree's stack and its Docker data (the files stay).
 pub async fn down(yes: bool) -> Result<(), String> {
     docker_present()?;
     let (_, stack) = current()?;
@@ -140,7 +161,7 @@ pub async fn down(yes: bool) -> Result<(), String> {
     if stack.main && !yes {
         return Err(
             "This is the main checkout: its Docker data (databases) is the one new worktrees copy. Run \
-             `onedrop local down --yes` to remove it anyway."
+             `onedrop down --yes` to remove it anyway."
                 .into(),
         );
     }
@@ -148,14 +169,14 @@ pub async fn down(yes: bool) -> Result<(), String> {
     stacks::remove(&stack.container).await?;
     onedrop_local::idle::forget(&stack.container);
     ui::ok(format!(
-        "Removed {}'s stack. `onedrop local up` makes a new one.",
+        "Removed {}'s stack. `onedrop up` makes a new one.",
         ui::bold(&stack.worktree)
     ));
 
     Ok(())
 }
 
-/// `onedrop local stop`: stop this worktree's stack, keeping its data; a visit starts it again.
+/// `onedrop stop`: stop this worktree's stack, keeping its data; a visit starts it again.
 pub async fn stop() -> Result<(), String> {
     docker_present()?;
     let (_, stack) = current()?;
@@ -191,9 +212,8 @@ fn state_word(docker_state: Option<&str>) -> &'static str {
     }
 }
 
-/// `onedrop local ls`: every registered repository's worktrees, their addresses and stacks.
-pub async fn ls(json: bool) -> Result<(), String> {
-    let registry = Registry::load();
+/// Every registered repository's worktrees, their addresses and stacks, with stacks whose worktree is gone.
+async fn rows(registry: &Registry) -> Vec<Row> {
     let listed = if docker::find().is_some() {
         stacks::listed().await.unwrap_or_default()
     } else {
@@ -234,6 +254,14 @@ pub async fn ls(json: bool) -> Result<(), String> {
         }
     }
 
+    rows
+}
+
+/// `onedrop status` (and `ls`) outside a linked repository.
+pub async fn ls(json: bool) -> Result<(), String> {
+    let registry = Registry::load();
+    let rows = rows(&registry).await;
+
     if json {
         println!(
             "{}",
@@ -244,7 +272,7 @@ pub async fn ls(json: bool) -> Result<(), String> {
     }
 
     if rows.is_empty() {
-        ui::note("No repositories yet: run `onedrop local up` in one.");
+        ui::note("No repositories yet: run `onedrop up` in one.");
 
         return Ok(());
     }
@@ -271,13 +299,13 @@ pub async fn ls(json: bool) -> Result<(), String> {
     }
 
     if !proxy::serving() {
-        ui::warn("The addresses aren't being served: `onedrop local up` or `onedrop local serve` starts it.");
+        ui::warn("The addresses aren't being served: `onedrop up` starts it.");
     }
 
     Ok(())
 }
 
-/// `onedrop local url`.
+/// `onedrop url`.
 pub fn url() -> Result<(), String> {
     let (registry, stack) = register_here()?;
     println!("{}", stack.address(registry.port));
@@ -285,7 +313,7 @@ pub fn url() -> Result<(), String> {
     Ok(())
 }
 
-/// `onedrop local open`: its address in the browser, serving it if nothing does (a visit starts the stack).
+/// `onedrop open`: its address in the browser, serving it if nothing does (a visit starts the stack).
 pub fn open() -> Result<(), String> {
     docker_present()?;
     let (registry, stack) = register_here()?;
@@ -300,7 +328,7 @@ async fn running(stack: &Stack) -> Result<String, String> {
 
     if stacks::state(&stack.container).await?.is_none() {
         return Err(format!(
-            "{} has no stack yet: `onedrop local up` makes it.",
+            "{} has no stack yet: `onedrop up` makes it.",
             stack.worktree
         ));
     }
@@ -331,7 +359,7 @@ fn docker_exec(container: &str, tty: bool, command: &[String]) -> Result<i32, St
     Ok(status.code().unwrap_or(1))
 }
 
-/// `onedrop local exec`: a command in this worktree's stack, in /workspace.
+/// `onedrop exec`: a command in this worktree's stack, in /workspace.
 pub async fn exec(command: Vec<String>) -> Result<i32, String> {
     let (_, stack) = current()?;
     let container = running(&stack).await?;
@@ -340,7 +368,7 @@ pub async fn exec(command: Vec<String>) -> Result<i32, String> {
     docker_exec(&container, false, &command)
 }
 
-/// `onedrop local shell`.
+/// `onedrop shell`.
 pub async fn shell() -> Result<i32, String> {
     let (_, stack) = current()?;
     let container = running(&stack).await?;
@@ -350,7 +378,7 @@ pub async fn shell() -> Result<i32, String> {
     docker_exec(&container, tty, &["bash".into(), "-l".into()])
 }
 
-/// `onedrop local logs`: the app's output (what `.onedrop/dev` prints).
+/// `onedrop logs`: the app's output (what `.onedrop/dev` prints).
 pub async fn logs(follow: bool, lines: u64) -> Result<i32, String> {
     let (_, stack) = current()?;
     let container = running(&stack).await?;
@@ -360,17 +388,17 @@ pub async fn logs(follow: bool, lines: u64) -> Result<i32, String> {
         command.push("-F".into());
     }
 
-    command.push("/tmp/onedrop-server.log".into());
+    command.push(SERVER_LOG.into());
 
     docker_exec(&container, false, &command)
 }
 
-/// `onedrop local serve`: serve the addresses here until stopped (`up` starts one in the background).
+/// `onedrop serve` (hidden): serve the addresses here until stopped (`up` starts one in the background).
 pub async fn serve() -> Result<(), String> {
     docker_present()?;
 
     if proxy::serving() {
-        ui::note("Another process serves the addresses (`onedrop daemon` or `onedrop local serve`); waiting for it to stop.");
+        ui::note("Another process serves the addresses (`onedrop daemon` or another `onedrop serve`); waiting for it to stop.");
     }
 
     let port = Registry::load().port;
@@ -379,4 +407,142 @@ pub async fn serve() -> Result<(), String> {
     ));
 
     proxy::serve(true).await
+}
+
+/// What a coding agent's session should know in a repository that has run `onedrop up` (LOCAL-007); `None` in any
+/// other, so the hook stays quiet there.
+pub fn context(dir: &Path) -> Option<String> {
+    let registry = Registry::load();
+    let stack = stacks::current(&registry, dir).ok()?;
+    let address = stack.address(registry.port);
+
+    if !has_dev_script(&stack.path) {
+        return Some(format!(
+            "This repository runs in this computer's Docker with `onedrop`: every git worktree of it gets its own copy \
+             of the whole app at its own address (this one's is {address}). It has no `.onedrop/dev` yet, the script \
+             that starts the app, so the address shows a placeholder. Before checking work in the app, write it: an \
+             executable script that installs the app's dependencies, runs its migrations and starts it in the \
+             foreground on $PORT, the same way every time (Docker runs inside, for its Compose services). Start from \
+             what the repository has (a Compose file, a devcontainer, a Procfile, its README), then run `onedrop up` \
+             and open the address. The onedrop skill has more."
+        ));
+    }
+
+    Some(format!(
+        "This worktree runs in this computer's Docker as its own copy of the whole app (database, queues, services and \
+         their data), started by `.onedrop/dev`: {address}. Don't start or install the app's \
+         stack here yourself; the copy has it, and it uses this worktree's files as you change them. Check changes at \
+         the address (a sleeping copy wakes on the first visit). Run tests, migrations and the app's scripts with \
+         `onedrop exec -- <command>`, read its output with `onedrop logs`, and see every worktree with `onedrop \
+         status`. The onedrop skill has more."
+    ))
+}
+
+/// This worktree's address, for an agent's tool.
+pub fn address_here() -> Result<String, String> {
+    let (registry, stack) = register_here()?;
+    ensure_serving()?;
+
+    Ok(stack.address(registry.port))
+}
+
+/// Every worktree's address and state, for an agent's tool.
+pub async fn status_text() -> Result<String, String> {
+    let registry = Registry::load();
+    let top = git_top().ok();
+    let lines: Vec<String> = rows(&registry)
+        .await
+        .iter()
+        .map(|row| {
+            let here = top
+                .as_deref()
+                .is_some_and(|top| onedrop_local::config::same_path(&row.path, top));
+            format!(
+                "{}/{}{}: {} {}",
+                row.repository,
+                row.worktree,
+                if here { " (this worktree)" } else { "" },
+                row.state,
+                row.address
+            )
+        })
+        .collect();
+
+    if lines.is_empty() {
+        return Ok("No repositories yet: `onedrop up` in one starts its first copy.".into());
+    }
+
+    Ok(lines.join("\n"))
+}
+
+fn git_top() -> Result<PathBuf, String> {
+    onedrop_local::git::toplevel(&here()?)
+}
+
+/// A command's result in a stack.
+pub struct Captured {
+    pub code: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Run a command in this worktree's stack and capture its output (an agent's tool), held awake while it runs.
+pub async fn capture(command: &[&str], timeout_seconds: u64) -> Result<Captured, String> {
+    let (_, stack) = current()?;
+    let container = running(&stack).await?;
+    let _held = stacks::hold(&container);
+    let docker = docker::find().ok_or("Docker isn't installed on this computer.")?;
+    let mut child = tokio::process::Command::new(docker);
+    child
+        .args(["exec", "--workdir", "/workspace", &container])
+        .args(command)
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+
+    let output = tokio::time::timeout(Duration::from_secs(timeout_seconds), child.output())
+        .await
+        .map_err(|_| format!("It didn't finish within {timeout_seconds} seconds."))?
+        .map_err(|error| error.to_string())?;
+
+    Ok(Captured {
+        code: output.status.code().unwrap_or(1),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use onedrop_local::git::testing::{repository, run};
+
+    #[test]
+    fn an_agent_hears_about_a_repository_only_once_it_has_run_up_and_is_told_to_write_its_dev_script(
+    ) {
+        let config = tempfile::tempdir().unwrap();
+        std::env::set_var("ONEDROP_CONFIG_DIR", config.path());
+        let folder = repository();
+        let main = folder.path().join("shop");
+        std::fs::rename(folder.path().join("app"), &main).unwrap();
+
+        // Any other repository: the hook stays quiet.
+        assert_eq!(context(&main), None);
+
+        let mut registry = Registry::load();
+        registry.register(&main);
+        registry.save().unwrap();
+
+        let text = context(&main).unwrap();
+        assert!(text.contains("http://main.shop.localhost:"), "{text}");
+        assert!(text.contains("no `.onedrop/dev` yet"), "{text}");
+
+        std::fs::create_dir(main.join(".onedrop")).unwrap();
+        std::fs::write(main.join(".onedrop/dev"), "#!/bin/sh\n").unwrap();
+        run(&main, &["add", "."]);
+        let text = context(&main).unwrap();
+        assert!(text.contains("started by `.onedrop/dev`"), "{text}");
+        assert!(text.contains("onedrop exec -- <command>"), "{text}");
+
+        std::env::remove_var("ONEDROP_CONFIG_DIR");
+    }
 }

@@ -24,3 +24,4 @@ crossterm = "0.29"
 
 [dev-dependencies]
 tempfile = "3"
+onedrop-local = { path = "../local", features = ["test-support"] }

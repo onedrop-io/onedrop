@@ -1,19 +1,21 @@
 ---
 name: onedrop
-description: Working in a git worktree that OneDrop runs: the app's whole stack (database, queues, services) runs in the worktree's own copy on OneDrop, at its own address, not on this computer. Use when checking a change in the running app, running tests, migrations or the app's scripts, reading the app's logs or errors, when a page says "Starting…", or when asked to set a project up to run on OneDrop.
+description: Working in a git repository that `onedrop` runs: every worktree has its own running copy of the app's whole stack (database, queues, services, a copy of the data) at its own address, in this computer's Docker or on OneDrop. Use when checking a change in the running app, running tests, migrations or the app's scripts, reading the app's logs or errors, when a page says "Starting…" or shows a placeholder, or when asked to set a project up to run with onedrop (writing `.onedrop/dev`).
 ---
 
-# Working in a OneDrop worktree
+# Working with onedrop
 
-This repository is linked to OneDrop. Every git worktree of it has its own task on OneDrop: a copy of the whole app (its services, dependencies and a copy of the data) with its own address. Your edits reach that copy by themselves within a second or two; nothing needs pushing, committing or restarting for them.
+Every git worktree of this repository has its own copy of the whole app (its services, dependencies and a copy of the data) at its own address. The copy runs in one of two places, and the commands are the same in both:
 
-Ask `onedrop url` (or the `onedrop_url` tool) for this worktree's address, and `onedrop status` for the state of every worktree.
+- **This computer's Docker**, for a repository that isn't linked to OneDrop (it started with `onedrop up`). The copy uses the worktree's own files, so your edits are in it at once. Addresses look like `http://<worktree>.<repository>.localhost:7400` and only open on this computer.
+- **OneDrop**, for a repository linked with `onedrop link`. Your edits reach the copy by themselves within a second or two; nothing needs pushing, committing or restarting.
+
+`onedrop url` (or the `onedrop_url` tool) gives this worktree's address, and `onedrop status` every worktree's.
 
 ## Check your work at the worktree's address
 
-- Open the worktree's address to check a change, never a server you start here. The stack isn't installed on this computer, and doesn't need to be.
-- Don't install or start the app's services locally (databases, Redis, Elasticsearch, queues, `docker compose up`, `npm run dev`, `php artisan serve`). They already run in the copy, with its data.
-- A copy that nobody used for a while sleeps. Opening its address wakes it: the page says **Starting…** and reloads by itself in a few seconds. The first visit to a new worktree makes its copy, which takes longer. Wait; don't treat it as an error.
+- Open the worktree's address to check a change, never a server you start yourself. Don't install or start the app's services on this computer (databases, Redis, queues, `docker compose up`, `npm run dev`, `php artisan serve`): the copy runs them, with its data.
+- A copy nobody used for a while sleeps. Opening its address (or `onedrop exec`) wakes it, sometimes behind a **Starting…** page that reloads by itself. The first visit to a new worktree makes its copy from the main checkout's, which takes longer. Wait; don't treat it as an error.
 
 ## Run commands in the copy
 
@@ -22,35 +24,49 @@ Run anything that needs the app's stack with `onedrop exec` (or the `onedrop_exe
 ```bash
 onedrop exec -- php artisan test --filter=ShareReport
 onedrop exec -- npm test -- src/report.test.ts
-onedrop exec -- php artisan migrate
 onedrop exec -- bundle exec rails db:migrate
 ```
 
-- It sends any changes not yet sent, wakes the copy if it sleeps, and runs the command in the app's folder there with the app's environment. Its output and exit code are the command's.
-- Run only the tests for what you changed, as you would locally.
+- It runs the command in the app's folder in the copy, waking it if it sleeps. Its output and exit code are the command's.
+- Run only the tests for what you changed, as you would anyway.
 - Commands that only read or change files (git, grep, formatting, linters with no services) run here, as usual.
-- Make new files here, not in the copy: generators run through `onedrop exec` (`make:migration`, `rails g`) write into the copy, and the copy's files never come back. Write the file in the worktree yourself, or run the generator and copy its output back by hand.
-- `onedrop shell` opens an interactive shell in the copy for a person; agents use `onedrop exec`.
+- On OneDrop, make new files here, not in the copy: a generator run through `onedrop exec` writes into the copy, and the copy's files never come back. (In this computer's Docker the copy uses the worktree's files, so they do.)
+- `onedrop shell` is an interactive shell in the copy, for a person; agents use `onedrop exec`.
 
 ## After changing dependencies or migrations
 
-When you change a lockfile, migrations, Docker or Compose files, the toolchain's version or `.onedrop/`, the copy starts the app again by itself once the change arrives: it installs dependencies and runs migrations. Check `onedrop status` until the worktree says it's running again before opening the address or running tests.
+On OneDrop, a changed lockfile, migration, Docker or Compose file, toolchain version or `.onedrop/` starts the app again by itself: check `onedrop status` until the worktree says it's running before opening the address. In this computer's Docker, run the install or migration yourself with `onedrop exec`.
 
 ## When something fails
 
-- `onedrop logs` (or `onedrop_logs`) shows the app's output and the errors its pages recorded (server errors, errors in the browser, the app not answering). Read it before guessing.
-- `onedrop status` says why a copy couldn't be made, started again or synced.
-- A worktree that says **waiting** is over the project's limit of copies; it gets one when another worktree's copy is removed.
-- A command that says the folder isn't in a linked repository: the user runs `onedrop link` in the repository first.
+- `onedrop logs` (or `onedrop_logs`) shows the app's output (and, on OneDrop, the errors its pages recorded). Read it before guessing.
+- `onedrop status` says why a copy couldn't be made or started.
+- On OneDrop, a worktree that says **waiting** is over the project's limit of copies; it gets one when another worktree's copy is removed. A command that says the folder isn't in a linked repository means the user runs `onedrop link` there first.
+
+## Setting a project up: `.onedrop/dev`
+
+A copy starts the app with `.onedrop/dev`, a script in the repository. Without it the address shows a placeholder page, and the session's onedrop note says it's missing. Write it when that's so, or when asked to set the project up:
+
+1. Read what the repository already has: a Compose file, a devcontainer, a `Procfile`, `package.json` scripts, its README.
+2. Write `.onedrop/dev`, executable (`chmod +x`): it installs dependencies, runs migrations and starts the app in the foreground on the port in `$PORT`, listening on `0.0.0.0`, the same way every time it runs (so it must cope with being run again). Docker runs inside the copy, so it can `docker compose up -d` the app's services (databases, Redis) before starting the app.
+3. Run `onedrop up` (in this computer's Docker) and open the address it prints; `onedrop logs` shows the script's output when the app doesn't answer.
+4. Commit it, so every worktree's copy runs it.
+
+A sketch for a Node app with a Postgres service in Compose:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+docker compose up -d db
+npm ci
+npm run migrate
+exec npm run dev -- --host 0.0.0.0 --port "$PORT"
+```
 
 ## Git stays here
 
-Commit, push and open pull requests from the worktree, as usual. OneDrop follows the worktree; a pull request from its branch gets its own preview link.
-
-## Setting a project up to run (when asked)
-
-A project that runs only on the user's computer (local only) is set up without OneDrop's AI. When the user asks you to set it up, write `.onedrop/dev` in the repository: an executable script that installs dependencies, runs migrations and starts the app in the foreground on the port in `$PORT`, the same way every time it runs. Start from what the repository already has (a Compose file, a devcontainer, a `Procfile`, its README). Then check it with `onedrop exec -- .onedrop/dev` and the worktree's address.
+Commit, push and open pull requests from the worktree, as usual. On OneDrop, a pull request from its branch gets its own preview link.
 
 ## Sharing
 
-`onedrop_share_link` makes a link to this worktree's app that anyone can open, where the project allows it (not for a project kept on this computer only). Only make one when the user asks.
+On OneDrop, `onedrop_share_link` makes a link to this worktree's app that anyone in the project can open (not for a project kept on this computer only). Only make one when the user asks. Addresses in this computer's Docker only open here; to share them the user links the repository to OneDrop (`onedrop link`), which is their call.

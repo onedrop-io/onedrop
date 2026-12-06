@@ -3,7 +3,7 @@
 namespace App\Marketing;
 
 /**
- * The recipes on the Recipes page (RECIPE-001), in the order they're shown: `onedrop local` first, as everyone's
+ * The recipes on the Recipes page (RECIPE-001), in the order they're shown: `onedrop up` (every worktree running on your computer) first, as everyone's
  * introduction, then the simplest first.
  */
 class Recipes
@@ -21,7 +21,7 @@ class Recipes
                 summary: 'Your coding agents each work in their own git worktree. One command runs each one’s whole app on your computer, at its own URL, and puts it to sleep when nobody’s using it.',
                 level: 'Beginner',
                 time: 'About 5 minutes',
-                description: 'Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other’s code. Running their work is the hard part: every worktree needs its own app, its own database and its own ports, and starting them all by hand clashes and eats your laptop. With onedrop local, every worktree gets its own copy of the whole stack, started from your main checkout’s data, at its own URL. Opening the URL wakes it, it sleeps when nobody’s looking, and your agent can run its tests there. No account, nothing leaves your computer, and when your team needs to see it, OneDrop’s cloud is one command away.',
+                description: 'Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other’s code. Running their work is the hard part: every worktree needs its own app, its own database and its own ports, and starting them all by hand clashes and eats your laptop. With onedrop, every worktree gets its own copy of the whole stack, started from your main checkout’s data, at its own URL. Opening the URL wakes it, it sleeps when nobody’s looking, and your agent can run its tests there. No account, nothing leaves your computer, and when your team needs to see it, OneDrop’s cloud is one command away.',
                 needs: [
                     'A git repository, with worktrees your agents work in',
                     'Docker: Docker Desktop, OrbStack, Colima or Docker Engine',
@@ -34,24 +34,24 @@ class Recipes
                         'code' => 'brew install onedrop-io/tap/onedrop',
                     ],
                     [
-                        'title' => 'Tell it how to start your app',
-                        'body' => 'Add .onedrop/dev to the repository: a script that starts your services and your app on $PORT. Each worktree runs in a container of its own with Docker inside, so docker compose starts that worktree’s own database on its usual ports. Make it executable and commit it, so every worktree has it.',
-                        'code' => "#!/usr/bin/env bash\nset -e\ndocker compose up -d\nnpm install\nexec npm run dev -- --port \"\$PORT\" --host 0.0.0.0",
+                        'title' => 'Start your main checkout',
+                        'body' => 'Every new worktree starts as a copy of it, its database and dependencies included. The first time, onedrop offers to tell your coding agents (Claude Code, Codex, Cursor) how to work with it.',
+                        'code' => "cd ~/code/shop\nonedrop up\n# ✓ main is at http://main.shop.localhost:7400",
                     ],
                     [
-                        'title' => 'Start your main checkout first',
-                        'body' => 'Run it in your main checkout and get its app the way you want new worktrees to start: seeded, migrated, signed in. Every new worktree starts as a copy of it, its database and dependencies included.',
-                        'code' => "cd ~/code/shop\nonedrop local up\n# ✓ main is at http://main.shop.localhost:7400",
+                        'title' => 'Let your agent write .onedrop/dev',
+                        'body' => 'The address shows a placeholder until the repository has .onedrop/dev, the script that starts your app on $PORT. Ask your agent to write it: it reads your Compose file and README, and checks it at the address. Each worktree runs in a container of its own with Docker inside, so docker compose starts that worktree’s own database on its usual ports. Commit it, then get main the way new worktrees should start: seeded, migrated, signed in.',
+                        'code' => "#!/usr/bin/env bash\nset -e\ndocker compose up -d\nnpm install\nexec npm run dev -- --port \"\$PORT\" --host 0.0.0.0",
                     ],
                     [
                         'title' => 'Open any worktree’s URL',
                         'body' => 'Every worktree of the repository now has a URL, even those your agents make later. Opening a new one copies the main checkout’s files and data in seconds and says what it’s doing until the app answers. Stacks sleep 30 seconds after you stop using them and wake the moment you’re back.',
-                        'code' => "onedrop local ls\n# shop\n#   ● main       running  http://main.shop.localhost:7400\n#   ● fix-cart   asleep   http://fix-cart.shop.localhost:7400",
+                        'code' => "onedrop status\n# shop\n#   ● main       running  http://main.shop.localhost:7400\n#   ● fix-cart   asleep   http://fix-cart.shop.localhost:7400",
                     ],
                     [
                         'title' => 'Let your agent check its own work',
-                        'body' => 'In its worktree, your agent runs tests, migrations and scripts in its own stack. To share one with your team, put it on OneDrop’s cloud with onedrop link.',
-                        'code' => 'onedrop local exec -- npm test',
+                        'body' => 'In its worktree, your agent runs tests, migrations and scripts in its own stack. To share one with your team, put the repository on OneDrop’s cloud with onedrop link: the same commands keep working.',
+                        'code' => 'onedrop exec -- npm test',
                     ],
                 ],
                 guide: 'https://docs.onedrop.io/guides/local-worktrees',

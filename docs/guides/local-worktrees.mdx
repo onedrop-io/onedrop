@@ -1,23 +1,23 @@
 ---
 title: 'Worktrees on your computer'
-description: 'Give every git worktree its own full-stack address, run in your computer’s Docker, with no account: onedrop local.'
+description: 'Give every git worktree its own full-stack address, run in your computer’s Docker, with no account: onedrop up.'
 ---
 
-`onedrop local` gives every git worktree of a repository its own running copy of the app on your computer, at its own address. Each copy is the whole stack (its database, queues and services) with a copy of your main checkout's data, and it sleeps when nobody uses it. Nothing goes through OneDrop, and you don't need an account.
+`onedrop up` gives every git worktree of a repository its own running copy of the app on your computer, at its own address. Each copy is the whole stack (its database, queues and services) with a copy of your main checkout's data, and it sleeps when nobody uses it. Nothing goes through OneDrop, and you don't need an account.
 
 ```bash
 cd ~/code/shop/.worktrees/fix-cart
-onedrop local up
+onedrop up
 # ✓ fix-cart is at http://fix-cart.shop.localhost:7400
 ```
 
-Use it when your agents work in worktrees and each needs a running app to check its change in. To run the copies on OneDrop instead, with sharing, a Shell and the Tools panels, see [Your worktrees, live](/guides/worktrees).
+Use it when your agents work in worktrees and each needs a running app to check its change in. To run the copies on OneDrop instead, with sharing, a Shell and the Tools panels, link the repository ([Your worktrees, live](/guides/worktrees)): the same commands then act on its copies there.
 
 ## What you need
 
 - The `onedrop` command ([install it](/guides/worktrees#install-the-onedrop-command)).
 - Docker: Docker Desktop, OrbStack, Colima or Docker Engine.
-- A `.onedrop/dev` script in the repository that starts the app on `$PORT`. A project set up on OneDrop already has one. For example:
+- A `.onedrop/dev` script in the repository that starts the app on `$PORT` ([your agent can write it](#let-your-agent-write-onedrop-dev)). A project set up on OneDrop already has one. For example:
 
 ```bash .onedrop/dev
 #!/usr/bin/env bash
@@ -29,16 +29,24 @@ exec npm run dev -- --port "$PORT" --host 0.0.0.0
 
 Make it executable (`chmod +x .onedrop/dev`) and commit it, so every worktree has it.
 
+## Let your agent write `.onedrop/dev`
+
+The first `onedrop up` offers to tell your coding agents (Claude Code, Codex and Cursor) how to work with it; `onedrop agents` does it any time. They get OneDrop's skill and its tools (`onedrop mcp`), and Claude Code also hears at the start of each session where this worktree's copy is and how to use it.
+
+Until the repository has `.onedrop/dev`, its address shows a placeholder, `onedrop up` prints what to ask for, and your agent is told to write it: the agent reads your Compose file, devcontainer, `Procfile` or README, writes the script, and checks it at the address. Any other agent can do it from what `onedrop up` prints:
+
+> Write .onedrop/dev for this repository so onedrop can run it: an executable script that installs the app's dependencies, runs its migrations and starts it in the foreground on $PORT, the same way every time. Docker runs inside, for its Compose services. Check it with `onedrop up` and the address it prints.
+
 ## Every worktree gets an address
 
-Run `onedrop local up` once in any worktree of the repository. From then on every worktree of it has an address, including ones your agents make later:
+Run `onedrop up` once in any worktree of the repository. From then on every worktree of it has an address, including ones your agents make later:
 
 | Worktree | Address |
 | --- | --- |
 | The main checkout | `http://main.shop.localhost:7400`, or `http://shop.localhost:7400` |
 | Any other worktree | `http://<worktree>.shop.localhost:7400` |
 
-The worktree's name in its address is the folder git gave it when it was made, so switching its branch keeps its address. `onedrop local ls` lists them all.
+The worktree's name in its address is the folder git gave it when it was made, so switching its branch keeps its address. `onedrop status` lists them all.
 
 Opening an address starts that worktree's copy if it isn't running. The page says what it's doing and reloads itself until the app answers.
 
@@ -65,7 +73,7 @@ What counts as using a copy:
 
 - **Opening its address, or the page asking it for anything.** A tab left open with nothing happening doesn't count, even if its hot reload stays connected.
 - **Editing a file in its worktree**, by you or an agent, so the app is awake to reload. Files git ignores, like logs, caches and database files, don't count, so the app writing them never keeps itself awake. An edit wakes a paused copy, not a stopped one.
-- **`onedrop local exec` and `onedrop local shell`**, for as long as they run.
+- **`onedrop exec` and `onedrop shell`**, for as long as they run.
 
 When you remove a worktree, its copy and its data go 10 minutes later.
 
@@ -75,25 +83,27 @@ Run these in the worktree:
 
 | Command | What it does |
 | --- | --- |
-| `onedrop local up` | Start this worktree's copy and print its address |
-| `onedrop local url` | Print the address |
-| `onedrop local open` | Open the address in the browser |
-| `onedrop local ls` | Every worktree's address and whether its copy runs (`--json` for scripts) |
-| `onedrop local exec -- <command>` | Run a command in the copy, in the app's folder (`onedrop local exec -- npm test`) |
-| `onedrop local shell` | A shell in the copy |
-| `onedrop local logs` | The app's output (`-f` to follow) |
-| `onedrop local stop` | Stop the copy, keeping its data |
-| `onedrop local down` | Remove the copy and its data (the worktree's files stay). The main checkout's needs `--yes` |
+| `onedrop up` | Start this worktree's copy and print its address |
+| `onedrop url` | Print the address |
+| `onedrop open` | Open the address in the browser |
+| `onedrop status` | Every worktree's address and whether its copy runs (`--json` for scripts) |
+| `onedrop exec -- <command>` | Run a command in the copy, in the app's folder (`onedrop exec -- npm test`) |
+| `onedrop shell` | A shell in the copy |
+| `onedrop logs` | The app's output (`-f` to follow) |
+| `onedrop stop` | Stop the copy, keeping its data |
+| `onedrop down` | Remove the copy and its data (the worktree's files stay). The main checkout's needs `--yes` |
+
+In a repository linked to OneDrop, `url`, `open`, `status`, `exec`, `shell` and `logs` act on its copies there, and OneDrop starts and stops them itself, so `up`, `stop` and `down` say so instead.
 
 ## Keep the addresses working after a restart
 
-`onedrop local up` starts a small server for the addresses in the background. To have it start when you log in, run:
+`onedrop up` starts a small server for the addresses in the background. To have it start when you log in, run:
 
 ```bash
 onedrop daemon --install
 ```
 
-The daemon serves the addresses whether or not you've signed in to OneDrop. To serve them in a terminal instead, run `onedrop local serve`.
+The daemon serves the addresses whether or not you've signed in to OneDrop.
 
 ## Settings
 

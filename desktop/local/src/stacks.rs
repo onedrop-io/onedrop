@@ -1,4 +1,4 @@
-//! `onedrop local`'s stacks (LOCAL-001..005): every worktree of a registered repository gets a sandbox container of
+//! Local stacks (LOCAL-001..005): every worktree of a registered repository gets a sandbox container of
 //! its own, running the app's whole stack (`.onedrop/dev`, with Docker inside for its Compose services), its folder
 //! mounted at `/workspace`, at `http://<worktree>.<repository>.localhost:<port>`. Each container has its own network,
 //! so every copy's services keep their usual ports. Nothing here talks to OneDrop.
@@ -262,7 +262,7 @@ pub fn stacks(repository: &Repository) -> Result<Vec<Stack>, String> {
 /// The stack of the worktree a folder is in.
 pub fn current(registry: &Registry, dir: &Path) -> Result<Stack, String> {
     let repository = registry.containing(dir).ok_or_else(|| {
-        "This repository isn't set up for local addresses yet: run `onedrop local up`.".to_string()
+        "This repository isn't set up for local addresses yet: run `onedrop up`.".to_string()
     })?;
     let top = git::toplevel(dir)?;
 
@@ -362,7 +362,7 @@ pub fn parse_listed(stdout: &str) -> Vec<Listed> {
         .collect()
 }
 
-/// One stack is made at a time (by `onedrop local up` or a visit, in any process): this held means it's ours.
+/// One stack is made at a time (by `onedrop up` or a visit, in any process): this held means it's ours.
 pub struct Making {
     _file: File,
 }
@@ -387,7 +387,7 @@ pub async fn making(stack: &Stack) -> Result<Making, String> {
     }
 }
 
-/// Keeps a stack awake while it's held, from any process (`onedrop local exec` and `shell`): a shared lock on
+/// Keeps a stack awake while it's held, from any process (`onedrop exec` and `shell`): a shared lock on
 /// `stacks/<container>.hold`, let go when dropped or when the process ends.
 pub struct Hold {
     _file: File,

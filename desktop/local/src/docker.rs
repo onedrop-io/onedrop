@@ -20,7 +20,7 @@ pub const DEVICE_LABEL: &str = "onedrop.device";
 /// OneDrop's own project sandboxes (the only ones the server may ask for, through the relay).
 pub const PREFIX: &str = "onedrop-project-";
 
-/// `onedrop local`'s stacks (LOCAL-001): never reachable through the relay.
+/// Local stacks (LOCAL-001): never reachable through the relay.
 pub const LOCAL_PREFIX: &str = "onedrop-local-";
 
 /// Seconds a stopping container gets to exit by itself before it's killed.

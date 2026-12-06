@@ -25,6 +25,17 @@ pub fn api() -> Result<Api, String> {
     Ok(Api::new(&session))
 }
 
+/// Whether the current folder is in a repository linked to OneDrop. The commands act on OneDrop's copies there, and on
+/// this computer's Docker (`local`) everywhere else.
+pub fn linked() -> bool {
+    cwd().is_ok_and(|dir| engine::here(&dir).is_ok())
+}
+
+/// `up`, `down` and `stop` in a linked repository.
+pub const RUNS_ON_ONEDROP: &str = "This repository is linked to OneDrop, which starts, sleeps and removes its \
+    worktrees' copies itself: `onedrop url` gives this worktree's address. (`onedrop unlink` runs it in this \
+    computer's Docker instead.)";
+
 fn cwd() -> Result<PathBuf, String> {
     std::env::current_dir().map_err(|error| error.to_string())
 }
@@ -644,13 +655,16 @@ pub async fn shell() -> Result<i32, String> {
     result
 }
 
-/// What a coding agent's session should know (the hook, WT-008). Never fails and prints nothing outside a linked
-/// worktree, so the hook can always run it.
+/// What a coding agent's session should know (the hook, WT-008, LOCAL-007). Never fails and prints nothing outside a
+/// linked repository or one that has run `onedrop up`, so the hook can always run it.
 pub async fn context() {
     let Ok(dir) = cwd() else {
         return;
     };
     let Ok(here) = engine::here(&dir) else {
+        if let Some(text) = crate::local::context(&dir) {
+            println!("{text}");
+        }
         return;
     };
 
@@ -702,6 +716,10 @@ struct McpTools;
 impl Tools for McpTools {
     fn url(&self) -> ToolResult {
         Box::pin(async {
+            if !linked() {
+                return crate::local::address_here();
+            }
+
             let current = current().await?;
 
             current.address_or_why()
@@ -710,6 +728,10 @@ impl Tools for McpTools {
 
     fn status(&self) -> ToolResult {
         Box::pin(async {
+            if !linked() {
+                return crate::local::status_text().await;
+            }
+
             let current = current().await?;
             let tasks = current
                 .api
@@ -740,6 +762,12 @@ impl Tools for McpTools {
 
     fn exec(&self, command: String, timeout_seconds: u64) -> ToolResult {
         Box::pin(async move {
+            if !linked() {
+                return crate::local::capture(&["bash", "-c", command.as_str()], timeout_seconds)
+                    .await
+                    .map(|output| described(output.code, &output.stdout, &output.stderr));
+            }
+
             let current = current().await?;
             let socket = exec_socket(&current).await?;
             let output = exec::capture(
@@ -749,17 +777,22 @@ impl Tools for McpTools {
             )
             .await?;
 
-            Ok(format!(
-                "exit code {}\n--- stdout ---\n{}\n--- stderr ---\n{}",
-                output.code,
-                tail(&output.stdout, 40_000),
-                tail(&output.stderr, 20_000)
-            ))
+            Ok(described(output.code, &output.stdout, &output.stderr))
         })
     }
 
     fn logs(&self, lines: u64) -> ToolResult {
         Box::pin(async move {
+            if !linked() {
+                let lines = lines.to_string();
+                return crate::local::capture(
+                    &["tail", "-n", &lines, crate::local::SERVER_LOG],
+                    60,
+                )
+                .await
+                .map(|output| format!("{}{}", output.stdout, output.stderr));
+            }
+
             let current = current().await?;
             let socket = exec_socket(&current).await?;
             let output = exec::capture(
@@ -775,6 +808,13 @@ impl Tools for McpTools {
 
     fn share_link(&self) -> ToolResult {
         Box::pin(async {
+            if !linked() {
+                return Err("This repository runs in this computer's Docker, so its addresses only open here. \
+                    Linking it to OneDrop (`onedrop link`) gives every worktree an address anyone in the project can \
+                    open; that's the user's call."
+                    .into());
+            }
+
             let current = current().await?;
 
             if current.link().local_only {
@@ -792,6 +832,15 @@ impl Tools for McpTools {
                 .ok_or_else(|| "This task has no address.".to_string())
         })
     }
+}
+
+/// A command's result for an agent, the ends of long output kept.
+fn described(code: i32, stdout: &str, stderr: &str) -> String {
+    format!(
+        "exit code {code}\n--- stdout ---\n{}\n--- stderr ---\n{}",
+        tail(stdout, 40_000),
+        tail(stderr, 20_000)
+    )
 }
 
 /// The end of long output.

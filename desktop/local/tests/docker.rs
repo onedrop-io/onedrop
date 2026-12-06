@@ -1,4 +1,4 @@
-//! `onedrop local` against this computer's real Docker and the sandbox image (LOCAL-001..004). Slow (a minute or two),
+//! Local stacks against this computer's real Docker and the sandbox image (LOCAL-001..004). Slow (a minute or two),
 //! so only with `RUN_DOCKER_TESTS=1 cargo test -p onedrop-local --test docker`.
 
 use onedrop_local::docker;

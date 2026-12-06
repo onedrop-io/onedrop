@@ -1,6 +1,7 @@
-//! `onedrop`: OneDrop on your computer (WT-001..010). Link a git repository, and every worktree of it gets its own
-//! running copy of the app on OneDrop (or in this computer's Docker), at its own address, with its files kept there
-//! as they change. See docs/plans/worktrees.md.
+//! `onedrop`: a running copy of your app for every git worktree, at its own address (WT-001..010, LOCAL-001..006).
+//! Where it runs is the repository's, not the command's: a repository linked to OneDrop (`onedrop link`) runs there;
+//! any other runs in this computer's Docker, with no account (`onedrop up`). The same commands (`url`, `open`, `exec`,
+//! `shell`, `logs`, `status`) work in both. See docs/plans/worktrees.md and docs/plans/local-stacks.md.
 
 mod agents;
 mod commands;
@@ -34,10 +35,11 @@ const STYLES: Styles = Styles::styled()
     name = "onedrop",
     styles = STYLES,
     version = VERSION,
-    about = "A running copy of your app for every git worktree, on OneDrop.",
-    long_about = "Link a git repository with `onedrop link`, and every worktree of it gets its own task on OneDrop: \
-                  a copy of the whole app (its services and a copy of its data) at its own address, kept in step with \
-                  the worktree's files as you and your agents change them."
+    about = "A running copy of your app for every git worktree, at its own address.",
+    long_about = "Every git worktree gets a copy of the whole app (its services and a copy of its data) at its own \
+                  address. Run `onedrop up` in a repository to run them in this computer's Docker, with no account. \
+                  Link the repository with `onedrop link` to run them on OneDrop instead, to share and work as a team. \
+                  The same commands work either way."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -65,7 +67,8 @@ enum Command {
         #[arg(long)]
         delete_tasks: bool,
     },
-    /// Every worktree of this repository: its address, whether its copy is awake, and its sync state.
+    /// Every worktree's address and whether its copy is awake (and, on OneDrop, its sync state).
+    #[command(alias = "ls")]
     Status {
         #[arg(long)]
         json: bool,
@@ -74,6 +77,17 @@ enum Command {
     Url,
     /// Open this worktree's address in the browser.
     Open,
+    /// Start this worktree's copy in this computer's Docker (a copy of the main checkout's, for a new worktree) and
+    /// print its address.
+    Up,
+    /// Remove this worktree's copy in this computer's Docker, with its data (the worktree's files stay).
+    Down {
+        /// Also for the main checkout, whose data new worktrees copy.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Stop this worktree's copy in this computer's Docker, keeping its data (its address starts it again).
+    Stop,
     /// Run a command in this worktree's copy of the app.
     Exec {
         /// The command and its arguments.
@@ -92,7 +106,7 @@ enum Command {
         lines: u64,
     },
     /// What a coding agent should know about this worktree (for its session-start hook). Prints nothing outside a
-    /// linked repository.
+    /// repository that's linked or has run `onedrop up`.
     Context,
     /// An MCP server for coding agents, over stdio.
     Mcp,
@@ -100,8 +114,11 @@ enum Command {
     Agents,
     /// Keep linked repositories' worktrees in sync, and run this computer's projects, in the background.
     Daemon(DaemonArgs),
-    /// A full-stack address for every worktree, run in this computer's Docker, without OneDrop.
-    #[command(subcommand)]
+    /// Serve this computer's addresses in the foreground (`up` starts this in the background when nothing does).
+    #[command(hide = true)]
+    Serve,
+    /// The commands of 1.0.71, from before they were the plain ones: always this computer's Docker.
+    #[command(subcommand, hide = true)]
     Local(LocalCommand),
 }
 
@@ -197,14 +214,36 @@ fn main() -> ExitCode {
             name: args.name,
         })),
         Command::Unlink { delete_tasks } => onedrop_core::block_on(commands::unlink(delete_tasks)),
-        Command::Status { json } => onedrop_core::block_on(commands::status(json)),
-        Command::Url => onedrop_core::block_on(commands::url()),
-        Command::Open => onedrop_core::block_on(commands::open()),
-        Command::Exec { command } => return exit(onedrop_core::block_on(commands::exec(command))),
-        Command::Shell => return exit(onedrop_core::block_on(commands::shell())),
-        Command::Logs { follow, lines } => {
+        // A repository linked to OneDrop runs there; any other, in this computer's Docker.
+        Command::Status { json } if commands::linked() => {
+            onedrop_core::block_on(commands::status(json))
+        }
+        Command::Status { json } => onedrop_core::block_on(local::ls(json)),
+        Command::Url if commands::linked() => onedrop_core::block_on(commands::url()),
+        Command::Url => local::url(),
+        Command::Open if commands::linked() => onedrop_core::block_on(commands::open()),
+        Command::Open => local::open(),
+        Command::Exec { command } if commands::linked() => {
+            return exit(onedrop_core::block_on(commands::exec(command)))
+        }
+        Command::Exec { command } => return exit(onedrop_core::block_on(local::exec(command))),
+        Command::Shell if commands::linked() => {
+            return exit(onedrop_core::block_on(commands::shell()))
+        }
+        Command::Shell => return exit(onedrop_core::block_on(local::shell())),
+        Command::Logs { follow, lines } if commands::linked() => {
             return exit(onedrop_core::block_on(commands::logs(follow, lines)))
         }
+        Command::Logs { follow, lines } => {
+            return exit(onedrop_core::block_on(local::logs(follow, lines)))
+        }
+        Command::Up | Command::Down { .. } | Command::Stop if commands::linked() => {
+            Err(commands::RUNS_ON_ONEDROP.into())
+        }
+        Command::Up => onedrop_core::block_on(local::up()),
+        Command::Down { yes } => onedrop_core::block_on(local::down(yes)),
+        Command::Stop => onedrop_core::block_on(local::stop()),
+        Command::Serve => onedrop_core::block_on(local::serve()),
         Command::Context => {
             onedrop_core::block_on(commands::context());
             Ok(())
@@ -306,6 +345,20 @@ mod tests {
         .is_ok());
         assert!(Cli::try_parse_from(["onedrop", "daemon", "--install", "--uninstall"]).is_err());
 
+        assert!(matches!(
+            Cli::try_parse_from(["onedrop", "ls", "--json"])
+                .unwrap()
+                .command,
+            Command::Status { json: true }
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["onedrop", "down", "--yes"])
+                .unwrap()
+                .command,
+            Command::Down { yes: true }
+        ));
+
+        // 1.0.71's spellings still work.
         let cli = Cli::try_parse_from(["onedrop", "local", "exec", "npm", "test", "-w"]).unwrap();
         let Command::Local(LocalCommand::Exec { command }) = cli.command else {
             panic!("local exec")

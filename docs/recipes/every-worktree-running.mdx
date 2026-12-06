@@ -4,7 +4,7 @@ sidebarTitle: 'Every worktree, running'
 description: 'Your coding agents each work in their own git worktree. One command runs each one’s whole app on your computer, at its own URL, and puts it to sleep when nobody’s using it.'
 ---
 
-Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other's code. Running their work is the hard part: every worktree needs its own app, its own database and its own ports, and starting them all by hand clashes and eats your laptop. With `onedrop local`, every worktree gets its own copy of the whole stack, started from your main checkout's data, at its own URL. Opening the URL wakes it, it sleeps when nobody's looking, and your agent can run its tests there. You don't need an account, and nothing leaves your computer.
+Claude Code, Codex and Cursor each work in their own git worktree, so they never step on each other's code. Running their work is the hard part: every worktree needs its own app, its own database and its own ports, and starting them all by hand clashes and eats your laptop. With `onedrop`, every worktree gets its own copy of the whole stack, started from your main checkout's data, at its own URL. Opening the URL wakes it, it sleeps when nobody's looking, and your agent can run its tests there. You don't need an account, and nothing leaves your computer.
 
 <video
     controls
@@ -28,9 +28,22 @@ Watch it in another language: [en français](https://onedrop.io/recipes/every-wo
         Windows, see [Your worktrees, live](/guides/worktrees#install-the-onedrop-command).
         You don't need to sign in.
     </Step>
-    <Step title="Tell it how to start your app">
-        Add `.onedrop/dev` to the repository: a script that starts your
-        services and your app on `$PORT`.
+    <Step title="Start your main checkout">
+        ```bash
+        cd ~/code/shop
+        onedrop up
+        # ✓ main is at http://main.shop.localhost:7400
+        ```
+
+        Every new worktree starts as a copy of it, its dependencies, `.env` and
+        databases included. The first time, `onedrop up` offers to tell your
+        coding agents (Claude Code, Codex, Cursor) how to work with it.
+    </Step>
+    <Step title="Let your agent write .onedrop/dev">
+        The URL shows a placeholder until the repository has `.onedrop/dev`, the
+        script that starts your app on `$PORT`. Ask your agent to write it: it
+        reads your Compose file and README, writes the script and checks it at
+        the URL. It looks something like this:
 
         ```bash .onedrop/dev
         #!/usr/bin/env bash
@@ -42,27 +55,16 @@ Watch it in another language: [en français](https://onedrop.io/recipes/every-wo
 
         Each worktree runs in a container of its own with Docker inside, so
         `docker compose up` starts that worktree's own database and services on
-        their usual ports, without clashing with any other worktree. Make the
-        script executable (`chmod +x .onedrop/dev`) and commit it, so every
-        worktree has it.
-    </Step>
-    <Step title="Start your main checkout first">
-        ```bash
-        cd ~/code/shop
-        onedrop local up
-        # ✓ main is at http://main.shop.localhost:7400
-        ```
-
-        Open the URL and get the app the way you want new worktrees to start:
-        seeded, migrated, signed in. Every new worktree starts as a copy of it,
-        its dependencies, `.env` and databases included.
+        their usual ports, without clashing with any other worktree. Commit the
+        script, so every worktree has it, then get main the way you want new
+        worktrees to start: seeded, migrated, signed in.
     </Step>
     <Step title="Open any worktree's URL">
         Every worktree of the repository now has a URL, even those your agents
         make later:
 
         ```bash
-        onedrop local ls
+        onedrop status
         # shop
         #   ● main       running  http://main.shop.localhost:7400
         #   ● fix-cart   asleep   http://fix-cart.shop.localhost:7400
@@ -78,18 +80,19 @@ Watch it in another language: [en français](https://onedrop.io/recipes/every-wo
         own stack:
 
         ```bash
-        onedrop local exec -- npm test
+        onedrop exec -- npm test
         ```
 
-        `onedrop local shell` opens a shell there, and `onedrop local logs -f`
+        `onedrop shell` opens a shell there, and `onedrop logs -f`
         follows the app's output.
     </Step>
 </Steps>
 
 <Tip>
-    Want your team to see a worktree? Run `onedrop link` to put its copy on
-    OneDrop's cloud, at an address anyone on the project can open. See [Your
-    worktrees, live](/guides/worktrees).
+    Want your team to see a worktree? Run `onedrop link` to put the
+    repository's copies on OneDrop's cloud, at addresses anyone on the project
+    can open; the same commands keep working. See [Your worktrees,
+    live](/guides/worktrees).
 </Tip>
 
-Everything `onedrop local` does, from what counts as using a stack to its settings, is in [Worktrees on your computer](/guides/local-worktrees).
+Everything `onedrop up` does, from what counts as using a stack to its settings, is in [Worktrees on your computer](/guides/local-worktrees).

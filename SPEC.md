@@ -1116,11 +1116,11 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## RECIPE-011: Recipe: every worktree, running at its own URL
 
-- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop local`, with no account: install the `onedrop` command, add `.onedrop/dev`, run `onedrop local up` in a worktree (its stack a copy of the main checkout's, data included), see every worktree's URL with `onedrop local ls`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop local exec` (LOCAL-001..006).
+- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop up`, with no account: install the `onedrop` command, run `onedrop up` in a worktree, have their agent write `.onedrop/dev` (its stack a copy of the main checkout's, data included), see every worktree's URL with `onedrop local ls`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop local exec` (LOCAL-001..006).
 - Visitor should see, briefly at the end, that OneDrop's cloud shares a worktree with their team (WT-002).
 - Visitor should be told it needs a git repository, Docker, and a Mac, Linux or Windows computer, and no account.
 - Visitor should find it first on the Recipes page and on the home page.
-- Visitor should see it in a video of under a minute and a picture: the terminal scenes show what `onedrop local` prints and the browser shows its own starting page; the last scene's address is the `worktrees` scenario's (VIDEO-001).
+- Visitor should see it in a video of under a minute and a picture: the terminal scenes show what 1.0.71's `onedrop local` printed (those spellings still work) and the browser shows its own starting page; the last scene's address is the `worktrees` scenario's (VIDEO-001).
 
 ## VIDEO-001: Marketing videos recorded from the real app
 
@@ -1160,7 +1160,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to choose which agent works on a project, OpenCode or Claude Code, next to the model picker when starting a project and in the project's chat.
 - User should only be offered Claude Code once they've connected Claude (an Anthropic API key or their Claude subscription), and only Claude models while it's chosen.
 - User should be able to pick Claude Code right after connecting Claude in Settings → AI, without reloading the page.
-- Visitor should see each step's command (the install, a `.onedrop/dev`, `up` in the main checkout first, `ls`, `exec`), and the page's button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up.
+- Visitor should see each step's command (the install, `onedrop up` in the main checkout first, the `.onedrop/dev` their agent writes, `status`, `exec`), and the page's button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up.
 - User should be able to build on their Claude Pro/Max subscription with Claude Code (AI-005); OpenCode can't use a Claude subscription.
 - New projects should start on the agent and model the user last chose (when starting a project or in a project's chat), while they can still run it.
 - Until the user chooses one, new projects should start on their AI subscription: Claude Code for a Claude subscription, OpenCode with Codex for a ChatGPT sign-in (their default connection first if they have both).
@@ -2738,14 +2738,14 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## LOCAL-001: Every worktree gets a full-stack address on this computer
 
-- Developer should be able to run `onedrop local up` in any git repository on a computer with Docker, without a OneDrop account or sign-in, and get the worktree's address: `http://<worktree>.<repository>.localhost:7400` (`main` for the main checkout, which also answers at `http://<repository>.localhost:7400`).
+- Developer should be able to run `onedrop up` in any git repository that isn't linked to OneDrop, on a computer with Docker, without a OneDrop account or sign-in, and get the worktree's address: `http://<worktree>.<repository>.localhost:7400` (`main` for the main checkout, which also answers at `http://<repository>.localhost:7400`).
 - Each worktree should run in its own sandbox container (OneDrop's sandbox image) with its folder at `/workspace` and Docker inside, started by the repository's `.onedrop/dev` on `$PORT`, so the app's whole stack (its Compose services, databases, workers) runs per worktree with its usual ports and no clashes between worktrees.
-- Once a repository has run `onedrop local up`, every worktree of it should have an address, including ones made later by any tool.
-- A worktree without `.onedrop/dev` should still get an address, showing a placeholder, and `up` should say the script is missing. Once the script is there, `up` (or the next visit that wakes the stack) should start the app instead of the placeholder.
+- Once a repository has run `onedrop up`, every worktree of it should have an address, including ones made later by any tool.
+- A worktree without `.onedrop/dev` should still get an address, showing a placeholder, and `up` should say the script is missing and print what to ask a coding agent for. Once the script is there, `up` (or the next visit that wakes the stack) should start the app instead of the placeholder.
 - Requests should go through the sandbox's own proxy, as OneDrop's previews do, so `.onedrop/routes.json`'s path prefixes (`/api` → another port) work.
 - The stack should get only what's in the worktree's folder (its `.env` and other ignored files): no OneDrop settings or secrets, and none of this computer's cloud or registry credentials.
-- `onedrop local` should never touch OneDrop's own sandboxes, and OneDrop should never reach a local stack: the server can't name one through the computer's relay.
-- OneDrop's `onedrop` command and desktop app should work exactly as before.
+- Local stacks should never touch OneDrop's own sandboxes, and OneDrop should never reach a local stack: the server can't name one through the computer's relay.
+- In a repository linked to OneDrop, the commands and the desktop app should work exactly as before.
 
 ## LOCAL-002: A visit starts a worktree's stack
 
@@ -2767,9 +2767,9 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## LOCAL-004: Addresses served in the background
 
-- `onedrop local up` and `onedrop local open` should start the address server in the background when nothing serves the addresses yet.
+- `onedrop up` and `onedrop open` should start the address server in the background when nothing serves the addresses yet.
 - `onedrop daemon` should serve the addresses too, signed in or not, once a repository uses them, so they work after a restart.
-- Only one process on the computer should serve them at a time; `onedrop local serve` should serve them in the foreground, waiting while another does.
+- Only one process on the computer should serve them at a time; the hidden `onedrop serve` should serve them in the foreground, waiting while another does.
 - The port should be 7400 unless set in `stacks.json`, apart from OneDrop's own local addresses (WT-007), so both work at once.
 
 ## LOCAL-005: Stacks sleep when unused, and go with their worktree
@@ -2781,8 +2781,18 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - A command running in a stack (`exec`, `shell`) should keep it awake meanwhile.
 - A stack whose worktree has been gone for 10 minutes should be removed with its Docker data.
 
-## LOCAL-006: Work with a worktree's stack from the terminal
+## LOCAL-006: The same commands for this computer and OneDrop
 
-- Developer should be able to list every worktree's address and whether its stack runs with `onedrop local ls` (`--json` for scripts; `status` also works).
+- Developer should use the same commands whether a repository runs here or on OneDrop: in a repository that isn't linked, `status`, `url`, `open`, `exec`, `shell` and `logs` should act on this computer's stacks; in a linked one, on OneDrop's copies, as before.
+- Developer should be able to list every worktree's address and whether its stack runs with `onedrop status` (`ls` also works; `--json` for scripts).
 - Developer should be able to print or open the worktree's address (`url`, `open`), run a command in its stack in `/workspace` (`exec`), open a shell there (`shell`) and read the app's output (`logs`, `-f` to follow).
 - Developer should be able to stop a stack keeping its data (`stop`) or remove it and its Docker data (`down`); removing the main checkout's stack, whose data new worktrees copy, should need `--yes`.
+- In a linked repository, `up`, `stop` and `down` should say that OneDrop starts and stops its copies, and how to get the address.
+- 1.0.71's `onedrop local <command>` should keep working, always on this computer, without being listed in `--help`.
+
+## LOCAL-007: Coding agents know how to use a local stack
+
+- The first `onedrop up` in a terminal should offer to tell the coding agents on the computer (Claude Code, Codex, Cursor) how to work with it, with no account (`onedrop agents` does it any time).
+- An agent's session in a repository that has run `onedrop up` should hear the worktree's address and to use `onedrop exec` and `onedrop logs`; while the repository has no `.onedrop/dev`, it should hear that it's missing and how to write one (`onedrop context`). Elsewhere it should hear nothing.
+- The agent's tools (`onedrop_url`, `onedrop_status`, `onedrop_exec`, `onedrop_logs`) should answer from the local stack in a repository that isn't linked, and `onedrop_share_link` should say that sharing needs the repository linked.
+- OneDrop's skill should cover both places, and say how to write `.onedrop/dev` from what the repository has.

@@ -1,6 +1,6 @@
 [package]
 name = "onedrop-local"
-description = "A full-stack address for every git worktree on this computer: each in its own sandbox container, started on a visit and asleep when unused, its data copied from the main checkout (LOCAL-001..006). Shared by `onedrop local` and the parts of OneDrop that run sandboxes on this computer."
+description = "A full-stack address for every git worktree on this computer: each in its own sandbox container, started on a visit and asleep when unused, its data copied from the main checkout (LOCAL-001..007). What `onedrop` runs in a repository not linked to OneDrop, shared with the parts of OneDrop that run sandboxes on this computer."
 version.workspace = true
 authors.workspace = true
 license.workspace = true

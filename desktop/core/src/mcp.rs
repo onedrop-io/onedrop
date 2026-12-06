@@ -27,17 +27,17 @@ pub fn tool_list() -> Value {
     json!([
         {
             "name": "onedrop_url",
-            "description": "This worktree's address on OneDrop: its own running copy of the app (stack and data included). Open it to check a change instead of starting the app here. The first visit after a while says \"Starting…\" while the copy wakes.",
+            "description": "This worktree's address: its own running copy of the app (stack and data included), in this computer's Docker or on OneDrop. Open it to check a change instead of starting the app here. The first visit after a while may say \"Starting…\" while the copy wakes.",
             "inputSchema": none,
         },
         {
             "name": "onedrop_status",
-            "description": "Every worktree of this repository with its address, whether its copy is awake, and whether its files are synced.",
+            "description": "Every worktree with its address and whether its copy is awake (and, on OneDrop, whether its files are synced).",
             "inputSchema": none,
         },
         {
             "name": "onedrop_exec",
-            "description": "Run a shell command in this worktree's copy of the app on OneDrop (tests, migrations, the app's scripts), in the app's folder with its environment. Unsent changes go first. Returns the exit code and output.",
+            "description": "Run a shell command in this worktree's copy of the app (tests, migrations, the app's scripts), in the app's folder with its environment. On OneDrop, unsent changes go first. Returns the exit code and output.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -50,7 +50,7 @@ pub fn tool_list() -> Value {
         },
         {
             "name": "onedrop_logs",
-            "description": "The app's recent output and the errors its preview recorded, from this worktree's copy.",
+            "description": "The app's recent output (and, on OneDrop, the errors its preview recorded), from this worktree's copy.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "lines": { "type": "integer", "minimum": 1, "maximum": 5000, "description": "How many lines (default 200)." } },
@@ -59,7 +59,7 @@ pub fn tool_list() -> Value {
         },
         {
             "name": "onedrop_share_link",
-            "description": "A link to this worktree's copy that people in the project can open. Not for projects kept on this computer only.",
+            "description": "A link to this worktree's copy that people in the project can open, for a repository linked to OneDrop. Not for projects kept on this computer only.",
             "inputSchema": none,
         },
     ])

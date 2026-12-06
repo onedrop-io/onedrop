@@ -1,4 +1,4 @@
-//! This computer's OneDrop folder, shared by `onedrop local` and OneDrop's own settings: the platform's config
+//! This computer's OneDrop folder, shared by local stacks and OneDrop's own settings: the platform's config
 //! folder (`~/Library/Application Support/onedrop`, `~/.config/onedrop`, `%APPDATA%\onedrop`), or
 //! `ONEDROP_CONFIG_DIR`. Never in a repository.
 

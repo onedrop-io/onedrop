@@ -96,6 +96,8 @@ From anywhere in a linked worktree:
 | `onedrop shell`            | The copy's Shell, in your terminal.                                                                                        |
 | `onedrop logs`             | The app's output and the errors its pages recorded.                                                                         |
 
+In a repository that isn't linked, the same commands run its worktrees in your computer's Docker instead, with no account; `onedrop up` starts there. See [Worktrees on your computer](/guides/local-worktrees).
+
 ```bash
 onedrop exec -- php artisan test --filter=Reports
 onedrop exec -- npm run db:migrate

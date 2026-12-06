@@ -1,6 +1,6 @@
 ---
 title: 'Local stacks'
-description: 'Manual tests for onedrop local: a full-stack address for every worktree in this computer’s Docker, copies of the main checkout, sleep and wake, and OneDrop left as it was.'
+description: 'Manual tests for onedrop up (a repository not linked to OneDrop): a full-stack address for every worktree in this computer’s Docker, copies of the main checkout, sleep and wake, and OneDrop left as it was.'
 noindex: true
 ---
 
@@ -11,13 +11,13 @@ Needs: the `onedrop` command built from `desktop/` (`cargo build -p onedrop`), D
 ## The main checkout (LOCAL-001, LOCAL-004)
 
 1. Sign out of OneDrop (`onedrop logout`), or use the clean folder above.
-2. In the repository's main checkout run `onedrop local up`.
+2. In the repository's main checkout run `onedrop up`.
 3. Open the address it prints, then `http://<repository>.localhost:7400`.
 
 - [ ] `up` works signed out, says what it's doing, and prints `http://main.<repository>.localhost:7400`.
 - [ ] Both addresses show the app; its hot reload and WebSockets work.
-- [ ] `docker ps` shows `onedrop-local-<repository>-main`, and the app's Compose containers run inside it (`onedrop local exec -- docker ps`), not on the host.
-- [ ] `onedrop local ls` shows it running; `--json` prints the same as JSON.
+- [ ] `docker ps` shows `onedrop-local-<repository>-main`, and the app's Compose containers run inside it (`onedrop exec -- docker ps`), not on the host.
+- [ ] `onedrop status` (or `ls`) shows it running; `--json` prints the same as JSON.
 - [ ] Without `.onedrop/dev`, `up` warns and the address shows a placeholder.
 
 ## A new worktree (LOCAL-002, LOCAL-003)
@@ -31,10 +31,10 @@ Needs: the `onedrop` command built from `desktop/` (`cargo build -p onedrop`), D
 - [ ] The main checkout's app answers again right after the copy.
 - [ ] Main is paused only for the last few seconds (`docker events --filter event=pause --filter event=unpause`).
 - [ ] With OrbStack, the Docker data is snapshotted (the step after the pause takes about a second, whatever its size); with Docker Desktop it's copied and still correct.
-- [ ] The worktree's app doesn't rebuild or pull images its copied Docker data has (no "Building" in `onedrop local logs`).
+- [ ] The worktree's app doesn't rebuild or pull images its copied Docker data has (no "Building" in `onedrop logs`).
 - [ ] A main checkout's stack made before snapshots existed says "Preparing its Docker data for instant copies (once)" the next time it starts from stopped, then keeps its data.
 - [ ] Both stacks run their databases on the same ports inside without clashing.
-- [ ] `onedrop local exec -- git status` in the worktree works and shows its branch.
+- [ ] `onedrop exec -- git status` in the worktree works and shows its branch.
 - [ ] A worktree kept inside the repository (`.worktrees/x`) doesn't get the other worktrees copied into it.
 - [ ] `http://nope.<repository>.localhost:7400` says there's no such worktree; `http://nope.localhost:7400` lists the repositories.
 
@@ -45,7 +45,7 @@ Keep `docker ps -a --filter label=onedrop.local` open in a terminal (`watch -n 2
 1. Open a worktree's address, then leave the tab alone for a minute.
 2. Click something in the app.
 3. Edit a tracked file in the worktree while it's paused; then touch a file git ignores (`touch tmp/x`, `.log`) while it's paused.
-4. Run `onedrop local up` in another worktree and don't open it; separately `docker unpause` a paused stack by hand.
+4. Run `onedrop up` in another worktree and don't open it; separately `docker unpause` a paused stack by hand.
 5. Remove the worktree (`git worktree remove`), wait 11 minutes.
 
 - [ ] The stack is paused 30–45 seconds after the last request, with the tab still open and its hot reload connected.
@@ -54,7 +54,7 @@ Keep `docker ps -a --filter label=onedrop.local` open in a terminal (`watch -n 2
 - [ ] An app that polls or writes its own files (logs, a database in the worktree) still goes to sleep once nobody uses it.
 - [ ] The stack started by `up` and the one unpaused by hand both pause again about 30 seconds later.
 - [ ] A paused stack stops 10 minutes later; its address starts it again.
-- [ ] `onedrop local shell` left open keeps it awake; it pauses about 30 seconds after the shell ends.
+- [ ] `onedrop shell` left open keeps it awake; it pauses about 30 seconds after the shell ends.
 - [ ] The removed worktree's container and its `-docker` volume are gone; `ls` showed it as `gone` meanwhile.
 
 ## The terminal (LOCAL-006)
@@ -62,6 +62,16 @@ Keep `docker ps -a --filter label=onedrop.local` open in a terminal (`watch -n 2
 - [ ] `url`, `open`, `exec -- <command>` (exit code passed through), `shell` (a real terminal: colours, resizing, Ctrl-C) and `logs -f` work in a worktree.
 - [ ] `stop` stops it and keeps its data; the address starts it again.
 - [ ] `down` removes a worktree's stack; in the main checkout it refuses without `--yes`.
+- [ ] `onedrop local up`, `ls` and the rest (1.0.71's spellings) still work, though `--help` doesn't list them.
+
+## Agents (LOCAL-007)
+
+1. In a repository with no `.onedrop/dev` and agents not yet set up, run `onedrop up` in a terminal.
+
+- [ ] It prints the address, says the repository has no `.onedrop/dev` with a prompt to give your agent, and offers to tell your coding agents; saying yes sets up Claude Code, Codex and Cursor, whichever are installed.
+- [ ] A new Claude Code session in the repository hears (from `onedrop context`) the address and that `.onedrop/dev` is missing, and writes one when asked to get the app running; `onedrop up` then shows the app at the address.
+- [ ] Once `.onedrop/dev` exists, a new session hears the address and to use `onedrop exec` and `onedrop logs`; its `onedrop_url`, `onedrop_exec`, `onedrop_logs` and `onedrop_status` tools answer from the local stack, and `onedrop_share_link` says to link the repository.
+- [ ] `onedrop context` in a repository that never ran `onedrop up` (and isn't linked) prints nothing.
 
 ## In the background (LOCAL-004)
 
@@ -69,12 +79,11 @@ Keep `docker ps -a --filter label=onedrop.local` open in a terminal (`watch -n 2
 2. Open an address without running anything.
 
 - [ ] The daemon serves the addresses after the restart, signed in or not.
-- [ ] `onedrop local serve` in a terminal meanwhile says another process serves them and waits.
 - [ ] Changing `port` in `stacks.json` and restarting the server moves the addresses.
 
 ## OneDrop unchanged
 
 With OneDrop signed in and a project run on this computer (WT-006, WT-007):
 
-- [ ] `onedrop status`, `exec`, `shell` and the desktop app work as before; OneDrop's local addresses (port 7300) and these (7400) work at the same time.
+- [ ] In a linked repository, `onedrop status`, `url`, `exec`, `shell`, `logs` and the desktop app work on OneDrop as before, and `up`, `stop` and `down` say OneDrop runs it; OneDrop's local addresses (port 7300) and these (7400) work at the same time.
 - [ ] OneDrop's computer page and hourly sweep never list or remove `onedrop-local-` containers.

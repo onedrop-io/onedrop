@@ -3,7 +3,7 @@
 //! main checkout's), starts or unfreezes one that's asleep, and keeps it awake; meanwhile the page says what's
 //! happening and reloads itself. A stack sleeps as OneDrop's sandboxes do (LOCAL-005, SBX-007): frozen
 //! `AWAKE_SECONDS` after it was last used (a request through its address, a change to a file git tracks in its
-//! worktree) or held (`exec`, `shell`), unfrozen at once by the next use. One process serves them (whoever holds `stacks.lock`): `onedrop local serve`, or
+//! worktree) or held (`exec`, `shell`), unfrozen at once by the next use. One process serves them (whoever holds `stacks.lock`): `onedrop serve`, or
 //! `onedrop daemon`.
 
 use crate::stacks::{self, Missing, Registry, Stack};
@@ -203,7 +203,7 @@ impl Proxy {
                     500,
                     "Couldn't start".into(),
                     format!(
-                        "{} couldn't start: {}. It's tried again a minute after it failed; `onedrop local up` in the worktree says more.",
+                        "{} couldn't start: {}. It's tried again a minute after it failed; `onedrop up` in the worktree says more.",
                         escape(&stack.worktree),
                         escape(error)
                     ),
@@ -366,7 +366,7 @@ fn starting(stack: &Stack, step: Option<&str>) -> String {
     };
 
     format!(
-        "{} of {}. {what} This page reloads by itself; <code>onedrop local logs</code> in the worktree shows the app's output.",
+        "{} of {}. {what} This page reloads by itself; <code>onedrop logs</code> in the worktree shows the app's output.",
         escape(&stack.worktree),
         escape(&stack.repository)
     )
@@ -383,7 +383,7 @@ fn missing_page(missing: &Missing, registry: &Registry, port: u16) -> (String, S
         .collect::<Vec<_>>()
         .join(", ");
     let known = if known.is_empty() {
-        "No repositories are set up yet: run <code>onedrop local up</code> in one.".to_string()
+        "No repositories are set up yet: run <code>onedrop up</code> in one.".to_string()
     } else {
         format!("Repositories: {known}.")
     };
@@ -397,7 +397,7 @@ fn missing_page(missing: &Missing, registry: &Registry, port: u16) -> (String, S
         Missing::Worktree(repository, worktree) => (
             "No such worktree".into(),
             format!(
-                "{} has no worktree called {}. <code>onedrop local ls</code> lists them.",
+                "{} has no worktree called {}. <code>onedrop status</code> lists them.",
                 escape(repository),
                 escape(worktree)
             ),
