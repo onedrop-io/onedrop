@@ -1,0 +1,15 @@
+diff --git a/server.js b/server.js
+index 8df9692..3d764ae 100644
+--- a/server.js
++++ b/server.js
+@@ -10,8 +10,8 @@ const escape = (text) =>
+     );
+ 
+ const theme = `
+-  --bg: #f6f4f0; --panel: #ffffff; --ink: #1c1917; --muted: #78716c; --line: #e7e5e4;
+-  --accent: #b45309; --accent-soft: #fef3c7; --bar: #d97706; --bar-soft: #fde68a;`;
++  --bg: #0c0a09; --panel: #1c1917; --ink: #fafaf9; --muted: #a8a29e; --line: #292524;
++  --accent: #f59e0b; --accent-soft: #451a03; --bar: #f59e0b; --bar-soft: #78350f;`;
+ 
+ async function page() {
+     const { rows: orders } = await pool.query(

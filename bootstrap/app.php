@@ -15,6 +15,7 @@ use App\Http\Middleware\ResolveOrganization;
 use App\Http\Middleware\UseBuiltAssetsForRemoteRequests;
 use App\Http\Middleware\UseDesktopToken;
 use App\Http\Middleware\UseTaskSandbox;
+use App\Http\Middleware\VaryInstallScriptOnAccept;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -84,6 +85,7 @@ return Application::configure(basePath: dirname(__DIR__))
             UseBuiltAssetsForRemoteRequests::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
+            VaryInstallScriptOnAccept::class,
             BlockWhileImpersonating::class,
             RequireTwoFactor::class,
             RecordUserActivity::class,

@@ -10,7 +10,7 @@ import {
 import type { Recipe } from '@/components/home/recipes';
 import { SiteFooter } from '@/components/home/site-footer';
 import { SiteHeader } from '@/components/home/site-header';
-import { dashboard, register } from '@/routes';
+import { dashboard, installScript, register } from '@/routes';
 import { index as recipes, show } from '@/routes/recipes';
 
 /**
@@ -245,6 +245,13 @@ export default function RecipePage({
                                         >
                                             Read the full guide
                                         </a>
+                                        <Link
+                                            href={installScript('cli')}
+                                            className="inline-flex items-center justify-center rounded-xl px-6 py-3.5 font-semibold text-[#F5EFEA] ring-1 ring-[#3A302B] hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-[#FF9A5C] focus-visible:outline-none"
+                                            data-test="recipe-cli"
+                                        >
+                                            Install onedrop
+                                        </Link>
                                         <Link
                                             href={
                                                 isLoggedIn

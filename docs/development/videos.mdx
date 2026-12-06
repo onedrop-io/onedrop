@@ -57,6 +57,17 @@ composer videos:publish first-app-with-your-ai  # upload it, then commit resourc
 
 `videos:render` runs in the sandbox image (`php artisan sandbox:build-image` once), which already has Remotion and Chromium. `videos:publish` uploads with `CLOUDFLARE_API_TOKEN` (the hosting Cloudflare account); the site itself only reads `published.json` and `MARKETING_MEDIA_URL` (`https://media.onedrop.io` by default). Normal test runs skip the `VIDEO-001` group.
 
+## A video of the command line
+
+RECIPE-011's video (`every-worktree-running`) shows the `onedrop` command on this computer, which a browser test can't run, so it's recorded for real by a script instead (VIDEO-003):
+
+```bash
+node resources/videos/record/worktrees.mjs     # needs Docker and onedrop; ONEDROP=<path> for an unreleased build
+composer videos:render every-worktree-running
+```
+
+It makes a small real app (`resources/videos/record/roastery`, a dashboard on Postgres with a `.onedrop/dev`) with three agents' worktrees (`agents/*.patch`), runs each command in a terminal and keeps what it printed and when (`cast.py`), takes pictures of the real addresses and a screen recording of a worktree waking, then takes its stacks down. Its composition, `resources/videos/src/Worktrees.tsx`, plays the terminal back at its own pace (`terminal.tsx`), says when a shot plays faster, and holds each printed address up large. Change what the app or agents do there, record again, and render.
+
 ## Add a recipe
 
 1. Add it to `App\Marketing\Recipes`: its name, sentence, level, time, what you need and its steps.

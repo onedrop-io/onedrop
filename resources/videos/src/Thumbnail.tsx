@@ -49,7 +49,9 @@ function Shot({
             }}
         >
             <Img
-                src={staticFile(`frames/${frame}.png`)}
+                src={staticFile(
+                    frame.includes('/') ? frame : `frames/${frame}.png`,
+                )}
                 style={{
                     position: 'absolute',
                     left: -x * scale,
@@ -466,32 +468,30 @@ const POSTERS: Record<string, Design> = {
         art: liveLinksArt,
     },
     // RECIPE-010: every coding agent's worktree gets its own running copy, at its own address.
-    // RECIPE-011: `onedrop local`, every worktree's stack running on your computer at its own URL.
+    // RECIPE-011: the onedrop command, every worktree's stack running on your computer at its own URL (recorded for
+    // real: the pictures are of the real addresses).
     'every-worktree-running': {
-        accent: '#3B8BFF',
+        accent: '#FF4D1C',
         lines: ['Every worktree.', 'Running.'],
         split: 1,
         sub: 'Each at its own URL, on your computer.',
         art: (accent, say) => (
             <>
-                <Place left={960} top={150} rotate={-3}>
-                    <Window>
+                <Place left={960} top={130} rotate={-3}>
+                    <Window address="dark-mode.shop.localhost:7400">
                         <Shot
-                            frame="0031"
-                            crop={[0, 168, 900, 220]}
-                            width={860}
+                            frame="shots/dark.png"
+                            crop={[0, 0, 1440, 590]}
+                            width={820}
                         />
                     </Window>
                 </Place>
-                <Place left={1230} top={560} rotate={3} z={2}>
-                    <Window
-                        address="fix-shares-report.platform.localhost:7400"
-                        light
-                    >
+                <Place left={1200} top={540} rotate={3} z={2}>
+                    <Window address="fix-refunds.shop.localhost:7400" light>
                         <Shot
-                            frame="0036"
-                            crop={[0, 0, 1440, 560]}
-                            width={640}
+                            frame="shots/fix.png"
+                            crop={[0, 0, 1440, 590]}
+                            width={680}
                         />
                     </Window>
                 </Place>

@@ -9,7 +9,7 @@ import {
 } from '@/components/home/typing-wordmark';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
-import { dashboard, login, pricing, register } from '@/routes';
+import { dashboard, installScript, login, pricing, register } from '@/routes';
 import { index as recipes } from '@/routes/recipes';
 
 /**
@@ -65,6 +65,13 @@ export function SiteHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
                         data-test="header-recipes"
                     >
                         Recipes
+                    </Link>
+                    <Link
+                        href={installScript('cli')}
+                        className="hover:text-white"
+                        data-test="header-cli"
+                    >
+                        CLI
                     </Link>
                     <Link href={pricing()} className="hover:text-white">
                         Pricing

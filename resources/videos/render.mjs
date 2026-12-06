@@ -64,6 +64,17 @@ function copyFonts(dir) {
 
         copyFileSync(join(assets, file), join(dir, 'fonts', `${font}.woff2`));
     }
+
+    // The terminal's font, kept here (SIL Open Font License, OFL-jetbrains-mono.txt): the app has none.
+    for (const file of [
+        'jetbrains-mono-400.woff2',
+        'jetbrains-mono-700.woff2',
+    ]) {
+        copyFileSync(
+            join(ROOT, 'resources/videos/fonts', file),
+            join(dir, 'fonts', file),
+        );
+    }
 }
 
 async function render(name, postersOnly) {
@@ -83,11 +94,18 @@ async function render(name, postersOnly) {
     const source = join(RECORDINGS, translation?.from ?? name);
 
     if (translation) {
-        rmSync(join(dir, 'frames'), { recursive: true, force: true });
-        mkdirSync(join(dir, 'frames'), { recursive: true });
+        // A recipe's frames, or a recording's pictures and clips (a composition of its own, like Worktrees).
+        for (const folder of ['frames', 'shots', 'clips']) {
+            if (!existsSync(join(source, folder))) {
+                continue;
+            }
 
-        for (const frame of readdirSync(join(source, 'frames'))) {
-            linkSync(join(source, 'frames', frame), join(dir, 'frames', frame));
+            rmSync(join(dir, folder), { recursive: true, force: true });
+            mkdirSync(join(dir, folder), { recursive: true });
+
+            for (const file of readdirSync(join(source, folder))) {
+                linkSync(join(source, folder, file), join(dir, folder, file));
+            }
         }
     }
 
@@ -99,7 +117,7 @@ async function render(name, postersOnly) {
               ...recorded,
               ...translation,
               music: null,
-              scenes: recorded.scenes.map((scene, index) => ({
+              scenes: recorded.scenes?.map((scene, index) => ({
                   ...scene,
                   ...translation.scenes[index],
               })),
@@ -140,12 +158,24 @@ async function render(name, postersOnly) {
         audience: film.audience,
         texts: film.texts,
         words: film.words ?? null,
-        scenes: film.scenes,
+        scenes: film.scenes ?? [],
     };
+    // A recording made for a composition of its own (film.json's `composition`) gets the recording as its props.
+    const videoProps = film.composition
+        ? {
+              casts: film.casts,
+              shots: film.shots,
+              wake: film.wake,
+              repository: film.repository,
+              // What the video itself says (a translation's `lines`); `words` stays the cards'.
+              words: film.lines ?? null,
+              music: true,
+          }
+        : inputProps;
     const composition = await selectComposition({
         serveUrl,
-        id: 'Recipe',
-        inputProps,
+        id: film.composition ?? 'Recipe',
+        inputProps: videoProps,
         ...browser,
     });
 
@@ -155,7 +185,7 @@ async function render(name, postersOnly) {
         : renderMedia({
               serveUrl,
               composition,
-              inputProps,
+              inputProps: videoProps,
               codec: 'h264',
               crf: 22,
               pixelFormat: 'yuv420p',
@@ -174,10 +204,10 @@ async function render(name, postersOnly) {
 
     // The picture a poster without its own design falls back to, and the card's: the last frame in a browser or desktop
     // app window, or, in a video all on a phone, its last frame of OneDrop on the phone (the card shows it in a phone).
-    let picture = null;
+    let picture = film.picture ?? null;
     let mobile = null;
 
-    for (const scene of film.scenes) {
+    for (const scene of film.scenes ?? []) {
         if (scene.kind === 'browser' || scene.kind === 'app') {
             picture = scene.frames.at(-1)?.src ?? picture;
         }

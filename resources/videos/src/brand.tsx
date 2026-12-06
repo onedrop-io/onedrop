@@ -23,6 +23,8 @@ const FONTS: [string, string, string][] = [
     ['Instrument Sans', '400', 'fonts/instrument-sans-400.woff2'],
     ['Instrument Sans', '500', 'fonts/instrument-sans-500.woff2'],
     ['Instrument Sans', '600', 'fonts/instrument-sans-600.woff2'],
+    ['JetBrains Mono', '400', 'fonts/jetbrains-mono-400.woff2'],
+    ['JetBrains Mono', '700', 'fonts/jetbrains-mono-700.woff2'],
 ];
 
 /** Loads the brand fonts render.mjs copied in before the first frame is taken. */

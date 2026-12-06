@@ -1,0 +1,50 @@
+diff --git a/report.js b/report.js
+index 5fcb07d..1999bc0 100644
+--- a/report.js
++++ b/report.js
+@@ -1,4 +1,6 @@
+-/** Revenue from a list of orders, in cents. */
++/** Revenue from a list of orders, in cents: refunded orders don't count. */
+ export function revenue(orders) {
+-    return orders.reduce((sum, order) => sum + order.total_cents, 0);
++    return orders
++        .filter((order) => order.status !== 'refunded')
++        .reduce((sum, order) => sum + order.total_cents, 0);
+ }
+diff --git a/server.js b/server.js
+index 8df9692..e6e2db4 100644
+--- a/server.js
++++ b/server.js
+@@ -37,6 +37,14 @@ async function page() {
+         ['Revenue · 30 days', money(total)],
+         ['Orders', paid.length.toLocaleString('en-US')],
+         ['Average order', money(total / paid.length)],
++        [
++            'Refunded',
++            money(
++                orders
++                    .filter((o) => o.status === 'refunded')
++                    .reduce((sum, o) => sum + o.total_cents, 0),
++            ),
++        ],
+     ];
+ 
+     return `<!doctype html><html><head><meta charset="utf-8"><title>Roastery · Orders</title>
+diff --git a/test/report.test.js b/test/report.test.js
+index 1efa167..458f579 100644
+--- a/test/report.test.js
++++ b/test/report.test.js
+@@ -11,3 +11,13 @@ test('revenue adds up paid orders', () => {
+         3500,
+     );
+ });
++
++test('revenue leaves out refunded orders', () => {
++    assert.equal(
++        revenue([
++            { total_cents: 1000, status: 'paid' },
++            { total_cents: 2500, status: 'refunded' },
++        ]),
++        1000,
++    );
++});

@@ -1,0 +1,13 @@
+diff --git a/server.js b/server.js
+index 8df9692..3e5fbe0 100644
+--- a/server.js
++++ b/server.js
+@@ -67,7 +67,7 @@ async function page() {
+   .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); margin-left: 8px; }
+   .muted { color: var(--muted); font-size: 13px; }
+ </style></head><body>
+-<header><div class="logo">R</div><b>Roastery</b><nav><span>Orders</span><span>Customers</span><span>Coffees</span><span>Invoices</span></nav></header>
++<header><div class="logo">R</div><b>Roastery</b><nav><span>Orders</span><span>Customers</span><span>Coffees</span><span>Invoices</span></nav><input placeholder="Search orders, customers, coffees…" style="margin-left:auto;width:340px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:inherit;color:var(--ink)"></header>
+ <main>
+   <h1>Orders</h1>
+   <section class="cards">${cards.map(([label, value]) => `<div class="card"><small>${label}</small><div>${value}</div></div>`).join('')}</section>

@@ -40,6 +40,7 @@ If there's no pipeline, build the smallest one that does the steps below, write 
     - with long still pauses cut.
     - A flow on a phone is recorded at the phone's own size (e.g. 390×844), never squeezed into a desktop window. Show it in a phone frame at one CSS pixel per video pixel, with the caption large beside it and a finger dot for each tap instead of a cursor.
     - Do what a person would: dismiss a suggestion with its own button rather than hiding it with CSS.
+    - A command-line tool is recorded in a real terminal too: run each command in a pseudo-terminal and keep what it printed with its timing, then play that back in the composition (its colours, spinners and pace). Shorten long waits, and say on screen when a shot plays faster. Never type out what a command "would" print.
 5. **Compose** with Remotion:
     - a title card and an end card with the logo;
     - each scene with its caption;

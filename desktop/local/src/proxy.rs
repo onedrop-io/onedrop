@@ -286,7 +286,10 @@ impl Proxy {
                     }
                 }
 
-                self.watch.sync(&watched(&listed));
+                // Off the runtime's workers: Linux lists each worktree's folders with git to watch them.
+                let watch = self.watch.clone();
+                let stacks = watched(&listed);
+                let _ = tokio::task::spawn_blocking(move || watch.sync(&stacks)).await;
 
                 for path in gone_worktrees(&listed) {
                     let since = *gone.entry(path.0.clone()).or_insert_with(Instant::now);

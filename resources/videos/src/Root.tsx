@@ -3,6 +3,12 @@ import { Card, CARD_HEIGHT, CARD_WIDTH } from './Card';
 import { FPS, Recipe, totalFrames } from './Recipe';
 import { POSTER_HEIGHT, POSTER_WIDTH, Thumbnail } from './Thumbnail';
 import type { RecipeProps } from './Recipe';
+import {
+    Worktrees,
+    WORKTREES_ENGLISH,
+    WORKTREES_FPS,
+    WORKTREES_FRAMES,
+} from './Worktrees';
 
 const placeholder: RecipeProps = {
     title: 'Your first app',
@@ -24,6 +30,22 @@ export function Root() {
                 calculateMetadata={({ props }) => ({
                     durationInFrames: totalFrames(props),
                 })}
+            />
+            <Composition
+                id="Worktrees"
+                component={Worktrees}
+                fps={WORKTREES_FPS}
+                width={1920}
+                height={1080}
+                durationInFrames={WORKTREES_FRAMES}
+                defaultProps={{
+                    casts: {},
+                    shots: {},
+                    wake: null,
+                    repository: '~/code/shop',
+                    words: WORKTREES_ENGLISH,
+                    music: false,
+                }}
             />
             <Composition
                 id="Card"

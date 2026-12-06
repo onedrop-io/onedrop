@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+docker compose up -d --wait db
+npm install --no-audit --no-fund
+npm run seed
+exec npm start

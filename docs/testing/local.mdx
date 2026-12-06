@@ -60,6 +60,8 @@ Keep `docker ps -a --filter label=onedrop.local` open in a terminal (`watch -n 2
 ## The terminal (LOCAL-006)
 
 - [ ] `url`, `open`, `exec -- <command>` (exit code passed through), `shell` (a real terminal: colours, resizing, Ctrl-C) and `logs -f` work in a worktree.
+- [ ] `onedrop exec -- npm test` typed in a terminal prints the test runner's own output for a person (colours, ✔ lines, not TAP); `onedrop exec -- npm test | cat` and an agent's `onedrop_exec` stay plain.
+- [ ] Right after `launchctl kickstart -k gui/$(id -u)/io.onedrop.daemon`, with a linked repository that has many worktrees, a local address answers within a second or two while the sync's first pass runs.
 - [ ] `stop` stops it and keeps its data; the address starts it again.
 - [ ] `down` removes a worktree's stack; in the main checkout it refuses without `--yes`.
 - [ ] `onedrop local up`, `ls` and the rest (1.0.71's spellings) still work, though `--help` doesn't list them.

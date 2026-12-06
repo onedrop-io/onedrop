@@ -359,13 +359,17 @@ fn docker_exec(container: &str, tty: bool, command: &[String]) -> Result<i32, St
     Ok(status.code().unwrap_or(1))
 }
 
-/// `onedrop exec`: a command in this worktree's stack, in /workspace.
+/// `onedrop exec`: a command in this worktree's stack, in /workspace. Typed in a terminal, it gets one, so test
+/// runners and the like print what they print for a person (colours, progress); run by an agent or a script, its
+/// output stays plain.
 pub async fn exec(command: Vec<String>) -> Result<i32, String> {
     let (_, stack) = current()?;
     let container = running(&stack).await?;
     let _held = stacks::hold(&container);
+    let tty = std::io::IsTerminal::is_terminal(&std::io::stdin())
+        && std::io::IsTerminal::is_terminal(&std::io::stdout());
 
-    docker_exec(&container, false, &command)
+    docker_exec(&container, tty, &command)
 }
 
 /// `onedrop shell`.

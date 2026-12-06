@@ -1091,6 +1091,15 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## RECIPE-007: Recipe: share it from your computer, no hosting needed
 
+## HOME-008: The `onedrop` command's page
+
+- Visitor should be able to open `/cli` in a browser and see how to install the `onedrop` command and use it on their own computer, with no account: a one-line promise, the install command with a copy button (Homebrew, the shell script, or Windows), what it needs (Docker and a git repository), a large screenshot of a terminal running it, four numbered steps with their commands (install, `onedrop up`, `onedrop status`, `onedrop exec -- npm test`), RECIPE-011's video, how `onedrop login` and `onedrop link` put the worktrees on OneDrop's cloud, and a link to the full guide.
+- Visitor should still see the page, without the video part, before RECIPE-011's video is published.
+- Developer should still get the install script from `curl -fsSL https://onedrop.io/cli | sh` (and wget, or anything not asking for HTML); `/cli.ps1` is always the PowerShell script (WT-001).
+- Both answers at `/cli` should say they vary by Accept, so no cache hands one to the other.
+- Visitor should find the page as "CLI" in the marketing pages' header and footer, and from RECIPE-011's page.
+- The page's link preview should show RECIPE-011's card, with its own title and description.
+
 - Visitor should see, in plain words, how a project already running on their computer with the desktop app (DESK-010) is published through Tailscale (DESK-012): pick Private or Public, click Publish, approve it in Tailscale once, and share its ts.net address, with no hosting and nothing to pay.
 - Visitor should be told it needs the desktop app, a Tailscale account (the free plan is enough), Funnel for links anyone can open, and the computer on and awake while people use it.
 - Visitor should see it in a video of under a minute and a picture, both recorded from the real app (VIDEO-001), with the real publishing against a sandbox that answers as Tailscale would.
@@ -1116,11 +1125,11 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 ## RECIPE-011: Recipe: every worktree, running at its own URL
 
-- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop up`, with no account: install the `onedrop` command, give their coding agents OneDrop's skill with `onedrop agents`, ask their agent to set the project up (it writes `.onedrop/dev`, runs `onedrop up` and checks the app; new worktrees' stacks are copies of the main checkout's, data included), see every worktree's URL with `onedrop local ls`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop local exec` (LOCAL-001..006).
+- Visitor should see, as their first look at OneDrop, how a developer whose coding agents (Claude Code, Codex, Cursor) each work in a git worktree runs every worktree's whole app on their own computer at its own URL with `onedrop up`, with no account: install the `onedrop` command, give their coding agents OneDrop's skill with `onedrop agents`, ask their agent to set the project up (it writes `.onedrop/dev`, runs `onedrop up` and checks the app; new worktrees' stacks are copies of the main checkout's, data included), see every worktree's URL with `onedrop status`, open a sleeping one to wake it, compare a fix with the main checkout, and have their agent run its tests with `onedrop exec` (LOCAL-001..006).
 - Visitor should see, at the end, that the next step is OneDrop's cloud: `onedrop login` and `onedrop link` put the repository's worktrees on it, at addresses their team can open, with the same commands (WT-002); the page's buttons offer it beside the full guide.
 - Visitor should be told it needs a git repository, Docker, and a Mac, Linux or Windows computer, and no account.
 - Visitor should find it first on the Recipes page and on the home page.
-- Visitor should see it in a video of under a minute and a picture: the terminal scenes show what 1.0.71's `onedrop local` printed (those spellings still work) and the browser shows its own starting page; the last scene's address is the `worktrees` scenario's (VIDEO-001).
+- Visitor should see it in a video of under a minute recorded for real: the onedrop command on a real app with three agents' worktrees, its terminal showing what each command printed at its own pace (a shot played faster says so), the browser the real addresses, and a worktree waking up as a screen recording; only the closing `onedrop link` and `onedrop url`, which need OneDrop's cloud, show the command's own words (VIDEO-003).
 
 ## VIDEO-001: Marketing videos recorded from the real app
 
@@ -1160,6 +1169,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should be able to choose which agent works on a project, OpenCode or Claude Code, next to the model picker when starting a project and in the project's chat.
 - User should only be offered Claude Code once they've connected Claude (an Anthropic API key or their Claude subscription), and only Claude models while it's chosen.
 - User should be able to pick Claude Code right after connecting Claude in Settings → AI, without reloading the page.
+- Visitor should see each step's command (the install, `onedrop agents`, what to ask their agent, `status`, `exec`, `link`), and the page's first button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up; another installs the command (`/cli`, HOME-008).
 - Visitor should see each step's command (the install, `onedrop agents`, what to ask their agent, `status`, `exec`, `link`), and the page's button should open the full guide (`guides/local-worktrees`), saying no account is needed, rather than sending them to sign up.
 - User should be able to build on their Claude Pro/Max subscription with Claude Code (AI-005); OpenCode can't use a Claude subscription.
 - New projects should start on the agent and model the user last chose (when starting a project or in a project's chat), while they can still run it.
@@ -1174,6 +1184,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - User should be able to choose Codex (OpenAI's own agent) as the agent, next to OpenCode and Claude Code, once they've connected Codex (ChatGPT sign-in or OpenAI API key), and only OpenAI models while it's chosen.
 - User should still be able to use their Codex connection through OpenCode, by picking OpenCode and an OpenAI model.
+## VIDEO-003: A video recorded from a real terminal
+
+- Developer should be able to record a video of the onedrop command for real with `node resources/videos/record/worktrees.mjs`: it makes a small real app with coding agents' worktrees, runs each command in a terminal while keeping what it printed and when, takes the browser's pictures and a screen recording from the real addresses, and removes its stacks when done.
+- The video should play the terminal back as it was recorded (colours, spinners, its own pace), shortening long waits and saying when a shot plays faster, and hold each address it prints up large.
+- Developer should be able to render and publish it like any other (`composer videos:render every-worktree-running`), and translate its words like a recipe's (VIDEO-002).
+
 - Codex should run on the user's ChatGPT sign-in without the refresh token entering the sandbox (the platform refreshes it, AI-003), or on their OpenAI API key.
 - User should see Codex's thinking, commands, file changes and replies in the chat the same way as the other agents', be able to stop it and queue messages, and attach images for it to look at.
 - Codex should remember the conversation across messages, and start a fresh one when its session is gone (e.g. a new sandbox).
@@ -2802,7 +2818,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 
 - Developer should use the same commands whether a repository runs here or on OneDrop: in a repository that isn't linked, `status`, `url`, `open`, `exec`, `shell` and `logs` should act on this computer's stacks; in a linked one, on OneDrop's copies, as before.
 - Developer should be able to list every worktree's address and whether its stack runs with `onedrop status` (`ls` also works; `--json` for scripts).
-- Developer should be able to print or open the worktree's address (`url`, `open`), run a command in its stack in `/workspace` (`exec`), open a shell there (`shell`) and read the app's output (`logs`, `-f` to follow).
+- Developer should be able to print or open the worktree's address (`url`, `open`), run a command in its stack in `/workspace` (`exec`, with a terminal when typed in one, so test runners print what they print for a person), open a shell there (`shell`) and read the app's output (`logs`, `-f` to follow).
 - Developer should be able to stop a stack keeping its data (`stop`) or remove it and its Docker data (`down`); removing the main checkout's stack, whose data new worktrees copy, should need `--yes`.
 - In a linked repository, `up`, `stop` and `down` should say that OneDrop starts and stops its copies, and how to get the address.
 - 1.0.71's `onedrop local <command>` should keep working, always on this computer, without being listed in `--help`.

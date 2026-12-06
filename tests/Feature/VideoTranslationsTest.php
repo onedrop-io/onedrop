@@ -16,7 +16,17 @@ it('is a recipe\'s video with its own track and words for every scene', function
     expect(app(Recipes::class)->find($translation['from']))->not->toBeNull()
         ->and($translation['track']['sections'] ?? [])->not->toBeEmpty()
         ->and(resource_path("videos/music/{$name}.mp3"))->toBeFile()
-        ->and($translation)->toHaveKeys(['title', 'tagline', 'texts', 'words', 'poster'])
+        ->and($translation)->toHaveKeys(['title', 'tagline', 'words', 'poster']);
+
+    if (isset($translation['lines'])) {
+        // A recording played by a composition of its own (VIDEO-003) says everything in its `lines`.
+        expect($translation['lines'])->toHaveKeys(['hook', 'worktrees', 'up', 'browser', 'copy', 'status', 'side', 'compare', 'wake', 'test', 'team', 'end', 'speed', 'labels'])
+            ->and(collect($translation['lines'])->flatten()->every(fn (mixed $line) => filled($line)))->toBeTrue();
+
+        return;
+    }
+
+    expect($translation)->toHaveKey('texts')
         ->and($translation['scenes'])->not->toBeEmpty()
         ->and(collect($translation['scenes'])->every(fn (array $scene) => filled($scene['caption'] ?? null) && filled($scene['step'] ?? null)))->toBeTrue();
-})->with('translations')->group('VIDEO-002');
+})->with('translations')->group('VIDEO-002', 'VIDEO-003');

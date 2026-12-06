@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, Semaphore};
 
 /// A worktree missing this long has its task removed (WT-002): a rename or a moment without the folder keeps it.
 pub const REMOVAL_GRACE: Duration = Duration::from_secs(600);
@@ -24,6 +24,41 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 
 /// Worktrees are listed again at least this often, in case a watch missed something.
 const RESCAN_EVERY: Duration = Duration::from_secs(60);
+
+/// How many worktrees list and hash their files at once. A repository with dozens of worktrees would otherwise read
+/// them all together when the engine starts, flooding the disk and the blocking threads.
+const SCANS_AT_ONCE: usize = 2;
+
+static SCANS: Semaphore = Semaphore::const_new(SCANS_AT_ONCE);
+
+/// Run blocking work (git, reading and hashing files, walking folders) on tokio's blocking threads, never on the
+/// runtime's workers: the daemon serves local stacks' addresses on the same runtime, and they must keep answering
+/// whatever the sync is doing.
+async fn off_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// The files git would see in a worktree and their manifest, read off the runtime, a few worktrees at a time.
+async fn scan(root: PathBuf, cache: &mut HashCache) -> Result<(Vec<String>, Manifest), String> {
+    let _turn = SCANS.acquire().await.map_err(|error| error.to_string())?;
+    let mut taken = std::mem::take(cache);
+    let (taken, result) = off_runtime(move || {
+        let result = git::file_set(&root).map(|paths| {
+            let local = taken.scan(&root, &paths);
+            (paths, local)
+        });
+
+        (taken, result)
+    })
+    .await?;
+    *cache = taken;
+
+    result
+}
 
 /// What a worktree's sync is doing, as `onedrop status` and the server show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,8 +228,7 @@ impl WorktreeSync {
         round: &mut Round,
     ) -> Result<Option<usize>, String> {
         let root = self.root.lock().unwrap().clone();
-        let paths = git::file_set(&root)?;
-        let local = round.cache.scan(&root, &paths);
+        let (paths, local) = scan(root.clone(), &mut round.cache).await?;
 
         // Try the open connection first; one that broke is opened again once.
         for attempt in 0..2 {
@@ -210,14 +244,21 @@ impl WorktreeSync {
                 // A first sync: files the copy started with that the worktree deleted aren't sync's to remove.
                 if manifest.is_empty() && !round.cleared {
                     round.cleared = true;
-                    let branch = git::worktrees(&git::common_dir(&root)?)
-                        .ok()
-                        .and_then(|list| {
-                            list.into_iter()
-                                .find(|w| settings::same_path(&w.path, &root))
-                        })
-                        .and_then(|worktree| worktree.branch);
-                    let deleted = git::deleted_since_base(&root, branch.as_deref(), &paths);
+                    let worktree_root = root.clone();
+                    let files = paths.clone();
+                    let deleted = off_runtime(move || {
+                        let root = worktree_root;
+                        let branch = git::worktrees(&git::common_dir(&root)?)
+                            .ok()
+                            .and_then(|list| {
+                                list.into_iter()
+                                    .find(|w| settings::same_path(&w.path, &root))
+                            })
+                            .and_then(|worktree| worktree.branch);
+
+                        Ok::<_, String>(git::deleted_since_base(&root, branch.as_deref(), &files))
+                    })
+                    .await??;
 
                     if !deleted.is_empty() {
                         remove_in_copy(api, device, self.target, &deleted).await?;
@@ -516,6 +557,17 @@ impl Engine {
         }
     }
 
+    /// `watch`, off the runtime: a recursive watch walks the folder on Linux (inotify needs one per folder).
+    async fn watch_off_runtime(
+        self: &Arc<Self>,
+        path: PathBuf,
+        mode: RecursiveMode,
+        worktree: Option<Arc<WorktreeSync>>,
+    ) {
+        let engine = self.clone();
+        let _ = off_runtime(move || engine.watch(&path, mode, worktree)).await;
+    }
+
     fn unwatch(&self, path: &Path) {
         self.watchers.lock().unwrap().remove(path);
     }
@@ -533,13 +585,16 @@ impl Engine {
 
         for link in &links {
             // Watch the repository's git folder (and its worktrees' folders) for worktrees coming and going.
-            self.watch(&link.repo, RecursiveMode::NonRecursive, None);
+            self.watch_off_runtime(link.repo.clone(), RecursiveMode::NonRecursive, None)
+                .await;
             let worktrees_dir = link.repo.join("worktrees");
             if worktrees_dir.is_dir() {
-                self.watch(&worktrees_dir, RecursiveMode::Recursive, None);
+                self.watch_off_runtime(worktrees_dir, RecursiveMode::Recursive, None)
+                    .await;
             }
 
-            let Ok(listed) = git::worktrees(&link.repo) else {
+            let repo = link.repo.clone();
+            let Ok(Ok(listed)) = off_runtime(move || git::worktrees(&repo)).await else {
                 continue;
             };
             let present: Vec<&Worktree> = listed
@@ -552,7 +607,7 @@ impl Engine {
                 if let Some(main) = listed.iter().find(|worktree| worktree.is_main()) {
                     let target = Target::Main(link.project_id);
                     seen.push(target);
-                    self.start(target, link, main);
+                    self.start(target, link, main).await;
                 }
             }
 
@@ -574,7 +629,7 @@ impl Engine {
                     Some(task) if unchanged(task, worktree) => task.clone(),
                     _ => match self
                         .api
-                        .put_worktree(link.project_id, &key, &body(worktree))
+                        .put_worktree(link.project_id, &key, &body_off_runtime(worktree).await?)
                         .await
                     {
                         Ok(task) => task,
@@ -590,7 +645,7 @@ impl Engine {
                     .lock()
                     .unwrap()
                     .insert(format!("{}/{key}", link.project_id), task.id);
-                self.start(Target::Task(task.id), link, worktree);
+                self.start(Target::Task(task.id), link, worktree).await;
             }
 
             // Tasks whose worktree isn't here: removed once missing for the grace.
@@ -642,22 +697,26 @@ impl Engine {
     }
 
     /// Start (or keep) a worktree's sync.
-    fn start(self: &Arc<Self>, target: Target, link: &Link, worktree: &Worktree) {
+    async fn start(self: &Arc<Self>, target: Target, link: &Link, worktree: &Worktree) {
         let existing = self.worktree(target);
 
         if let Some(existing) = existing {
-            let mut root = existing.root.lock().unwrap();
+            let moved = {
+                let mut root = existing.root.lock().unwrap();
 
-            // Moved (`git worktree move`): watch the new folder.
-            if !settings::same_path(&root, &worktree.path) {
-                let old = std::mem::replace(&mut *root, worktree.path.clone());
-                drop(root);
+                // Moved (`git worktree move`): watch the new folder.
+                (!settings::same_path(&root, &worktree.path))
+                    .then(|| std::mem::replace(&mut *root, worktree.path.clone()))
+            };
+
+            if let Some(old) = moved {
                 self.unwatch(&old);
-                self.watch(
-                    &worktree.path,
+                self.watch_off_runtime(
+                    worktree.path.clone(),
                     RecursiveMode::Recursive,
                     Some(existing.clone()),
-                );
+                )
+                .await;
                 existing.touch();
             }
 
@@ -666,7 +725,12 @@ impl Engine {
 
         let sync = WorktreeSync::new(target, link.project_id, worktree.path.clone());
         self.worktrees.lock().unwrap().insert(target, sync.clone());
-        self.watch(&worktree.path, RecursiveMode::Recursive, Some(sync.clone()));
+        self.watch_off_runtime(
+            worktree.path.clone(),
+            RecursiveMode::Recursive,
+            Some(sync.clone()),
+        )
+        .await;
         tokio::spawn(sync.run(self.api.clone(), self.device));
     }
 }
@@ -697,6 +761,13 @@ pub fn body(worktree: &Worktree) -> WorktreeBody {
             .as_deref()
             .is_some_and(|branch| git::pushed(&worktree.path, branch)),
     }
+}
+
+/// `body`, off the runtime (it asks git whether the branch was pushed).
+async fn body_off_runtime(worktree: &Worktree) -> Result<WorktreeBody, String> {
+    let worktree = worktree.clone();
+
+    off_runtime(move || body(&worktree)).await
 }
 
 /// The server's task already says what the worktree is (no need to tell it again).
@@ -782,6 +853,48 @@ mod tests {
         worktree.touch();
 
         assert!(worktree.is_dirty());
+    }
+
+    /// LOCAL-004: the daemon serves local stacks' addresses on the runtime the sync runs on, so reading and hashing a
+    /// big worktree must never hold up the runtime's other tasks.
+    #[test]
+    fn scanning_a_big_worktree_leaves_the_runtime_free() {
+        let folder = git::testing::repository();
+        let root = folder.path().join("app");
+        let contents = vec![7u8; 256 * 1024];
+        for index in 0..160 {
+            std::fs::write(root.join(format!("file{index}.bin")), &contents).unwrap();
+        }
+
+        // One worker thread, as a busy runtime has none to spare.
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+
+        let (longest_gap, scanned, took) = runtime.block_on(async move {
+            let started = std::time::Instant::now();
+            let scanning = tokio::spawn(async move {
+                let mut cache = HashCache::default();
+                scan(root, &mut cache).await.unwrap()
+            });
+            let mut longest_gap = Duration::ZERO;
+            let mut last = std::time::Instant::now();
+
+            while !scanning.is_finished() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                longest_gap = longest_gap.max(last.elapsed());
+                last = std::time::Instant::now();
+            }
+
+            (longest_gap, scanning.await.unwrap(), started.elapsed())
+        });
+
+        assert_eq!(scanned.1.len(), 162);
+        assert!(
+            longest_gap < Duration::from_millis(150),
+            "another task waited {longest_gap:?} while the scan took {took:?}"
+        );
     }
 
     #[test]

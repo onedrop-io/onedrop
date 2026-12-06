@@ -410,8 +410,10 @@ impl Client {
                 continue;
             }
 
-            let contents =
-                std::fs::read(root.join(path)).map_err(|error| format!("{path}: {error}"))?;
+            // Off the runtime's workers (tokio reads on its blocking threads).
+            let contents = tokio::fs::read(root.join(path))
+                .await
+                .map_err(|error| format!("{path}: {error}"))?;
 
             // A file that changed since it was scanned: send what the manifest said it would be, cut or padded,
             // and the next round sends it again.

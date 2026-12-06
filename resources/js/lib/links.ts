@@ -27,3 +27,7 @@ export const DESKTOP_DOWNLOADS = {
 };
 
 export const DESKTOP_DOCS_URL = 'https://docs.onedrop.io/guides/desktop-app';
+
+/** The guide to `onedrop up` on your own computer (LOCAL-001), the `/cli` page's way to read more (HOME-008). */
+export const LOCAL_WORKTREES_DOCS_URL =
+    'https://docs.onedrop.io/guides/local-worktrees';

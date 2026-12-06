@@ -6,7 +6,7 @@ import {
 } from '@/components/home/typing-wordmark';
 import { OneDropMark } from '@/components/onedrop-mark';
 import { DOCUMENTATION_URL, REPOSITORY_URL } from '@/lib/links';
-import { pricing } from '@/routes';
+import { installScript, pricing } from '@/routes';
 import { index as recipes } from '@/routes/recipes';
 
 /** The marketing pages' footer, whose wordmark types itself out on hover and now and then (BRAND-001); the GitHub link only on an install that exposes its source (HOME-007). */
@@ -34,6 +34,13 @@ export function SiteFooter() {
                     data-test="footer-recipes"
                 >
                     Recipes
+                </Link>
+                <Link
+                    href={installScript('cli')}
+                    className="hover:text-white"
+                    data-test="footer-cli"
+                >
+                    CLI
                 </Link>
                 <Link href={pricing()} className="hover:text-white">
                     Pricing
