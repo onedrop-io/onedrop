@@ -63,3 +63,20 @@ test('a link to a Tools section in an agent reply opens it next to the chat', fu
         ->assertQueryStringHas('tool', 'database')
         ->assertNoJavaScriptErrors();
 })->group('AGT-022');
+
+test('a diagram in an agent reply opens full screen when tapped', function () {
+    $this->project->messages()->create([
+        'role' => MessageRole::Assistant,
+        'content' => "```mermaid\nflowchart LR\n  users --> posts\n```",
+    ]);
+
+    $this->actingAs($this->user);
+
+    visit("/projects/{$this->project->id}")
+        ->on()->mobile()
+        ->assertSeeIn('[data-test="chat-diagram"] [data-streamdown="mermaid"]', 'posts')
+        ->click('@chat-diagram')
+        ->assertSeeIn('@chat-diagram-full-screen', 'posts')
+        ->assertPresent('[data-test="chat-diagram-full-screen"] svg[id^="mermaid"]')
+        ->assertNoJavaScriptErrors();
+})->group('AGT-005');

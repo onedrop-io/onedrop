@@ -1,9 +1,10 @@
-import { cloneElement, isValidElement } from 'react';
+import { cloneElement, isValidElement, useState } from 'react';
 import type {
     AnchorHTMLAttributes,
     ComponentProps,
     ElementType,
     HTMLAttributes,
+    ReactNode,
 } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { Components, ExtraProps } from 'react-markdown';
@@ -15,6 +16,7 @@ import {
     Streamdown,
 } from 'streamdown';
 import CodeHighlight from '@/components/code-highlight';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { mermaidDiagrams } from '@/lib/mermaid-diagrams';
 import { cn } from '@/lib/utils';
 import { openWorkspaceTool, toolFromLink } from '@/lib/workspace-view';
@@ -139,13 +141,69 @@ function ChatCode(props: HTMLAttributes<HTMLElement> & ExtraProps) {
     const StreamdownCode = defaultComponents.code as ElementType;
 
     return isMermaid(props.className) ? (
-        <StreamdownCode {...props} />
+        <ChatDiagram>
+            <StreamdownCode {...props} />
+        </ChatDiagram>
     ) : (
         <Code {...props} />
     );
 }
 
 const Pre = components.pre as ElementType;
+
+/**
+ * A diagram in the agent's reply. A click or tap shows it full screen (AGT-005): drawn to fit a chat bubble, a
+ * large one is too small to read, on a phone most of all. The full-screen copy is the diagram already drawn.
+ * Streamdown's dragging to pan is off in the chat: it caught the tap, and a finger on a diagram couldn't scroll.
+ */
+function ChatDiagram({ children }: { children: ReactNode }) {
+    const [svg, setSvg] = useState<string | null>(null);
+    const open = (block: HTMLElement) => {
+        const drawn = block.querySelector('[data-streamdown="mermaid"] svg');
+
+        if (drawn) {
+            setSvg(drawn.outerHTML);
+        }
+    };
+
+    return (
+        <>
+            <div
+                role="button"
+                tabIndex={0}
+                aria-label="Show the diagram full screen"
+                title="Show full screen"
+                data-test="chat-diagram"
+                className="cursor-zoom-in [&_[role=application]]:[touch-action:auto]! [&_[style*=grab]]:cursor-zoom-in!"
+                onPointerDownCapture={(event) => event.stopPropagation()}
+                onClick={(event) => open(event.currentTarget)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        open(event.currentTarget);
+                    }
+                }}
+            >
+                {children}
+            </div>
+            <Dialog
+                open={svg !== null}
+                onOpenChange={(isOpen) => !isOpen && setSvg(null)}
+            >
+                <DialogContent
+                    data-test="chat-diagram-full-screen"
+                    className="flex h-dvh w-screen max-w-none flex-col rounded-none border-0 p-4 pt-12 sm:max-w-none"
+                >
+                    <DialogTitle className="sr-only">Diagram</DialogTitle>
+                    <div
+                        className="flex min-h-0 flex-1 items-center justify-center overflow-auto [&_svg]:h-full [&_svg]:max-h-full [&_svg]:w-full [&_svg]:!max-w-full"
+                        dangerouslySetInnerHTML={{ __html: svg ?? '' }}
+                    />
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
 
 /** A code block's frame; a diagram gets none, as Streamdown draws its own. */
 function ChatPre(props: HTMLAttributes<HTMLElement> & ExtraProps) {
