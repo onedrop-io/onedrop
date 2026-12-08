@@ -23,12 +23,12 @@ $why = trim((string) @file_get_contents('/tmp/onedrop-app-start.why'));
 <body>
 <main>
     <h1><?= $name ?></h1>
-<?php if ($why !== ''): ?>
+<?php if ($why !== '') { ?>
     <p data-test="placeholder-why"><span class="dot wait"></span>OneDrop can't tell how to start this app: <?= htmlspecialchars($why) ?>.</p>
     <p>Ask your coding agent to write <code>.onedrop/dev</code>, a script that starts it.</p>
-<?php else: ?>
+<?php } else { ?>
     <p><span class="dot"></span>Sandbox is running. The agent will build your app here.</p>
-<?php endif; ?>
+<?php } ?>
 </main>
 </body>
 </html>

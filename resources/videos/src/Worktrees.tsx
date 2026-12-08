@@ -947,7 +947,9 @@ export function Worktrees({
 
     const wakeRate = wake ? Math.max(1, wake.appShownAt / 3.6) : 1;
     // The starting page's few words, close up, until the app shows.
-    const appShows = T.wake + Math.round(((wake?.appShownAt ?? 0) / wakeRate) * WORKTREES_FPS);
+    const appShows =
+        T.wake +
+        Math.round(((wake?.appShownAt ?? 0) / wakeRate) * WORKTREES_FPS);
     const wakeZoom = wake
         ? tween(frame, [
               [T.wake + 12, 1],

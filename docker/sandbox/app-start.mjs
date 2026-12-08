@@ -131,7 +131,11 @@ function composeStack() {
         const said = String(error.stderr ?? '')
             .trim()
             .split('\n')
-            .filter((line) => line && !/^The compose files .* can't be read\.$/.test(line))
+            .filter(
+                (line) =>
+                    line &&
+                    !/^The compose files .* can't be read\.$/.test(line),
+            )
             .at(-1)
             ?.replaceAll(`${workspace}/`, '')
             .replace(/: stat [^:]+: no such file or directory$/, '');
