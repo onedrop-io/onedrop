@@ -1337,7 +1337,7 @@ function watchServerError(req, response) {
         const path = requestPath(req);
         const log = serverLogTail();
 
-        failingContainers().then((failing) =>
+        void failingContainers().then((failing) =>
             recordError(
                 req,
                 {
@@ -1357,7 +1357,7 @@ function watchServerError(req, response) {
 
 /** The app didn't answer (not started, restarting, or crashed). */
 function recordDown(req) {
-    failingContainers().then((failing) =>
+    void failingContainers().then((failing) =>
         recordError(
             req,
             {

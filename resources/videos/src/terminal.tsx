@@ -104,13 +104,15 @@ export function screen(text: string): Span[][] {
     let row = 0;
     let col = 0;
     let style: Style = {};
-    // Hyperlinks and window titles print nothing.
+    // Hyperlinks and window titles print nothing. Terminal output's escapes are what these match.
+    // eslint-disable-next-line no-control-regex
     const input = text.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '');
 
     for (let i = 0; i < input.length; i++) {
         const ch = input[i];
 
         if (ch === '\x1b' && input[i + 1] === '[') {
+            // eslint-disable-next-line no-control-regex
             const match = /^\x1b\[([?\d;]*)([A-Za-z])/.exec(
                 input.slice(i, i + 24),
             );

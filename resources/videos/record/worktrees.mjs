@@ -13,7 +13,6 @@
 // It writes storage/app/videos/every-worktree-running (film.json, shots/, clips/) and removes its stacks when done.
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-    copyFileSync,
     cpSync,
     existsSync,
     mkdirSync,
