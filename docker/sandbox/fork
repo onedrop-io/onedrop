@@ -457,12 +457,15 @@ case "${1:-}" in
         ;;
     services)
         cd "$WORKSPACE" 2>/dev/null || exit 0
-        # URLs of data services (databases, caches, queues, search) and their *_HOST settings in the app's env files.
+        # URLs of data services (databases, caches, queues, search) and their *_HOST settings in the app's env files, in
+        # any case (pixwel_mongo_server=...). A name without a dot (mongo, redis, mysql) is one of the app's own Compose
+        # services or a local name, in the copy itself, so only names with a dot and IP addresses count.
         cat .env .env.local .env.development .env.development.local 2>/dev/null \
             | grep -v '^\s*#' \
             | grep -oiE '(postgres(ql)?|mysql|mariadb|mongodb(\+srv)?|redis|rediss|amqps?|nats|kafka|clickhouse)://[^/?#[:space:]"]+|^[A-Z0-9_]*(DB|DATABASE|POSTGRES|PG|MYSQL|MONGO|REDIS|CACHE|QUEUE|BROKER|SEARCH|ELASTIC|MEILI)[A-Z0-9_]*_(HOST|SERVER)=[^[:space:]#]+' \
-            | sed -E 's#^[a-z+]+://([^@]*@)?##I; s#^[A-Z0-9_]*_(HOST|SERVER)=##; s#["'"'"']##g; s#:[0-9]+$##; s#^\[##; s#\]$##' \
-            | grep -viE '^(localhost|127\.[0-9.]+|0\.0\.0\.0|::1)?$' \
+            | sed -E 's#^[a-z+]+://([^@]*@)?##I; s#^[A-Z0-9_]*_(HOST|SERVER)=##I; s#["'"'"']##g; s#:[0-9]+$##; s#^\[##; s#\]$##' \
+            | grep -viE '^(localhost|127\.[0-9.]+|0\.0\.0\.0|::1|host\.docker\.internal)?$' \
+            | grep -E '[.:]' \
             | sort -u
         exit 0
         ;;

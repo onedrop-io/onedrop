@@ -433,7 +433,7 @@ const starting = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh
 
 // Monitoring: one JSON line per request, and a CPU/memory sample every minute. Kept in the
 // workspace so they survive sandbox recreation; each file is rotated once it gets large.
-const MONITOR_DIR = '/workspace/.onedrop';
+const MONITOR_DIR = process.env.ONEDROP_MONITOR_DIR || '/workspace/.onedrop';
 const ACCESS_LOG = `${MONITOR_DIR}/access.log`;
 const METRICS_LOG = `${MONITOR_DIR}/metrics.log`;
 const EVENTS_LOG = `${MONITOR_DIR}/events.log`;
@@ -1329,30 +1329,129 @@ function watchServerError(req, response) {
                   type,
               );
         const path = requestPath(req);
+        const log = serverLogTail();
 
-        recordError(
-            req,
-            {
-                k: 'server',
-                s: response.statusCode,
-                m: req.method,
-                p: path,
-                text,
-                log: serverLogTail(),
-            },
-            `server ${response.statusCode} ${path} ${text?.slice(0, 200)}`,
+        failingContainers().then((failing) =>
+            recordError(
+                req,
+                {
+                    k: 'server',
+                    s: response.statusCode,
+                    m: req.method,
+                    p: path,
+                    text,
+                    log,
+                    failing,
+                },
+                `server ${response.statusCode} ${path} ${text?.slice(0, 200)}`,
+            ),
         );
     });
 }
 
 /** The app didn't answer (not started, restarting, or crashed). */
 function recordDown(req) {
-    recordError(
-        req,
-        { k: 'down', m: req.method, p: requestPath(req), log: serverLogTail() },
-        'down',
-        DOWN_REPEAT_MS,
+    failingContainers().then((failing) =>
+        recordError(
+            req,
+            {
+                k: 'down',
+                m: req.method,
+                p: requestPath(req),
+                log: serverLogTail(),
+                failing,
+            },
+            'down',
+            DOWN_REPEAT_MS,
+        ),
     );
+}
+
+const FAILING_CHECK_MS = 10_000;
+const FAILING_LOG_LINES = '15';
+const MAX_FAILING = 3;
+let failingCheck = { at: 0, result: Promise.resolve(undefined) };
+
+/**
+ * The app's Docker Compose containers that keep restarting or stopped with an error, each with the end of its log:
+ * behind a 5xx there's often one of them (its database) crashing, which the dev server's log doesn't show. Checked
+ * at most every few seconds; undefined when there are none, or no Docker.
+ */
+function failingContainers() {
+    if (Date.now() - failingCheck.at >= FAILING_CHECK_MS) {
+        failingCheck = { at: Date.now(), result: findFailingContainers() };
+    }
+
+    return failingCheck.result;
+}
+
+async function findFailingContainers() {
+    const listed = await commandOutput('docker', [
+        'ps',
+        '-a',
+        '--filter',
+        'label=com.docker.compose.project',
+        '--format',
+        '{{.Names}}\t{{.Status}}',
+    ]);
+    // Restarting, or exited with an error; not stopped on purpose (SIGKILL's 137, SIGTERM's 143).
+    const failing = (listed ?? '')
+        .split('\n')
+        .map((line) => line.split('\t'))
+        .filter(
+            ([name, status]) =>
+                name &&
+                /^(Restarting|Exited \((?!0\)|137\)|143\))\d+\))/.test(
+                    status ?? '',
+                ),
+        )
+        .slice(0, MAX_FAILING);
+
+    if (failing.length === 0) {
+        return undefined;
+    }
+
+    return Promise.all(
+        failing.map(async ([name, status]) => ({
+            name,
+            status,
+            log: (
+                await commandOutput('docker', [
+                    'logs',
+                    '--tail',
+                    FAILING_LOG_LINES,
+                    name,
+                ])
+            )
+                ?.replace(ANSI, '')
+                .slice(-MAX_LOG_TAIL_BYTES)
+                .trim(),
+        })),
+    );
+}
+
+/** A command's output (stdout and stderr), or undefined when it can't run, fails or takes too long. */
+function commandOutput(command, args) {
+    return new Promise((resolve) => {
+        let output = '';
+        let child;
+
+        try {
+            child = spawn(command, args, {
+                stdio: ['ignore', 'pipe', 'pipe'],
+                timeout: 5000,
+            });
+        } catch {
+            resolve(undefined);
+
+            return;
+        }
+
+        child.stdout.on('data', (chunk) => (output += chunk));
+        child.stderr.on('data', (chunk) => (output += chunk));
+        child.on('error', () => resolve(undefined));
+        child.on('close', (code) => resolve(code === 0 ? output : undefined));
+    });
 }
 
 /** A browser error from the preview's reporter, or null when it doesn't look like one. */

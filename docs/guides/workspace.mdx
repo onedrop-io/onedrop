@@ -160,7 +160,7 @@ Some dev servers (Vite, for example) reload their page when they reconnect after
 
 The agent sees your app's errors, whatever it's built with. The sandbox records three kinds in `/workspace/.onedrop/errors.log`:
 
-- **Server errors:** any 5xx response, with the error page's text and the end of the dev server's output.
+- **Server errors:** any 5xx response, with the error page's text and the end of the dev server's output. When the app runs in Docker Compose, it also lists the app's containers that keep crashing (a database that can't start, for example), with the end of their logs, so the agent fixes the cause rather than the page that showed it.
 - **Browser errors in the preview:** uncaught exceptions, unhandled promise rejections, `console.error` calls, and scripts or stylesheets that fail to load.
 - **The app not answering:** it hasn't started, is restarting, or crashed.
 

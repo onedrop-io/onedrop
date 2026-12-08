@@ -59,6 +59,8 @@ Only code merges. Rows added to a database in a task's copy stay there, while sc
     If your app's settings point at a database or other service outside the
     sandbox (for example a hosted Postgres in `DATABASE_URL`), the task's copy
     still uses that same service. The task's chat says so when the copy is made.
+    Services your app runs itself in Docker Compose (like `mongo` or `redis`)
+    are copied with it, so they aren't shared.
     Agents keep databases inside the sandbox unless you ask for an outside one.
 </Warning>
 

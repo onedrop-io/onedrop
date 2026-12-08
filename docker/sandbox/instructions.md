@@ -61,6 +61,8 @@ The platform records the app's errors in /workspace/.onedrop/errors.log, whateve
 - `browser`: an error in the preview's browser (`type` is `error`, `rejection`, `console` or `resource` for a script or stylesheet that failed to load), with its message, stack and page.
 - `down`: the app didn't answer (not started, restarting, or crashed), with the end of the server log.
 
+A `server` or `down` entry from a Docker Compose app may have `failing`: the app's containers that keep restarting or stopped with an error (often its database), each with `name`, `status` and the end of its `log`. That's the cause to fix first, not the page that showed the error.
+
 `tail -n 5 /workspace/.onedrop/errors.log | jq .` shows the latest. Check it before you finish and whenever the user says something is broken or looks wrong. Entries with `"pub": true` came from visitors of the published app. After your turn the platform loads the app's home page and sends you any new errors.
 
 - Unless the user names another stack, build every new app with Laravel's React starter kit (Laravel + Inertia + React + TypeScript + Tailwind, SQLite), even if it looks simple today: sign-in, a database, queues, realtime updates and file storage are then already there when the app grows, with no rewrite. Set it up by following /opt/onedrop/guides/laravel.md.
