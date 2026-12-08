@@ -138,6 +138,12 @@ function localize(value, originalHost) {
 function visitorProto(req) {
     const host = String(req.headers.host ?? '');
 
+    // Through OneDrop's Cloudflare Worker, always https. The provider's own proxy in between (E2B) says nothing of
+    // it, so redirects said http, which the workspace's https frame refuses: a sign-in's redirect failed there.
+    if (req.headers['x-onedrop-host']) {
+        return 'https';
+    }
+
     return (
         String(req.headers['x-forwarded-proto'] ?? '')
             .split(',')[0]

@@ -394,9 +394,19 @@ export function setLocation(headers, cf) {
 export async function pointAtGateway(response, upstreamHost, publicHost) {
     const headers = new Headers(response.headers);
     const location = headers.get('Location');
+    // The gateway address is only https: an http link to it (a redirect after signing in) is refused in the
+    // workspace's https frame.
+    const toGateway = (text) =>
+        text
+            .split(`http://${upstreamHost}`)
+            .join(`https://${publicHost}`)
+            .split(`http:\\/\\/${upstreamHost}`)
+            .join(`https:\\/\\/${publicHost}`)
+            .split(upstreamHost)
+            .join(publicHost);
 
     if (location) {
-        headers.set('Location', location.split(upstreamHost).join(publicHost));
+        headers.set('Location', toGateway(location));
     }
 
     const type = headers.get('Content-Type') ?? '';
@@ -419,7 +429,7 @@ export async function pointAtGateway(response, upstreamHost, publicHost) {
     headers.delete('Content-Encoding');
     headers.delete('Content-Length');
 
-    return new Response(text.split(upstreamHost).join(publicHost), {
+    return new Response(toGateway(text), {
         status: response.status,
         statusText: response.statusText,
         headers,

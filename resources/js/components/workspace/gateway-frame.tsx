@@ -17,6 +17,18 @@ export function isHandOff(src: string): boolean {
 }
 
 /**
+ * A sign-in's address without its token: the sandbox address and page it opens. The page gets a new token on every
+ * reload (the workspace reloads itself while anything happens), and a frame that took each as a new page reloaded
+ * again and again.
+ */
+export function handOffPage(src: string): string {
+    const url = new URL(src, window.location.origin);
+    url.searchParams.delete('token');
+
+    return url.href;
+}
+
+/**
  * The app's own link to a preview or Shell (SandboxGatewayController::open), marked as the workspace's own frame, whose
  * traffic never wakes the sandbox (SBX-007). Any other address (the sandbox's own, without the gateway) is left as is.
  */
@@ -48,12 +60,14 @@ export function GatewayFrame({
     ...props
 }: ComponentProps<'iframe'> & { workspace?: boolean }) {
     const handOff = typeof src === 'string' && isHandOff(src);
+    // A hand-off loads a fresh one only for another address or page, not for the new token each reload brings.
+    const page = handOff ? handOffPage(src) : null;
     const [fresh, setFresh] = useState<{ for: string; url: string } | null>(
         null,
     );
 
     useEffect(() => {
-        if (!handOff) {
+        if (!page) {
             return;
         }
 
@@ -62,26 +76,28 @@ export function GatewayFrame({
         void jsonRequest<{ url: string }>(
             gateway.url({
                 query: {
-                    url: src,
+                    url: page,
                     frame: 1,
                     ...(workspace ? { workspace: 1 } : {}),
                 },
             }),
         )
             // The page's own address may still be good; if not, it says how to get back.
-            .catch(() => ({ url: src }))
+            .catch(() => ({ url: src as string }))
             .then(({ url }) => {
                 if (!cancelled) {
-                    setFresh({ for: src, url });
+                    setFresh({ for: page, url });
                 }
             });
 
         return () => {
             cancelled = true;
         };
-    }, [handOff, src, workspace]);
+        // Only another page loads a fresh sign-in; `src` is read for it then, its token changes with every reload.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, workspace]);
 
-    if (handOff && fresh?.for !== src) {
+    if (page && fresh?.for !== page) {
         return null;
     }
 
@@ -89,7 +105,7 @@ export function GatewayFrame({
         <iframe
             {...props}
             src={
-                handOff
+                page
                     ? fresh?.url
                     : workspace && typeof src === 'string'
                       ? asWorkspaceFrame(src)

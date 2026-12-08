@@ -98,6 +98,36 @@ test('links and redirects to the provider address point at the gateway address',
     assert.equal(out.headers.get('Content-Length'), null);
 });
 
+test('http links and redirects to the provider address become https, as the gateway address only is', async () => {
+    // E2B says nothing of https to the sandbox, so a sign-in's redirect came back http and the workspace's https
+    // frame refused it.
+    const response = new Response(
+        '<a href="http://8081-abc.e2b.app/home">{"url":"http:\\/\\/8081-abc.e2b.app\\/x"}',
+        {
+            status: 302,
+            headers: {
+                'Content-Type': 'text/html',
+                Location: 'http://8081-abc.e2b.app/login',
+            },
+        },
+    );
+
+    const out = await pointAtGateway(
+        response,
+        '8081-abc.e2b.app',
+        'preview-12.onedrop.dev',
+    );
+
+    assert.equal(
+        out.headers.get('Location'),
+        'https://preview-12.onedrop.dev/login',
+    );
+    assert.equal(
+        await out.text(),
+        '<a href="https://preview-12.onedrop.dev/home">{"url":"https:\\/\\/preview-12.onedrop.dev\\/x"}',
+    );
+});
+
 test('binary answers pass through untouched', async () => {
     const out = await pointAtGateway(
         new Response('abc.preview.bl.run', {
