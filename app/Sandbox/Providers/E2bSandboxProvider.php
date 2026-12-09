@@ -17,6 +17,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Throwable;
@@ -271,8 +272,7 @@ class E2bSandboxProvider implements ForksSandboxes, SandboxProvider
             return false;
         }
 
-        $sandbox = $this->send('post', "v2/sandboxes/{$id}/connect", ['timeout' => $seconds]);
-        $this->tokens[$id] = ['envd' => (string) ($sandbox['envdAccessToken'] ?? ''), 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
+        $this->connect($id, $seconds);
 
         return true;
     }
@@ -681,11 +681,45 @@ class E2bSandboxProvider implements ForksSandboxes, SandboxProvider
     protected function tokens(string $id): array
     {
         if (! isset($this->tokens[$id])) {
-            $sandbox = $this->send('post', "v2/sandboxes/{$id}/connect", ['timeout' => 1]);
-            $this->tokens[$id] = ['envd' => (string) ($sandbox['envdAccessToken'] ?? ''), 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
+            $this->connect($id, 1);
         }
 
         return $this->tokens[$id];
+    }
+
+    /**
+     * Connect to the sandbox, waking it if it's paused, and keep its tokens. A sandbox E2B paused while it wasn't
+     * answering can't be woken with its memory (that would bring the hang back): it's rebooted from its disk instead,
+     * keeping its files but not its processes, so start.sh (the template's start command, which a reboot doesn't run)
+     * is started again, with a deadline long enough for it to come up; AwakeReconciler sets the real one.
+     *
+     * @throws SandboxException
+     */
+    protected function connect(string $id, int $seconds): void
+    {
+        $response = $this->request('post', "v2/sandboxes/{$id}/connect", ['timeout' => $seconds]);
+        $rebooted = $response->status() === 409 && $this->pausedWhileHung($response);
+
+        if ($rebooted) {
+            Log::warning('E2B sandbox was paused while hung; rebooting it from its disk.', ['sandbox' => $id]);
+            $response = $this->request('post', "v2/sandboxes/{$id}/connect", ['timeout' => max($seconds, self::START_SECONDS), 'memory' => false]);
+        }
+
+        $sandbox = $this->throwUnlessOk($response)->json() ?? [];
+        $this->tokens[$id] = ['envd' => (string) ($sandbox['envdAccessToken'] ?? ''), 'traffic' => (string) ($sandbox['trafficAccessToken'] ?? '')];
+
+        if ($rebooted) {
+            $this->exec($id, ['/opt/onedrop/start.sh'], detach: true);
+        }
+    }
+
+    /**
+     * E2B's refusal to wake a sandbox with the memory it paused with while its guest agent wasn't answering.
+     */
+    protected function pausedWhileHung(Response $response): bool
+    {
+        return str_contains($response->body(), 'sandbox_snapshot_guest_agent_unresponsive')
+            || str_contains((string) ($response->json('message') ?? ''), 'memory: false');
     }
 
     /**

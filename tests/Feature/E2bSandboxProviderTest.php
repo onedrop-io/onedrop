@@ -340,6 +340,35 @@ test('a paused one is woken with its deadline, and says it was woken', function 
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/connect') && $request['timeout'] === 120);
 })->group('SBX-014');
 
+test('a sandbox E2B paused while hung is rebooted from its disk, and its start.sh started again', function () {
+    $refused = ['code' => 409, 'error_code' => 'sandbox_snapshot_guest_agent_unresponsive', 'message' => "Sandbox '".E2B_ID."' cannot be resumed with its memory: its snapshot was taken while the sandbox guest agent was not responding, and resuming the memory would bring that back. Resume it without memory (memory: false) to cold-boot it from its disk"];
+
+    Http::fake([
+        E2B_API.'/v2/sandboxes/'.E2B_ID.'/connect' => Http::sequence()->push($refused, 409)->push(e2bConnected(), 201),
+        E2B_ENVD.'/process.Process/Start' => Http::response(envdRan()),
+    ]);
+
+    expect($this->e2b->exec(E2B_ID, ['true'])->successful())->toBeTrue();
+
+    $connects = Http::recorded()->map(fn (array $pair) => $pair[0])->filter(fn (Request $request) => str_ends_with($request->url(), '/connect'))->values();
+    $starts = Http::recorded()->map(fn (array $pair) => $pair[0])->filter(fn (Request $request) => str_ends_with($request->url(), '/process.Process/Start'))->values();
+
+    expect($connects)->toHaveCount(2)
+        ->and($connects[0]->data())->not->toHaveKey('memory')
+        // Long enough for start.sh to come up; AwakeReconciler sets the real deadline.
+        ->and($connects[1]->data())->toMatchArray(['memory' => false, 'timeout' => E2bSandboxProvider::START_SECONDS])
+        ->and(envdProcess($starts[0])['args'])->toContain('/opt/onedrop/start.sh')
+        ->and(envdProcess($starts[1])['args'])->toContain('true');
+})->group('SBX-014');
+
+test('any other refusal to wake is an error, with no reboot', function () {
+    Http::fake([E2B_API.'/v2/sandboxes/'.E2B_ID.'/connect' => Http::response(['code' => 409, 'message' => 'Sandbox is being paused'], 409)]);
+
+    expect(fn () => $this->e2b->exec(E2B_ID, ['true']))->toThrow(SandboxException::class, 'E2B: Sandbox is being paused');
+
+    Http::assertSentCount(1);
+})->group('SBX-014');
+
 test('a sandbox from an older template build, or made before Docker was turned on or off, is outdated', function (array $metadata, bool $outdated) {
     Http::fake([
         E2B_API.'/templates' => Http::response(e2bTemplates()),
