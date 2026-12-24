@@ -39,7 +39,7 @@ class SandboxTools
      * base too: snapshots, hosting and Claude Code's sign-in then work for every sandbox, old ones included (SBX-009,
      * HOST-001, AI-005).
      */
-    public const ANY_BASE = ['snapshot', 'hosting', 'claude-login'];
+    public const ANY_BASE = ['snapshot', 'hosting', 'published', 'claude-login'];
 
     /**
      * Long-running processes that load a tool file once, by the pattern `pkill -f` finds them with. start.sh starts

@@ -31,6 +31,12 @@ say the Publish button shows what's available.
   links to the app when it's published as Public.
 - **Make it public / launch it:** Publish → Public. On Your domain or Tailscale it's served from this sandbox, so it
   sleeps when the project is idle; Hosting keeps it running on its own, whether or not the sandbox is awake.
+- **What a published address serves:** the app's production copy, never the preview's dev server (a dev server can
+  be made to run commands, and scanners find published addresses within hours). A front end is served from its
+  production build (`.onedrop/build`, or its `build` script), an app with a server from `.onedrop/start` on its own
+  `$PORT` (with `ONEDROP_PUBLISHED=1`), a Docker Compose stack as the preview runs it. An app with a server and no
+  `.onedrop/start` isn't served until you write one (guides/hosting.md, "Starting it hosted"). It's made again after
+  each of your turns; its output is in `/tmp/onedrop-published.log`, and `/opt/onedrop/published serve` makes it now.
 - **Run it for real users / production:** Hosting. A front end goes to Cloudflare, an app with a server to a Fly.io
   machine (or both to Vercel when the project picks it under Host on), with its database, Redis and files made at
   Neon, Upstash and R2 on the first deploy, data copied over once, scale to zero when idle, rollback, Update

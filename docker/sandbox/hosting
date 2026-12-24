@@ -29,7 +29,7 @@
 # ("guessed": true); anything else for an app with a server.
 set -euo pipefail
 
-WORKSPACE=/workspace
+WORKSPACE="${ONEDROP_WORKSPACE:-/workspace}"
 MANIFEST="$WORKSPACE/.onedrop/host.json"
 STORAGE="${APP_STORAGE_DIR:-/data/storage}"
 RUNNER=/opt/onedrop-hosting/run

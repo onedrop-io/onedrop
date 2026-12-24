@@ -10,13 +10,25 @@ Each target needs its own setup: a server install with `SANDBOX_GATEWAY_DOMAIN` 
 
 - [ ] **Publish → Your domain → Private** shows the URL after **Publishing…**.
 - [ ] While it's publishing, close the panel: the header **Publish** button spins and says **Publishing…**, then goes back to **Republish**.
-- [ ] While it's publishing, close the panel: the header **Publish** button spins and says **Publishing…**, then goes back to **Republish**.
 - [ ] Signed in as a member of the organization, the URL opens the app.
 - [ ] Signed out, it sends you to sign in, then back to the page you asked for.
 - [ ] Signed in as someone outside the organization, it refuses.
 - [ ] **Public** opens for anyone, in a private window.
-- [ ] Changes the agent makes show on the URL right away (it's the live sandbox).
+- [ ] Changes the agent makes show on the URL after its turn ends (the published copy is made again).
 - [ ] A suspended sandbox wakes when the URL is opened.
+
+## Published apps run as in production (PUB-005)
+
+Publish one of each to **Your domain → Public** and open the URL in a private window.
+
+- [ ] A Vite app: the page loads from the build (View source shows hashed `/assets/…` files, no `/@vite/client`); `/@fs/etc/passwd` and `/.env` don't show any file; a made-up path like `/users/3` loads the app.
+- [ ] A Next.js or Laravel app without `.onedrop/start`: the panel says **The agent is getting the app ready to publish**, the agent gets a message and writes `.onedrop/start`, and the panel goes live by itself. The URL meanwhile says **This app isn't ready to be published yet**, never the dev server.
+- [ ] The same app once live: `ps` in the Shell shows `.onedrop/start`'s process on its own port beside the dev server; `/tmp/onedrop-published.log` has its output.
+- [ ] Ask the agent for a visible change: the preview shows it at once, the URL after the turn ends. Break the build on purpose: the URL keeps the last good copy.
+- [ ] A Docker Compose app (e.g. the Chatwoot recipe) works on its URL as before.
+- [ ] A pull request's link (`pr-N-…`) and a worktree's (`wt-N-…`) still show the dev server, with its errors overlay.
+- [ ] In the project's Shell and from the app (`env` in `.onedrop/start`'s log, or a page that prints it), `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` and `OPENAI_API_KEY` aren't set, while the agent still answers (SBX-019). An organization secret named `OPENAI_API_KEY` does reach the app.
+- [ ] **Unpublish**: the production process stops (`ps`).
 
 ## Tailscale
 

@@ -6,6 +6,7 @@ use App\Enums\PublishStatus;
 use App\Models\Project;
 use App\Sandbox\Domains\ProjectDomains;
 use App\Sandbox\Publishing\HostingPublisher;
+use App\Sandbox\Publishing\PublishedCopy;
 use App\Sandbox\Publishing\Publishers;
 use App\Sandbox\Publishing\PublishException;
 use App\Sandbox\Publishing\PublishNeedsFeature;
@@ -31,6 +32,14 @@ class ConfirmPublication implements ShouldQueue
 
     public const RETRY_SECONDS = 2;
 
+    /** What publishing waits on while the agent writes the app's production start (PUB-005). */
+    public const WAITING_FOR_START = 'start';
+
+    /** How long to wait for it (at START_RETRY_SECONDS each): the agent may have other work queued first. */
+    public const START_ATTEMPTS = 180;
+
+    public const START_RETRY_SECONDS = 10;
+
     /**
      * Create a new job instance.
      */
@@ -46,6 +55,24 @@ class ConfirmPublication implements ShouldQueue
         }
 
         $publisher = $publishers->forProject($project);
+
+        // Waiting for the agent to write the app's production start (PUB-005): once it's there, have the copy ready
+        // and check on the endpoint afresh, with its own attempts.
+        if ($project->publish_waiting_for === self::WAITING_FOR_START) {
+            $copy = app(PublishedCopy::class);
+
+            if ($copy->needsStart($project)) {
+                $this->retryOrGiveUp($project, self::START_ATTEMPTS, "The app still has no production start (.onedrop/start), so it can't be published. Ask the agent to get it ready to publish, then publish again.", self::START_RETRY_SECONDS);
+
+                return;
+            }
+
+            $project->update(['publish_waiting_for' => null]);
+            $copy->prepare($project);
+            self::dispatch($project)->delay(now()->addSeconds(self::RETRY_SECONDS));
+
+            return;
+        }
 
         try {
             $url = $publisher->confirm($project, $project->publish_visibility);
@@ -129,7 +156,7 @@ class ConfirmPublication implements ShouldQueue
     /**
      * Check again shortly, or mark the publication failed after too many tries.
      */
-    protected function retryOrGiveUp(Project $project, int $maxAttempts, string $reason): void
+    protected function retryOrGiveUp(Project $project, int $maxAttempts, string $reason, int $delay = self::RETRY_SECONDS): void
     {
         if ($this->attempt >= $maxAttempts) {
             $project->update([
@@ -142,6 +169,6 @@ class ConfirmPublication implements ShouldQueue
             return;
         }
 
-        self::dispatch($project, $this->attempt + 1)->delay(now()->addSeconds(self::RETRY_SECONDS));
+        self::dispatch($project, $this->attempt + 1)->delay(now()->addSeconds($delay));
     }
 }

@@ -12,9 +12,10 @@ Publishing gives a project its own address. It can be on your team's [Tailscale]
 {/* /source:off */}
 
 <Info>
-    Publishing to your domain or Tailscale shares the live sandbox, including
-    changes the agent is still making. Publishing to [Hosting](/guides/hosting)
-    deploys a separate copy that only changes when you republish.
+    Publishing to your domain or Tailscale serves the app from its sandbox, and
+    follows the agent's changes after each of its turns. Publishing to
+    [Hosting](/guides/hosting) deploys a separate copy that only changes when
+    you republish.
 </Info>
 
 ## Publish
@@ -77,9 +78,22 @@ You can ask the agent things like "how do I put this online?", "can this go on V
 
 The agent doesn't deploy anything itself: you press **Publish**. If you ask for a host OneDrop doesn't deploy to (AWS, Heroku, your own server), it says so and suggests what covers your reason. If you still want it, it can prepare the app for your own pipeline.
 
+## What visitors get
+
+Visitors to a published address get your app as it runs in production, never the dev server the preview uses. A dev server is made for the person building the app: it can show the project's files and, in some versions, run commands, and published addresses are found by scanners within hours.
+
+- **A front end** (React, Vue, Svelte, a Vite app) is built for production and served from that build. Its pages work at any address, as a single-page app expects.
+- **An app with a server** (Next.js, Laravel, Rails, Django, Express…) runs with its production start, on its own. If it doesn't have one yet, publishing asks the agent to write it and the Publish panel says **The agent is getting the app ready to publish**. It carries on by itself once it's there.
+- **A Docker Compose app** is served as the preview runs it.
+- **A plain HTML site** is served from its files.
+
+After each of the agent's turns, the published copy is built or started again if anything changed. Until it's ready, visitors see a page saying the app is starting, which refreshes by itself. If a build fails, the last good one stays up. Links to a [pull request](/guides/pull-requests) or a [worktree](/guides/worktrees) are previews, and keep the dev server.
+
+Keys you connected in **Settings → AI** are never given to the app. Your organization's [secrets](/guides/secrets) are.
+
 ## Works with any framework
 
-Published URLs reach your app as `localhost`, so frameworks that block unknown hostnames (such as Vite and Next.js dev servers) work without extra configuration.
+Published URLs reach your app as `localhost`, so frameworks that block unknown hostnames work without extra configuration.
 
 Apps that refuse to be shown in frames (Rails and Django send `X-Frame-Options: SAMEORIGIN` by default) still show in the preview: OneDrop drops that header, and a `frame-ancestors` policy, for the preview only. Apps whose own code refuses to run in a frame (NocoDB, for one) work too: the preview rewrites those checks, so the app behaves as it does in its own tab. Your published URL keeps all of them.
 

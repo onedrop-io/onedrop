@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# The published copy of the app (PUB-005): what visitors to a published address get, never the preview's dev server
+# (a dev server can be made to run commands). host-proxy.mjs serves it from what this writes to $DIR/state.json.
+#
+#   published kind      how the app is published, as JSON {"kind", "why"}, without building or starting anything:
+#                         static    a front end, served from its production build (.onedrop/build, or its build script)
+#                         server    an app with a server, run with .onedrop/start on a port of its own
+#                         compose   a Docker Compose stack, served as the preview runs it (it can't run twice)
+#                         files     a plain HTML site, served from its files (never dotfiles)
+#                         none      an app with a server and no .onedrop/start: not served ("why" says so)
+#   published serve     build or start it (once at a time), then mark it ready; host-proxy runs this for the first
+#                       visitor, and the platform when the project is published
+#   published refresh   after an agent turn (forwarder.mjs): build or start it again when it's served and the project
+#                       changed since; nothing when nobody has visited it
+#   published stop      stop it, and forget it
+set -uo pipefail
+
+WORKSPACE="${ONEDROP_WORKSPACE:-/workspace}"
+DIR="${ONEDROP_PUBLISHED_DIR:-/tmp/onedrop-published}"
+TOOLS="${ONEDROP_TOOLS:-/opt/onedrop}"
+LOG="${ONEDROP_PUBLISHED_LOG:-/tmp/onedrop-published.log}"
+LIMIT="${ONEDROP_PUBLISHED_SECONDS:-120}"
+STATE="$DIR/state.json"
+NO_START="it has a server and no .onedrop/start yet, so it isn't served: its dev server isn't safe to put on the internet"
+
+mkdir -p "$DIR"
+
+# Write the state host-proxy reads, all at once.
+state() {
+    node -e '
+        const [kind, ready, why, port, site] = process.argv.slice(1);
+        const state = { kind, ready: ready === "1", at: Date.now() };
+        if (why) state.why = why;
+        if (port) state.port = Number(port);
+        if (site) state.site = site;
+        process.stdout.write(JSON.stringify(state));
+    ' "$1" "$2" "${3:-}" "${4:-}" "${5:-}" >"$STATE.new" && mv -f "$STATE.new" "$STATE"
+}
+
+field() {
+    node -e 'try { const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]]; if (v !== undefined) process.stdout.write(String(v)); } catch {}' "$STATE" "$1"
+}
+
+json() {
+    node -e 'process.stdout.write(JSON.stringify({ kind: process.argv[1], ...(process.argv[2] ? { why: process.argv[2] } : {}) }) + "\n")' "$1" "${2:-}"
+}
+
+runs_compose() {
+    [ -f "$1" ] && grep -qE '/opt/onedrop/compose|docker[ -]compose' "$1"
+}
+
+# The front end's built folder, from `hosting inspect` (host.json's "static", or a plain Vite app's outDir).
+static_dir() {
+    ONEDROP_WORKSPACE="$WORKSPACE" bash "$TOOLS/hosting" inspect 2>/dev/null \
+        | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { try { process.stdout.write(JSON.parse(s).static ?? ""); } catch {} })'
+}
+
+kind() {
+    cd "$WORKSPACE" || return
+
+    if [ -x .onedrop/start ]; then
+        if runs_compose .onedrop/start; then json compose; else json server; fi
+        return
+    fi
+
+    if [ -n "$(static_dir)" ]; then
+        json static
+        return
+    fi
+
+    if runs_compose .onedrop/dev; then
+        json compose
+        return
+    fi
+
+    local plan
+    plan="$(ONEDROP_WORKSPACE="$WORKSPACE" node "$TOOLS/app-start.mjs" plan 2>/dev/null)"
+    if [ ! -f package.json ] && [ -f index.html ] && [[ $plan == *"static file server"* ]]; then
+        json files
+    elif [ ! -x .onedrop/dev ] && [[ $plan == *"Docker Compose"* ]] && [[ $plan != *"after its Docker Compose"* ]]; then
+        json compose
+    else
+        json none "$NO_START"
+    fi
+}
+
+# What the project is now: its commit, and what's changed since.
+fingerprint() {
+    if git -C "$WORKSPACE" rev-parse HEAD >/dev/null 2>&1; then
+        {
+            git -C "$WORKSPACE" rev-parse HEAD
+            git -C "$WORKSPACE" status --porcelain=v1 -uall
+            git -C "$WORKSPACE" diff --no-ext-diff HEAD
+        } 2>/dev/null | sha256sum | cut -d' ' -f1
+    else
+        date +%s%N
+    fi
+}
+
+package_manager() {
+    if [ -f "$WORKSPACE/pnpm-lock.yaml" ]; then echo pnpm
+    elif [ -f "$WORKSPACE/yarn.lock" ]; then echo yarn
+    elif [ -f "$WORKSPACE/bun.lock" ] || [ -f "$WORKSPACE/bun.lockb" ]; then echo bun
+    else echo npm; fi
+}
+
+# The app's environment, as start.sh gives it: the organization's secrets, never the owner's AI keys (SBX-019).
+in_app() {
+    bash -c "[ -f '$TOOLS/org-secrets' ] && . '$TOOLS/org-secrets'; cd '$WORKSPACE' && $1"
+}
+
+# A build that fails leaves the last good one served, and says why.
+static_failed() {
+    echo "The published copy wasn't built: $1." >>"$LOG"
+    if [ -d "$DIR/site" ]; then state static 1 "$1" '' "$DIR/site"; else state static 0 "$1"; fi
+}
+
+build_static() {
+    local static="$1" build=./.onedrop/build site="$DIR/site"
+    if [ ! -x "$WORKSPACE/.onedrop/build" ]; then
+        build=
+        if node -e 'process.exit(require(process.argv[1]).scripts?.build ? 0 : 1)' "$WORKSPACE/package.json" 2>/dev/null; then
+            build="$(package_manager) run build"
+        fi
+    fi
+
+    echo "Building the published copy${build:+ ($build)}." >>"$LOG"
+    if [ -n "$build" ] && ! FORCE_COLOR=0 in_app "$build" >>"$LOG" 2>&1 </dev/null; then
+        static_failed "its build failed"
+        return 1
+    fi
+    if [ ! -f "$WORKSPACE/$static/index.html" ]; then
+        static_failed "$static/index.html isn't there after the build"
+        return 1
+    fi
+
+    # Copied out, so the next build can write its folder while this one is served.
+    rm -rf "$site.new" && cp -R "$WORKSPACE/$static" "$site.new" && rm -rf "$site.old" \
+        && { [ ! -e "$site" ] || mv "$site" "$site.old"; } && mv "$site.new" "$site" && rm -rf "$site.old"
+    state static 1 '' '' "$site"
+}
+
+stop_server() {
+    local pid
+    pid="$(cat "$DIR/server.pid" 2>/dev/null)" || return 0
+    [ -n "$pid" ] || return 0
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    for _ in $(seq 20); do
+        kill -0 -- "-$pid" 2>/dev/null || break
+        sleep 0.5
+    done
+    kill -KILL -- "-$pid" 2>/dev/null || true
+    rm -f "$DIR/server.pid"
+}
+
+# A process group of its own, so everything it starts stops with it (perl's where there's no setsid, e.g. macOS).
+detached() {
+    if command -v setsid >/dev/null; then
+        setsid "$@"
+    else
+        perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$@"
+    fi
+}
+
+start_server() {
+    local port started=$SECONDS
+    stop_server
+    port=$(node -e 'const s = require("net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
+    state server 0 '' "$port"
+
+    echo "Starting the published copy (.onedrop/start) on port $port." >>"$LOG"
+    # Kept running like start.sh keeps the dev server: started again a second after it stops.
+    # The group's leader names itself: \$! would be a subshell's when detached is a function.
+    detached bash -c "echo \$\$ >'$DIR/server.pid'; while true; do [ -f '$TOOLS/org-secrets' ] && . '$TOOLS/org-secrets'; (cd '$WORKSPACE' && ONEDROP_PUBLISHED=1 PORT=$port ./.onedrop/start); echo 'The published copy stopped; starting it again.'; sleep 1; done" \
+        >>"$LOG" 2>&1 </dev/null &
+
+    while (( SECONDS - started < LIMIT )); do
+        # Any answer will do: an error page still means it's up.
+        if curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$port/"; then
+            state server 1 '' "$port"
+            return 0
+        fi
+        sleep 1
+    done
+
+    state server 0 "nothing answered on its port within $LIMIT seconds" "$port"
+    return 1
+}
+
+serve() {
+    local info kind why static
+    info="$(kind)"
+    kind="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).kind)' "$info")"
+    why="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).why ?? "")' "$info")"
+
+    [ "$kind" = server ] || stop_server
+
+    case "$kind" in
+        static)
+            static="$(static_dir)"
+            # The last build stays up while the next is made.
+            [ -d "$DIR/site" ] && state static 1 '' '' "$DIR/site" || state static 0
+            build_static "$static"
+            ;;
+        server) start_server ;;
+        files) state files 1 '' '' "$WORKSPACE" ;;
+        compose) state compose 1 ;;
+        *) state none 0 "$why" ;;
+    esac
+
+    # Taken after the build, which may write files git sees (an output folder it doesn't ignore).
+    fingerprint >"$DIR/fingerprint"
+}
+
+# One build or start at a time: a second asks the first to go again once it's done, if the project changed.
+locked() {
+    if ! mkdir "$DIR/lock" 2>/dev/null; then
+        # A lock left by a run that died (the sandbox stopped mid-build) is cleared after the longest a run takes.
+        if [ -n "$(find "$DIR/lock" -maxdepth 0 -mmin +15 2>/dev/null)" ]; then
+            rm -rf "$DIR/lock" && mkdir "$DIR/lock" 2>/dev/null || return 0
+        else
+            touch "$DIR/again"
+            return 0
+        fi
+    fi
+    trap 'rm -rf "$DIR/lock"' EXIT
+
+    "$@"
+    while [ -f "$DIR/again" ]; do
+        rm -f "$DIR/again"
+        [ "$(fingerprint)" = "$(cat "$DIR/fingerprint" 2>/dev/null)" ] || "$@"
+    done
+}
+
+refresh() {
+    # Nobody has visited it since the sandbox started: the first visitor builds it.
+    [ -f "$STATE" ] || return 0
+    [ "$(fingerprint)" = "$(cat "$DIR/fingerprint" 2>/dev/null)" ] && [ "$(field ready)" = true ] && return 0
+    serve
+}
+
+case "${1:-}" in
+    kind) kind ;;
+    serve) locked serve ;;
+    refresh) locked refresh ;;
+    stop)
+        stop_server
+        rm -rf "$STATE" "$DIR/site" "$DIR/fingerprint"
+        ;;
+    *)
+        echo "Usage: published kind | serve | refresh | stop" >&2
+        exit 2
+        ;;
+esac

@@ -99,14 +99,14 @@ class CreateSandbox implements ShouldQueue
     }
 
     /**
-     * What the sandbox for this record is made with: the owner's AI credential and the addresses it reports to. A
-     * move (SandboxMover) makes the record's next sandbox with it too.
+     * What the sandbox for this record is made with: the addresses it reports to. A move (SandboxMover) makes the
+     * record's next sandbox with it too. Never the owner's AI credential: the agent gets it for each run, and anything
+     * in the sandbox's own environment reaches the app and its dev server too (SBX-019).
      */
     public function spec(Sandbox $sandbox): SandboxSpec
     {
         $port = config('sandbox.port');
         $callback = app(SandboxCallback::class)->url($this->project->sandboxProvider());
-        $connection = $this->project->user->agentConnections()->firstWhere('is_default', true);
 
         return new SandboxSpec(
             name: match (true) {
@@ -120,7 +120,6 @@ class CreateSandbox implements ShouldQueue
                 'APP_FILES_CHANGED_URL' => $callback.URL::signedRoute('sandbox-events.files', $sandbox, absolute: false),
                 // Where `ask` in the shell gets the project's AI for each question (SBX-012).
                 'ONEDROP_AI_URL' => $callback.URL::signedRoute('sandbox-ai.show', $sandbox, absolute: false),
-                ...($connection?->sandboxEnvironment() ?? []),
                 // Keeps the sandbox's copy of Drive in step (DRIVE-003, DRIVE-004).
                 ...DriveSync::environment($sandbox, $this->project),
                 // A computer runs a desktop (CMP-001).

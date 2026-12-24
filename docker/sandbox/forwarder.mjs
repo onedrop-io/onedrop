@@ -50,6 +50,7 @@ const REQUIREMENTS_GUIDES = [
 ];
 const OPENCODE_CONFIG = '/opt/onedrop/opencode.json';
 const CHECKPOINT = '/opt/onedrop/checkpoint';
+const PUBLISHED = '/opt/onedrop/published';
 // A cloud sandbox reaching a local install goes through its dev tunnel, whose address changes when it restarts; the
 // platform writes the current one to this file (SBX-015), and it replaces the address's origin.
 const CALLBACK_FILE = '/etc/onedrop-callback';
@@ -867,6 +868,19 @@ if (result.retryFresh && !stopped) {
 clearInterval(timer);
 rmSync(PID_FILE, { force: true });
 checkpoint();
+
+// The published copy follows the turn's changes (PUB-005): built or started again in the background, if anyone has
+// visited it since the sandbox started and the project changed. Visitors keep the last one meanwhile.
+if (!computer) {
+    // A sandbox from before the published copy has no tool for it: spawning fails, quietly.
+    const refresh = spawn(PUBLISHED, ['refresh'], {
+        detached: true,
+        stdio: 'ignore',
+    });
+
+    refresh.on('error', () => {});
+    refresh.unref();
+}
 
 // A stopped run's events are ignored by the platform anyway; don't report it as a crash.
 if (!stopped) {

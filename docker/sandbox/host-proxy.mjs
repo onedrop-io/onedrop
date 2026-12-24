@@ -2089,6 +2089,276 @@ function serveBrowser(req, res) {
     req.pipe(upstream);
 }
 
+// ── The published copy (PUB-005) ─────────────────────────────────────────────────────────────────────────────────
+// Visitors to a published address never reach the preview's dev server: a dev server can be made to run commands (a
+// Vite one was, through /@id/, and handed out the owner's AI key), and published addresses are found by scanners
+// within days. They get the app's production copy, which /opt/onedrop/published builds or starts and describes in
+// its state file: a front end's build, an app's .onedrop/start on a port of its own, a plain site's files, or a
+// Docker Compose stack as the preview runs it. A hosted app (HOST-001) already runs as it's hosted.
+const PUBLISHED_DIR =
+    process.env.ONEDROP_PUBLISHED_DIR || '/tmp/onedrop-published';
+const PUBLISHED_TOOL =
+    process.env.ONEDROP_PUBLISHED_TOOL || '/opt/onedrop/published';
+const HOSTED = process.env.ONEDROP_HOSTED === '1';
+/** How often a copy that can't be served (no start script, a failed build) is tried again while visitors come. */
+const PUBLISHED_RETRY_MS = 30_000;
+const PUBLISHED_SPAWN_MS = 10_000;
+const SITE_TYPES = {
+    html: 'text/html; charset=utf-8',
+    htm: 'text/html; charset=utf-8',
+    js: 'text/javascript; charset=utf-8',
+    mjs: 'text/javascript; charset=utf-8',
+    css: 'text/css; charset=utf-8',
+    json: 'application/json',
+    map: 'application/json',
+    webmanifest: 'application/manifest+json',
+    txt: 'text/plain; charset=utf-8',
+    xml: 'application/xml',
+    wasm: 'application/wasm',
+    woff: 'font/woff',
+    woff2: 'font/woff2',
+    ttf: 'font/ttf',
+    otf: 'font/otf',
+};
+
+let publishedState = { at: 0, value: null };
+let publishedSpawnedAt = 0;
+
+/**
+ * Whether a request came to a published address: anything that isn't the workspace's preview, a pull request's
+ * preview link or a worktree's address (those are previews of a copy, for its people or its link's holders).
+ */
+function isPublishedApp(req) {
+    if (HOSTED || isPreview(req)) {
+        return false;
+    }
+
+    const host = visitorHost(req).toLowerCase().replace(/:\d+$/, '');
+
+    // A published address is a public name. A pull request's or a worktree's link, a local copy's address (onedrop up:
+    // main.fizzy.localhost) or a bare IP is someone working on the app.
+    return (
+        !/^(pr|wt)-\d+-/.test(host) &&
+        !/(^|\.)(localhost|test|local|internal|lan|home\.arpa)$/.test(host) &&
+        !/^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])$/.test(host) &&
+        host.includes('.')
+    );
+}
+
+function readPublishedState() {
+    if (Date.now() - publishedState.at > 500) {
+        let value = null;
+
+        try {
+            value = JSON.parse(
+                readFileSync(`${PUBLISHED_DIR}/state.json`, 'utf8'),
+            );
+        } catch {
+            // Not built or started since the sandbox started.
+        }
+
+        publishedState = { at: Date.now(), value };
+    }
+
+    return publishedState.value;
+}
+
+/** Have the published copy built or started, at most every few seconds (the tool runs one at a time anyway). */
+function startPublished() {
+    if (Date.now() - publishedSpawnedAt < PUBLISHED_SPAWN_MS) {
+        return;
+    }
+
+    publishedSpawnedAt = Date.now();
+
+    // A failure (no tool, in a sandbox from before it) is tried again with a later visitor.
+    const child = spawn(PUBLISHED_TOOL, ['serve'], {
+        detached: true,
+        stdio: 'ignore',
+    });
+
+    child.on('error', () => {});
+    child.unref();
+}
+
+/** A page for visitors while there's nothing to show; never the app's output, which is for its people. */
+function publishedNotice(req, res, status, title, text, refresh = false) {
+    if (!String(req.headers.accept ?? '').includes('text/html')) {
+        res.writeHead(status, {
+            'content-type': 'text/plain; charset=utf-8',
+            'cache-control': 'no-store',
+            ...(refresh ? { 'retry-after': '3' } : {}),
+        });
+        res.end(text);
+
+        return;
+    }
+
+    res.writeHead(status, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+    });
+    res.end(
+        `<!doctype html><meta charset="utf-8">${refresh ? '<meta http-equiv="refresh" content="3">' : ''}` +
+            `<title>${title}</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:90vh;color:#666">` +
+            `<p>${text}</p></body>`,
+    );
+}
+
+/** A file under root a published site's path names, or null: never a dotfile (.env, .git) or an installed package. */
+function siteFile(root, path, single) {
+    let relative;
+
+    try {
+        relative = decodeURIComponent(path);
+    } catch {
+        return null;
+    }
+
+    const segments = relative.split('/').filter(Boolean);
+
+    if (
+        relative.includes('\0') ||
+        segments.some(
+            (segment) =>
+                segment === '..' ||
+                segment === 'node_modules' ||
+                (segment.startsWith('.') && segment !== '.well-known'),
+        )
+    ) {
+        return null;
+    }
+
+    try {
+        const base = realpathSync(root);
+        let file = realpathSync(`${base}/${segments.join('/')}`);
+
+        if (file !== base && !file.startsWith(`${base}/`)) {
+            return null;
+        }
+
+        if (statSync(file).isDirectory()) {
+            file = `${file}/index.html`;
+        }
+
+        return statSync(file).isFile() ? file : null;
+    } catch {
+        // A single-page app's own routes (/about, /users/3) are its index.html; a missing file (/logo.png) isn't.
+        const last = segments.at(-1) ?? '';
+
+        return single && !last.includes('.') && existsSync(`${root}/index.html`)
+            ? `${realpathSync(root)}/index.html`
+            : null;
+    }
+}
+
+function serveSite(req, res, root, single) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { allow: 'GET, HEAD' });
+        res.end();
+
+        return;
+    }
+
+    const file = siteFile(root, String(req.url ?? '/').split('?')[0], single);
+
+    if (!file) {
+        publishedNotice(req, res, 404, 'Not found', 'There is no such page.');
+
+        return;
+    }
+
+    const type = file.split('.').pop()?.toLowerCase() ?? '';
+
+    res.writeHead(200, {
+        'content-type': SITE_TYPES[type] ?? mediaType(file),
+        'content-length': statSync(file).size,
+        'cache-control': type === 'html' ? 'no-cache' : 'public, max-age=300',
+        'x-content-type-options': 'nosniff',
+    });
+
+    if (req.method === 'HEAD') {
+        res.end();
+
+        return;
+    }
+
+    createReadStream(file).pipe(res);
+}
+
+/**
+ * Answer a published address's request from the published copy: true when it's answered, the port to pass it to (an
+ * app's .onedrop/start), or null for the preview's own server (a Docker Compose stack).
+ */
+function servePublished(req, res) {
+    const state = readPublishedState();
+
+    if (!state) {
+        startPublished();
+        publishedNotice(
+            req,
+            res,
+            503,
+            'Starting…',
+            'The app is starting. This page refreshes by itself.',
+            true,
+        );
+
+        return true;
+    }
+
+    const stale = Date.now() - Number(state.at ?? 0) > PUBLISHED_RETRY_MS;
+
+    if (state.kind === 'compose') {
+        return null;
+    }
+
+    if ((state.kind === 'static' || state.kind === 'files') && state.site) {
+        serveSite(req, res, state.site, state.kind === 'static');
+
+        return true;
+    }
+
+    if (state.kind === 'server' && state.ready && state.port) {
+        return Number(state.port);
+    }
+
+    // Not served yet: still being built or started, or it can't be (no start script, a failed build) until the
+    // project changes; tried again now and then while visitors come.
+    if (state.why && stale) {
+        startPublished();
+    }
+
+    if (state.kind === 'none') {
+        publishedNotice(
+            req,
+            res,
+            503,
+            'Not published yet',
+            "This app isn't ready to be published yet.",
+        );
+    } else if (state.why) {
+        publishedNotice(
+            req,
+            res,
+            503,
+            'Unavailable',
+            "The app couldn't start. Try again in a minute.",
+        );
+    } else {
+        publishedNotice(
+            req,
+            res,
+            503,
+            'Starting…',
+            'The app is starting. This page refreshes by itself.',
+            true,
+        );
+    }
+
+    return true;
+}
+
 const server = http.createServer((req, res) => {
     const path = String(req.url ?? '').split('?')[0];
 
@@ -2168,7 +2438,17 @@ const server = http.createServer((req, res) => {
     const startedAt = performance.now();
     res.on('finish', () => logRequest(req, res.statusCode, startedAt));
 
-    const port = targetPort(req.url);
+    let port = targetPort(req.url);
+
+    if (isPublishedApp(req)) {
+        const published = servePublished(req, res);
+
+        if (published === true) {
+            return;
+        }
+
+        port = published ?? port;
+    }
     const upstream = http.request(
         {
             host: '127.0.0.1',
@@ -2269,7 +2549,21 @@ server.on('upgrade', (req, socket, head) => {
         return;
     }
 
-    const port = targetPort(req.url);
+    let port = targetPort(req.url);
+
+    // A published address's sockets reach the published copy's server, or its Compose stack; never a dev server's
+    // (hot reload has no place there).
+    if (isPublishedApp(req)) {
+        const state = readPublishedState();
+
+        if (state?.kind === 'server' && state.ready && state.port) {
+            port = Number(state.port);
+        } else if (state?.kind !== 'compose') {
+            socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
+
+            return;
+        }
+    }
 
     connectUpgrade(req, socket, head, port, req.url, rewrite(req, port));
 });

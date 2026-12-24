@@ -502,6 +502,12 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - Keeping it awake should never last longer than an hour from when it was asked: asking again starts the hour over, and then the usual rule (SBX-007) applies again. Sleep can never be turned off for good.
 - Anyone who can see the project should be able to keep its sandbox (or a task's own copy, shown in its workspace) awake.
 
+## SBX-019: The app never gets the owner's AI keys
+
+- The owner's AI connection (an Anthropic, OpenAI, OpenRouter, Gemini or Ollama key, or a custom server's) should only reach the agent, for each run: never the sandbox's own environment, so the app, its dev server and its dependencies can't read it.
+- The app's start script, the published copy (PUB-005) and the Shell should start without those keys, even in a sandbox made before this. The Shell's agents sign in on their own (SBX-012), and `ask` keeps getting the project's AI from the platform.
+- An organization secret of the same name (an app's own `OPENAI_API_KEY`, say) should still reach the app as before (SECRET-003).
+
 ## SBX-015: Cloud sandboxes report back to a local install
 
 - Developer should be able to run projects on a cloud provider (E2B, Runtime, Blaxel) from a local install: `composer run dev` opens a public cloudflared tunnel (`php artisan sandbox:tunnel`) when `SANDBOX_CALLBACK_URL` is private and cloudflared is installed, and cloud sandboxes report agent events through it.
@@ -597,7 +603,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The AI should be able to read the project's files to answer, but not change files or run commands; it gives the commands instead.
 - No AI credentials should be kept in the sandbox for `ask`: each question gets them from the platform through a signed address the sandbox got when it was created, so `ask` always uses the AI the project uses now and stops working when the sandbox is deleted.
 - With no AI to ask (nothing connected, credits run out, a ChatGPT sign-in that can't be refreshed), `ask` should say why in one line. A sandbox from before `ask` should say it works once the sandbox is updated.
-- The Shell should also have the common coding agents: Claude Code, Codex and OpenCode in the image; pi, fx (Vercel Labs) and the Gemini CLI installed on first use (SBX-011). They sign in with their own logins (`claude`, `codex login`, `fx login`, pi's `/login`, `gemini`). A Gemini key connected in Settings → AI is there under the name the Gemini CLI and pi look for.
+- The Shell should also have the common coding agents: Claude Code, Codex and OpenCode in the image; pi, fx (Vercel Labs) and the Gemini CLI installed on first use (SBX-011). They sign in with their own logins (`claude`, `codex login`, `fx login`, pi's `/login`, `gemini`). Keys connected in Settings → AI never reach the Shell (SBX-019).
 - The Shell's welcome banner should mention `ask` and the agents.
 
 ## SVC-001: Services tab
@@ -833,7 +839,7 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - The button should say Republish once published; republishing can change who can open it.
 - User should be able to unpublish.
 - Each project should get its own URL (https://<project>.<tailnet>.ts.net), even when the platform runs on a laptop.
-- The preview and published URLs should work with any framework's dev server without per-app host/origin configuration (requests reach the app as localhost).
+- The preview and published URLs should work with any framework's dev server without per-app host/origin configuration (requests reach the app as localhost). Published URLs serve the app's production copy, not the dev server (PUB-005).
 - Recreating a published project's sandbox should publish it again automatically.
 - Without a Tailscale auth key, user should be able to approve the project in Tailscale through a sign-in link in the Publish panel; publishing continues once approved.
 - Approval should only be needed once per project (republishing reuses it).
@@ -2055,6 +2061,18 @@ What users should be able to do. Each entry has an ID; tests reference it with `
 - User should see for each provider whether it's connected, uses OneDrop's account, or isn't set up, and how many things of its apps are in its own account.
 - User should see each provider's logo beside its name, here and in Admin → Hosting.
 - Disconnecting an account should never delete anything in it, and isn't allowed while its apps still have something there (delete their hosted data first).
+
+## PUB-005: Published apps run as they would in production, never on the dev server
+
+- Visitors to a published app (on the domain or Tailscale, Public or Private) should get a production copy of it, never the project's dev server: a dev server (Vite's, say) can be made to run commands, and published apps are found by scanners within days.
+- A front end (a plain Vite app, or `static` in `.onedrop/host.json`) should be served from its production build: `.onedrop/build`, or its `build` script, then the built folder's files, with unknown paths falling back to `index.html`.
+- An app with a server should be started with `.onedrop/start` on a port of its own, beside the preview's dev server, against the same database and services. Its output goes to `/tmp/onedrop-published.log`.
+- An app run with Docker Compose should be served as the preview runs it: its stack can't be started twice.
+- A plain HTML site (an `index.html`, nothing to build or start) should be served from its files, never the ones whose names start with a dot (`.env`, `.git`).
+- The preview should keep showing the dev server, with hot reload, as before.
+- After each agent turn that changed the project, the published copy should be built or restarted again by itself, so it stays a few seconds behind the preview. The first visitor after the sandbox wakes sees "The app is starting" while it's built or started.
+- An app with a server and no `.onedrop/start` should not be served: publishing asks the agent to write one (and `.onedrop/build` if it needs one), and the Publish panel says it's waiting for the agent to get the app ready to publish. Publishing carries on by itself once the start script is there. Visitors meanwhile see a page saying the app isn't ready to publish yet.
+- A pull request's preview link and a worktree's address are previews, not published apps: they keep the dev server.
 
 ## HOST-004: See what the hosted app is missing
 

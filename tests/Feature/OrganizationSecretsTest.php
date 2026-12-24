@@ -342,3 +342,17 @@ test('the Shell, the app\'s start script and the agent read the file, with the p
 
     expect($read)->toBe("AKIA-real|two\nlines 'q' \$HOME|/home/sandbox");
 })->group('SECRET-003');
+
+test('the app and the Shell never get the owner\'s AI keys, but get an organization secret of the same name', function () {
+    $root = sys_get_temp_dir().'/onedrop-org-env-'.bin2hex(random_bytes(4));
+    mkdir($root);
+    register_shutdown_function(fn () => exec('rm -rf '.escapeshellarg($root)));
+    file_put_contents("{$root}/secrets", OrganizationSecrets::contents(['OPENAI_API_KEY' => 'sk-the-apps-own']));
+    file_put_contents("{$root}/helper", str_replace(OrganizationSecrets::FILE, "{$root}/secrets", file_get_contents(base_path('docker/sandbox/org-secrets'))));
+
+    // A sandbox made before SBX-019 still has the owner's connection in its own environment.
+    $read = shell_exec('env -i PATH=/usr/bin:/bin OPENROUTER_API_KEY=sk-or-v1-owner ANTHROPIC_API_KEY=sk-ant-owner OPENAI_API_KEY=sk-owner bash -c '
+        .escapeshellarg(". {$root}/helper; printf '%s|%s|%s' \"\${OPENROUTER_API_KEY-unset}\" \"\${ANTHROPIC_API_KEY-unset}\" \"\$OPENAI_API_KEY\""));
+
+    expect($read)->toBe('unset|unset|sk-the-apps-own');
+})->group('SECRET-003', 'SBX-019');

@@ -57,9 +57,12 @@ Describe how the app is hosted in /workspace/.onedrop/host.json. Every field is 
 - `.onedrop/build` (executable, optional) runs in the sandbox before packing: build assets for production, e.g.
   `npm run build`. A front end must have one that writes its `static` folder. Keep it idempotent: it runs on every
   deploy, in this sandbox.
-- `.onedrop/start` (executable, optional) starts the app hosted, on 0.0.0.0:$PORT like .onedrop/dev. Without it,
-  .onedrop/dev is used. Write one when the dev server isn't fit for visitors (watchers, debug mode, Vite's dev
-  server), and run what the app needs on every start first, e.g. migrations:
+- `.onedrop/start` (executable) starts the app hosted, on 0.0.0.0:$PORT like .onedrop/dev. It's also what a
+  published address runs in this sandbox (on its own port, with `ONEDROP_PUBLISHED=1`), so an app with a server
+  needs one to be published at all; a front end needs only its build. (Hosting falls back to .onedrop/dev without
+  one; don't rely on it.) Never start a dev server here (watchers, debug
+  mode, Vite's dev server): visitors must not reach one. Run what the app needs on every start first, e.g.
+  migrations:
 
     ```bash
     #!/usr/bin/env bash

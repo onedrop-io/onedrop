@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
@@ -70,10 +71,16 @@ describe('through the proxy', function () {
         $this->server = Process::start(['node', '-e', "require('http').createServer((req, res) => {"
             ."res.setHeader('Set-Cookie', ['__session=abc; Path=/; SameSite=Lax', 'theme=dark']);"
             ."res.setHeader('Content-Type', 'text/html'); res.end('<html><head><title>App</title></head><body>ok</body></html>'); }).listen({$this->appPort}, '127.0.0.1');"]);
+        // A published address is served as a Compose stack is (PUB-005): the app itself, so its cookies show.
+        $this->published = sys_get_temp_dir().'/onedrop-cookies-published-'.bin2hex(random_bytes(4));
+        File::ensureDirectoryExists($this->published);
+        File::put("{$this->published}/state.json", json_encode(['kind' => 'compose', 'ready' => true, 'at' => (int) (microtime(true) * 1000)]));
         $this->proxy = Process::env([
             'PORT' => $this->appPort,
             'PROXY_PORT' => $this->port,
             'ONEDROP_ROUTES_FILE' => sys_get_temp_dir().'/onedrop-no-routes.json',
+            'ONEDROP_PUBLISHED_DIR' => $this->published,
+            'ONEDROP_PUBLISHED_TOOL' => '/usr/bin/true',
         ])->start(['node', base_path('docker/sandbox/host-proxy.mjs')]);
 
         waitForPort($this->appPort);
@@ -83,6 +90,7 @@ describe('through the proxy', function () {
     afterEach(function () {
         $this->proxy->stop(1);
         $this->server->stop(1);
+        File::deleteDirectory($this->published);
     });
 
     test("a preview's cookies are cross-site and partitioned; a published app's and a local one's are left alone", function () {

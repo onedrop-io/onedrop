@@ -13,7 +13,7 @@ use App\Sandbox\SandboxProvider;
 use App\Sandbox\SandboxSpec;
 use Illuminate\Support\Facades\Queue;
 
-test('the sandbox gets the owner\'s default AI credential and project name', function () {
+test('the sandbox gets the project name but never the owner\'s AI credential', function () {
     $user = User::factory()->has(AgentConnection::factory()->state(['credential' => 'sk-ant-api03-secret']))->create();
     $project = Project::factory()->for($user)->create(['name' => 'Timesheets']);
 
@@ -23,14 +23,14 @@ test('the sandbox gets the owner\'s default AI credential and project name', fun
     $provider = app(SandboxProvider::class);
     $spec = collect($provider->created)->sole();
 
-    expect($spec->env)->toMatchArray([
-        'ANTHROPIC_API_KEY' => 'sk-ant-api03-secret',
-        'APP_PROJECT_NAME' => 'Timesheets',
-    ])
+    // The agent gets it for each run; in the sandbox's own environment the app and its dev server could read it.
+    expect($spec->env)->toMatchArray(['APP_PROJECT_NAME' => 'Timesheets'])
+        ->and($spec->env)->not->toHaveKey('ANTHROPIC_API_KEY')
+        ->and(implode("\n", $spec->env))->not->toContain('sk-ant-api03-secret')
         ->and($spec->port)->toBe(8000)
         ->and($spec->name)->toStartWith("onedrop-project-{$project->id}-")
         ->and($project->sandbox->status)->toBe(SandboxStatus::Running);
-})->group('SBX-001');
+})->group('SBX-001', 'SBX-019');
 
 test('the sandbox records its preview and shell urls', function () {
     app()->instance(SandboxProvider::class, new class extends FakeSandboxProvider

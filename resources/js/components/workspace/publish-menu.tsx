@@ -47,7 +47,7 @@ const VISIBILITY: Record<Visibility, { label: string; icon: typeof Globe }> = {
 
 /** What publishing is waiting on in Tailscale, and the button that goes there. */
 const WAITING: Record<
-    NonNullable<Publication['waiting_for']>,
+    Exclude<NonNullable<Publication['waiting_for']>, 'start'>,
     { message: string; action: string }
 > = {
     login: {
@@ -66,6 +66,13 @@ const WAITING: Record<
         action: 'Turn on HTTPS',
     },
 };
+
+/** The Tailscale step a sign-in link is for. */
+function linkStep(publication: Publication): keyof typeof WAITING {
+    const step = publication.waiting_for;
+
+    return step && step !== 'start' ? step : 'login';
+}
 
 function timeAgo(iso: string): string {
     const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
@@ -520,13 +527,7 @@ export default function PublishMenu({
                                 className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
                                 data-test="publish-login"
                             >
-                                <p>
-                                    {
-                                        WAITING[
-                                            publication.waiting_for ?? 'login'
-                                        ].message
-                                    }
-                                </p>
+                                <p>{WAITING[linkStep(publication)].message}</p>
                                 <Button asChild size="sm" variant="outline">
                                     <a
                                         href={publication.login_url}
@@ -534,18 +535,31 @@ export default function PublishMenu({
                                         rel="noreferrer"
                                         data-test="publish-login-link"
                                     >
-                                        {
-                                            WAITING[
-                                                publication.waiting_for ??
-                                                    'login'
-                                            ].action
-                                        }
+                                        {WAITING[linkStep(publication)].action}
                                         <ExternalLink className="size-3.5" />
                                     </a>
                                 </Button>
                                 <p className="text-muted-foreground">
                                     This panel updates by itself once you're
                                     done.
+                                </p>
+                            </div>
+                        )}
+
+                        {publishing && publication.waiting_for === 'start' && (
+                            <div
+                                className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+                                data-test="publish-waiting-start"
+                            >
+                                <p>
+                                    The agent is getting the app ready to
+                                    publish. Published apps run as they would in
+                                    production, never on the dev server, so it's
+                                    writing the app's production start.
+                                </p>
+                                <p className="text-muted-foreground">
+                                    This panel updates by itself once it's
+                                    ready.
                                 </p>
                             </div>
                         )}

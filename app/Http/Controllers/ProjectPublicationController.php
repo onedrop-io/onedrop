@@ -11,6 +11,8 @@ use App\Jobs\PublishProject;
 use App\Models\Project;
 use App\Sandbox\AbuseCheck;
 use App\Sandbox\Hosting\HostingProviders;
+use App\Sandbox\Publishing\HostingPublisher;
+use App\Sandbox\Publishing\PublishedCopy;
 use App\Sandbox\Publishing\Publishers;
 use App\Sandbox\Publishing\PublishException;
 use Illuminate\Http\RedirectResponse;
@@ -84,14 +86,21 @@ class ProjectPublicationController extends Controller
     /**
      * Take the project offline.
      */
-    public function destroy(Project $project, Publishers $publishers): RedirectResponse
+    public function destroy(Project $project, Publishers $publishers, PublishedCopy $copy): RedirectResponse
     {
         Gate::authorize('update', $project);
 
+        $publisher = $publishers->forProject($project);
+
         try {
-            $publishers->forProject($project)->stop($project);
+            $publisher->stop($project);
         } catch (PublishException $e) {
             throw ValidationException::withMessages(['publish' => $e->getMessage()]);
+        }
+
+        // The production copy it served from the sandbox (PUB-005): nobody reaches it any more.
+        if (! $publisher instanceof HostingPublisher) {
+            $copy->stop($project);
         }
 
         $project->update([

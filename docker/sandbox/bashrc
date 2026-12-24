@@ -32,9 +32,6 @@ fi
 [[ ":$PATH:" == *:/opt/onedrop/lazy:* ]] || PATH="$PATH:/opt/onedrop/lazy"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-# A connected Gemini key under the names the Gemini CLI and pi look for (SBX-012).
-[ -n "${GOOGLE_GENERATIVE_AI_API_KEY:-}" ] && export GEMINI_API_KEY="${GEMINI_API_KEY:-$GOOGLE_GENERATIVE_AI_API_KEY}"
-
 [[ $- == *i* ]] || return
 
 HISTSIZE=10000

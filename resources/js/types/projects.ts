@@ -329,8 +329,11 @@ export type Publication = {
     error: string | null;
     /** While publishing, the Tailscale link for what it's waiting on (see waiting_for). */
     login_url: string | null;
-    /** Approving the node (no auth key configured), or turning on Funnel or HTTPS certificates for the tailnet. */
-    waiting_for: 'login' | 'funnel' | 'https' | null;
+    /**
+     * Approving the node (no auth key configured), or turning on Funnel or HTTPS certificates for the tailnet; or
+     * ("start") the agent writing the app's production start, which published apps run instead of the dev server.
+     */
+    waiting_for: 'login' | 'funnel' | 'https' | 'start' | null;
     /** Why publishing can't be used here at all; each target's own reason is in targets. */
     unavailable: string | null;
     /** Who can open it where it's published, e.g. "People signed in to OneDrop". */
